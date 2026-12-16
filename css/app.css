@@ -53,6 +53,13 @@
   --t-ingresos: #6b2540; --t-gastos: #6a3a22; --t-tarjeta: #4b2f80; --t-ahorros: #1f5566; --t-libre: #1a6346; --t-negativo: #46287c; --filtro: none;
   --cielo: linear-gradient(#4a1d3a, #8f3a5d);
 }
+[data-tema=neon] {
+  --noche: #160a24; --violeta: #22113a; --violeta-claro: #3b1d5e; --sombra: #0a0412; --linea: #4a2a6e; --borde: #7d52a8;
+  --oro: #ff7ab8; --oro-claro: #ffb3d4; --oro-viejo: #e0559b; --marfil: #fff1f7; --lavanda: #c4a6dc; --lavanda-carta: #ecdcf7;
+  --esmeralda: #3fe3cb; --magenta: #ff9a3d; --magenta-texto: #ffb066; --rojo: #ff5a5a; --negativo-carta: #ffd0a0;
+  --brillo: 255, 122, 184; --velo: 22, 10, 36; --trama: #a02c8f; --sombra-tarjeta: rgba(8, 2, 16, .55); --reja: rgba(196, 166, 220, .15);
+  --t-ingresos: #56247f; --t-gastos: #8a2260; --t-tarjeta: #8a3d1c; --t-ahorros: #17607a; --t-libre: #0f6460; --t-negativo: #7a2f14; --filtro: none;
+}
 html[data-tema][data-theme] {
   --pico-font-size: 100%;
   --pico-border-radius: .75rem;
@@ -446,6 +453,28 @@ html[data-tema^=dulce] .portada::before { background-image: url("../img/dulce-po
 [data-tema^=dulce] body::before { background: radial-gradient(circle, var(--trama) 3px, transparent 3.4px) 0 0 / 26px 26px, radial-gradient(circle, var(--trama) 3px, transparent 3.4px) 13px 13px / 26px 26px; }
 @media (max-width: 800px) { html[data-tema^=dulce] .portada::before { background-size: auto 78%, cover; background-repeat: no-repeat; }
   html[data-tema^=dulce] .portada::after { background: linear-gradient(180deg, rgba(var(--velo), .9) 35%, rgba(var(--velo), 0) 62%); } }
+
+/* ---- Costa Neón: atardecer en la playa, dibujos propios ---- */
+html[data-tema=neon] body::before { background: radial-gradient(60rem 34rem at 100% 0, rgba(255, 95, 143, .34), rgba(160, 44, 143, .18) 45%, transparent 72%); -webkit-mask-image: none; mask-image: none; }
+html[data-tema=neon] h1 { color: transparent; background: linear-gradient(90deg, var(--oro), var(--magenta)) left / min(100%, 22rem) 100%; -webkit-background-clip: text; background-clip: text; }
+html[data-tema=neon] .portada h1 { color: var(--oro); background: none; }
+html[data-tema=neon] .selector h1::before, html[data-tema=neon] .selector h1::after { background: none; -webkit-text-fill-color: var(--oro-claro); }
+[data-tema=neon] main img[src="img/panel.svg"] { content: url("../img/neon-panel.svg"); }
+[data-tema=neon] main img[src="img/tarjeta.svg"] { content: url("../img/neon-tarjeta.svg"); }
+[data-tema=neon] main img[src="img/ahorros.svg"] { content: url("../img/neon-ahorros.svg"); }
+[data-tema=neon] main img[src="img/proyeccion.svg"] { content: url("../img/neon-proyeccion.svg"); }
+[data-tema=neon] main img[src="img/configuracion.svg"] { content: url("../img/neon-configuracion.svg"); }
+[data-tema=neon] main img[src="img/i-estrella.svg"] { content: url("../img/neon-i-estrella.svg"); }
+[data-tema=neon] main img[src="img/i-estrella-azul.svg"] { content: url("../img/neon-i-estrella-azul.svg"); }
+[data-tema=neon] main img[src="img/i-destello.svg"] { content: url("../img/neon-i-destello.svg"); }
+[data-tema=neon] main img[src="img/i-mariquita.svg"] { content: url("../img/neon-i-mariquita.svg"); }
+[data-tema=neon] main img[src="img/i-flecha.svg"] { content: url("../img/neon-i-flecha.svg"); }
+html[data-tema=neon] .portada::before { background-image: url("../img/neon-portada.svg"); }
+[data-tema=neon] .desplegable > summary::after { background-image: url("../img/neon-i-punta.svg"); }
+@media (max-width: 800px) {
+  html[data-tema=neon] .portada::before { background: url("../img/neon-portada.svg") 73% bottom / auto 76% no-repeat rgb(var(--velo)); }
+  html[data-tema=neon] .portada::after { background: linear-gradient(180deg, rgb(var(--velo)) 25%, rgba(var(--velo), .55) 48%, rgba(var(--velo), 0) 64%); }
+}
 
 /* Imagen propia en la portada (js/imagen.js): la foto ocupa un lado y el texto queda sobre fondo liso */
 html[data-imagen] .portada { background: rgb(var(--velo)); box-shadow: inset 0 0 0 1px rgba(var(--brillo), .35); }

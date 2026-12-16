@@ -33,6 +33,7 @@ historia ni se mezclan**: son proyectos hermanos.
 - Si cambia la forma de los datos: subir `VERSION` en `datos.js` y convertir las cuentas y copias anteriores en `leerCopia`.
 - Temas: cada uno es un bloque de variables `[data-tema=…]` en `app.css`, más su nombre en `TEMAS` (`datos.js`).
   `dulce` y `dulce-noche` usan además dibujos propios (`img/dulce-*.svg`, sin fondo: lo pone `--cielo`); no usar personajes con marca registrada.
+  `neon` también tiene dibujos propios (`img/neon-*.svg`).
   No poner colores sueltos. Los claros se listan también en `ponerTema` (`app.js`).
 - Interfaz en español de Colombia. Debe verse bien desde 320 px de ancho.
 
