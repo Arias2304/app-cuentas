@@ -45,7 +45,7 @@ for _ in range(250):
     casos.append({
         "hoy": f(hoy), "anio": anio, "mes": mes,
         "p": {"tasa": float(p.tasa_interes_mensual), "cuotaManejo": p.cuota_manejo_mensual, "cupo": p.cupo_total,
-              "diaCorte": p.dia_corte, "diaPago": p.dia_pago, "diaSalario": 30, "usoSalario": "siguiente"},
+              "diaCorte": p.dia_corte, "diaPago": p.dia_pago, "pagos": [{"dia": 30, "adelanto": 1}]},
         "compras": [{"nombre": c.nombre, "valor": c.valor_total, "cuotas": c.cuotas, "fecha": f(c.fecha_compra), "sinInteres": c.sin_interes,
                      "pagos": [{"n": x.numero_cuota, "fecha": f(x.fecha_pago), "valor": x.valor_pagado} for x in c.pagos]} for c in compras],
         "ahorros": [{"objetivo": a.objetivo, "valor": a.valor_objetivo, "inicio": f(a.fecha_inicio), "meses": a.cantidad_meses,

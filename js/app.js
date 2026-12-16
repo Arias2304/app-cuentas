@@ -1,8 +1,9 @@
 // Une los datos guardados, las pantallas y lo que hace la persona.
 import * as bd from "./datos.js";
-import { iso, partes, sugerirSinInteres } from "./dominio.js";
+import { adelantoHasta, iso, partes, proximoSalario, sugerirSinInteres } from "./dominio.js";
 import { Aviso, leerPesos, miles } from "./formato.js";
 import { dibujar } from "./grafica.js";
+import { cambiarImagen, cambiarLado, leerImagen, ponerImagen, quitarImagen } from "./imagen.js";
 import * as v from "./vistas.js";
 
 const LLAVE = "cuentas";
@@ -43,7 +44,7 @@ const GUIA = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navig
 const dias = (f) => (Date.parse(hoy) - Date.parse(f)) / 864e5;
 
 function vista() {
-  if (!d) return ["", v.bienvenida(bd.nuevo(hoy).conf, temaBienvenida)];
+  if (!d) return ["", v.bienvenida(bd.nuevo(hoy).conf, temaBienvenida, hoy)];
   const [seccion = "inicio", x, y] = ruta();
   const uno = (lista) => lista.find((c) => c.id === Number(x));
   if (seccion === "mes") return ["mes", v.mes(d, hoy, ...mesVisto())];
@@ -60,7 +61,7 @@ function vista() {
     return ["ahorros", !a ? v.noExiste() : y === "editar" ? v.formAhorro(a) : v.detalleAhorro(d, hoy, a)];
   }
   if (seccion === "proyeccion") return ["proyeccion", v.proyeccion(d, bd.proyeccion(d, hoy))];
-  if (seccion === "ajustes") return ["ajustes", v.ajustes(d, { instalar: !!avisoInstalar, instalada: instalada(), guia: GUIA })];
+  if (seccion === "ajustes") return ["ajustes", v.ajustes(d, hoy, { instalar: !!avisoInstalar, instalada: instalada(), guia: GUIA, imagen: leerImagen() })];
   const recordar = dias(d.ultimaCopia ?? d.creado) >= (d.ultimaCopia ? 30 : 3);
   return ["inicio", v.inicio(d, hoy, { recordar, instalar: !instalada() && !recordar && innerWidth < 800 })];
 }
@@ -68,7 +69,7 @@ function vista() {
 function ponerTema(tema) {
   const raiz = document.documentElement;
   raiz.dataset.tema = tema;
-  raiz.dataset.theme = ["claro", "rosa"].includes(tema) ? "light" : "dark";
+  raiz.dataset.theme = ["claro", "rosa", "dulce"].includes(tema) ? "light" : "dark";
   document.querySelector("meta[name=theme-color]").content = getComputedStyle(raiz).getPropertyValue("--noche").trim();
 }
 
@@ -120,6 +121,7 @@ function navegar() {
 }
 const ir = (r) => { if (location.hash === r) navegar(); else location.hash = r; };
 addEventListener("hashchange", navegar);
+ponerImagen();
 
 // --- Mensajes ----------------------------------------------------------------
 const exito = document.getElementById("exito");
@@ -140,7 +142,7 @@ const campos = (form) => Object.fromEntries(new FormData(form));
 const CAMBIOS = { // al modificar un campo
   movimiento: (e) => enMes(bd.guardarMovimiento, e.dataset.id, e.value),
   extra: (e) => enMes(bd.cambiarExtra, e.dataset.id, e.value),
-  "fecha-salario": (e) => enMes(bd.guardarFechaSalario, e.value),
+  "fecha-salario": (e) => enMes(bd.guardarFechaSalario, Number(e.dataset.n), e.value),
   cuota: (e) => cambiar((c) => bd.marcarCuota(c, e.dataset.id, Number(e.dataset.n), e.checked)),
   aporte: (e) => cambiar((c) => bd.marcarAporte(c, e.dataset.id, ...mesVisto(), e.checked, hoy)),
   "valor-aporte": (e) => cambiar((c) => bd.ponerAporte(c, e.dataset.id, ...mesVisto(), leerPesos(e.value), hoy)),
@@ -151,6 +153,15 @@ const CAMBIOS = { // al modificar un campo
     ponerTema(e.value);
     return false;
   },
+  imagen: async (e) => {
+    const archivo = e.files[0];
+    if (!archivo) return false;
+    try { await cambiarImagen(archivo); } finally { e.value = ""; }
+    ponerImagen();
+    celebrar("Imagen puesta en el inicio");
+  },
+  "lado-imagen": (e) => { cambiarLado(e.value); ponerImagen(); },
+  frecuencia: (e) => { e.form.querySelectorAll("[data-frecuencia]").forEach((g) => { g.hidden = g.disabled = g.dataset.frecuencia !== e.value; }); return false; },
   conTarjeta: (e) => { const f = document.getElementById("datos-tarjeta"); f.hidden = f.disabled = !e.checked; return false; },
   restaurar: async (e) => {
     const archivo = e.files[0];
@@ -182,7 +193,7 @@ const ENVIOS = { // al enviar un formulario
   compra: (f, form) => { ir(`#/tarjeta/${cambiar((c) => bd.guardarCompra(c, form.dataset.id, f))}`); celebrar("Compra guardada"); return false; },
   ahorro: (f, form) => { ir(`#/ahorros/${cambiar((c) => bd.guardarAhorro(c, form.dataset.id, f))}`); celebrar("Ahorro guardado"); return false; },
   aportar: (f, form) => { cambiar((c) => bd.aportar(c, form.dataset.id, f)); form.reset(); celebrar("Aporte registrado"); },
-  salario: (f) => { cambiar((c) => bd.guardarSalario(c, f)); celebrar("Cambios guardados"); },
+  salario: (f) => { cambiar((c) => bd.guardarSalario(c, f, hoy)); celebrar("Cambios guardados"); },
   "cambio-salario": (f, form) => { cambiar((c) => bd.registrarCambio(c, f)); form.reset(); celebrar("Cambio de salario guardado"); },
   categoria: (f, form) => { cambiar((c) => bd.guardarCategoria(c, form.dataset.id, f)); if (!form.dataset.id) form.reset(); celebrar("Cambios guardados"); },
   tarjeta: (f) => { cambiar((c) => bd.guardarTarjeta(c, f)); celebrar("Cambios guardados"); },
@@ -196,7 +207,7 @@ const CLICS = { // al tocar un botón
   "borrar-compra": (e) => { cambiar((c) => bd.borrarCompra(c, e.dataset.id)); ir("#/tarjeta"); return false; },
   "borrar-ahorro": (e) => { cambiar((c) => bd.borrarAhorro(c, e.dataset.id)); ir("#/ahorros"); return false; },
   "quitar-aporte": (e) => cambiar((c) => bd.quitarAporte(c, e.dataset.id, e.dataset.n)),
-  "borrar-todo": () => { localStorage.removeItem(LLAVE); d = null; ir("#/"); return false; },
+  "borrar-todo": () => { localStorage.removeItem(LLAVE); quitarImagen(); ponerImagen(); d = null; ir("#/"); return false; },
   copia: async () => {
     const nombre = `cuentas-${hoy}.json`;
     const archivo = new File([JSON.stringify({ ...d, ultimaCopia: hoy })], nombre, { type: "application/json" });
@@ -210,6 +221,7 @@ const CLICS = { // al tocar un botón
     cambiar((c) => { c.ultimaCopia = hoy; });
     celebrar("Copia creada");
   },
+  "quitar-imagen": () => { quitarImagen(); ponerImagen(); },
   instalar: async () => { const p = avisoInstalar; avisoInstalar = null; await p.prompt(); },
 };
 
@@ -239,6 +251,25 @@ document.addEventListener("submit", (ev) => {
 document.addEventListener("click", (ev) => {
   const e = ev.target.closest("[data-clic]");
   if (e && (!e.dataset.confirmar || confirm(e.dataset.confirmar))) hacer(() => CLICS[e.dataset.clic](e));
+});
+// La pregunta de cada pago nombra el próximo: cambia con el día y con el mes elegido.
+document.addEventListener("input", (ev) => {
+  const e = ev.target, g = e.closest("[data-pago]");
+  if (!g || e.matches(".dinero-form")) return;
+  const [dia, mes, anio] = ["dia", "mes", "anio"].map((n) => e.form.elements[`${n}-${g.dataset.pago}`]), n = Number(dia.value);
+  if (!(n >= 1 && n <= 31)) return;
+  if (e !== dia) g.dataset.elegido = "1"; // desde aquí, cambiar el día no mueve el mes
+  if (e === mes) { // el primer mes con ese nombre desde el pago; el año se puede cambiar
+    const [a, m] = partes(proximoSalario(n, hoy));
+    anio.value = Number(mes.value) < m ? a + 1 : a;
+  }
+  if (g.dataset.elegido) g.dataset.adelanto = adelantoHasta(Number(anio.value), Number(mes.value), n, hoy);
+  const p = v.preguntaPago(n, Number(g.dataset.adelanto), hoy), ejemplo = g.querySelector("[data-texto=ejemplo]");
+  mes.value = p.mes;
+  anio.value = p.anio;
+  g.querySelector("[data-texto=pregunta]").textContent = p.pregunta;
+  ejemplo.textContent = p.ejemplo;
+  ejemplo.classList.toggle("alerta", p.mal);
 });
 // Vista en vivo de la cuota. Si la persona toca "sin interés", deja de marcarse sola.
 document.addEventListener("input", (ev) => {

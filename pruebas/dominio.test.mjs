@@ -25,10 +25,26 @@ test("da lo mismo que la app de Python en 250 casos al azar", () => {
 });
 
 test("salario que se gasta el mismo mes", () => {
-  const p = { diaSalario: 15, usoSalario: "mismo", diaPago: 30 };
-  assert.equal(d.fechaSalario(2027, 2, p), "2027-02-15");
-  assert.deepEqual(d.mesQuePaga("2027-01-15", p), [2027, 1]);
+  const p = { pagos: [{ dia: 15, adelanto: 0 }], diaPago: 30 };
+  assert.equal(d.fechaSalario(2027, 2, p.pagos[0]), "2027-02-15");
+  assert.deepEqual(d.mesQuePaga("2027-01-15", p.pagos[0]), [2027, 1]);
   assert.deepEqual(d.mesDeCobro(2027, 1, p), [2027, 1]);
+});
+
+test("salario que se gasta dos meses después", () => {
+  const p = { pagos: [{ dia: 30, adelanto: 2 }], diaPago: 30 };
+  assert.equal(d.fechaSalario(2027, 2, p.pagos[0]), "2026-12-30");
+  assert.deepEqual(d.mesQuePaga("2026-12-30", p.pagos[0]), [2027, 2]);
+  assert.deepEqual(d.mesDeCobro(2027, 2, p), [2026, 12]);
+  assert.deepEqual(d.mesDeCobro(2027, 2, { ...p, diaPago: 5 }), [2027, 1]); // el cobro siguiente al salario
+  assert.equal(d.proximoSalario(31, "2027-02-10"), "2027-02-28");
+});
+
+test("con quincenas la tarjeta se paga con la última que llegó", () => {
+  const p = (diaPago) => ({ pagos: [{ dia: 15, adelanto: 0 }, { dia: 30, adelanto: 1 }], diaPago });
+  assert.deepEqual(d.mesDeCobro(2027, 2, p(30)), [2027, 1]); // con la del 30 de enero, que es de febrero
+  assert.deepEqual(d.mesDeCobro(2027, 2, p(20)), [2027, 2]); // con la del 15 de febrero
+  assert.deepEqual(d.mesDeCobro(2027, 2, p(5)), [2027, 2]); // con la del 30 de enero
 });
 
 test("dinero y fechas", () => {

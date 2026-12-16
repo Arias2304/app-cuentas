@@ -1,5 +1,5 @@
 // Reglas de negocio puras: no tocan la pantalla ni los datos guardados.
-// `p` son los parámetros: tasa, cuotaManejo, cupo, diaCorte, diaPago, diaSalario, usoSalario.
+// `p` son los parámetros: tasa, cuotaManejo, cupo, diaCorte, diaPago, pagos.
 import { redondear } from "./formato.js";
 
 export const MAX_CUOTAS = 36;
@@ -83,12 +83,27 @@ export const finDeTarjeta = (compras, p) =>
   compras.flatMap((c) => sinPagar(c).map((n) => fechaCuota(c, n, p))).sort().at(-1) ?? null;
 
 // --- Salario -----------------------------------------------------------------
-/** Con "siguiente", el salario que llega el 30 es el que se gasta el mes siguiente. */
-const adelanto = (p) => (p.usoSalario === "siguiente" ? 1 : 0);
-export const fechaSalario = (a, m, p) => conDia(...sumarMeses(a, m, -adelanto(p)), p.diaSalario);
-export const mesQuePaga = (f, p) => sumarMeses(...partes(f).slice(0, 2), adelanto(p));
-/** En qué mes cobra el banco la tarjeta que se paga con la plata de este mes. */
-export const mesDeCobro = (a, m, p) => (adelanto(p) && p.diaPago >= p.diaSalario ? sumarMeses(a, m, -1) : [a, m]);
+// `p.pagos` tiene un pago si el salario es mensual y dos si es quincenal. Cada uno es { dia, adelanto }:
+// `adelanto` es cuántos meses después se gasta. Con 1, el que llega el 30 es el de las cuentas del mes siguiente.
+/** Primer día de pago desde hoy. */
+export function proximoSalario(dia, hoy) {
+  const [a, m] = partes(hoy), f = conDia(a, m, dia);
+  return f >= hoy ? f : conDia(...sumarMeses(a, m, 1), dia);
+}
+/** Cuántos meses después del próximo pago cae ese mes. Negativo si es anterior. */
+export function adelantoHasta(anio, mes, dia, hoy) {
+  const [a, m] = partes(proximoSalario(dia, hoy));
+  return (anio - a) * 12 + mes - m;
+}
+export const fechaSalario = (a, m, pago) => conDia(...sumarMeses(a, m, -pago.adelanto), pago.dia);
+export const mesQuePaga = (f, pago) => sumarMeses(...partes(f).slice(0, 2), pago.adelanto);
+/** En qué mes cobra el banco la tarjeta que se paga con la plata de este mes:
+ *  cada cobro sale del último salario que llegó hasta ese día. */
+export function mesDeCobro(a, m, p) {
+  const ultimo = (lista) => lista.reduce((x, y) => (y.dia > x.dia ? y : x));
+  const antes = p.pagos.filter((x) => x.dia <= p.diaPago);
+  return sumarMeses(a, m, -(antes.length ? ultimo(antes).adelanto : Math.max(0, ultimo(p.pagos).adelanto - 1)));
+}
 /** Valor del último cambio que ya rige ese mes, o null si ninguno ha empezado. */
 export function valorVigente(cambios, a, m) {
   const k = (c) => clave(c.anio, c.mes);

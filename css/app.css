@@ -37,6 +37,22 @@
   --brillo: 224, 138, 171; --velo: 253, 242, 245; --trama: #f3bccf; --sombra-tarjeta: rgba(150, 70, 100, .12); --reja: rgba(120, 85, 103, .18);
   --t-ingresos: #fbdfe9; --t-gastos: #fde5d6; --t-tarjeta: #e9defd; --t-ahorros: #d9ecf6; --t-libre: #d5f0e0; --t-negativo: #e6d8fd; --filtro: grayscale(1) sepia(1) hue-rotate(290deg) saturate(1.8);
 }
+[data-tema=dulce] {
+  --noche: #fff0f4; --violeta: #ffffff; --violeta-claro: #ffe0e8; --sombra: #f0c6d1; --linea: #f7d0da; --borde: #b07f8c;
+  --oro: #bf1540; --oro-claro: #8f0c2d; --oro-viejo: #f07a98; --marfil: #3a1822; --lavanda: #7d5260; --lavanda-carta: #603744;
+  --esmeralda: #15734a; --magenta: #7b3fe0; --magenta-texto: #6425cc; --rojo: #a8320a; --negativo-carta: #5b1fb8;
+  --brillo: 240, 122, 152; --velo: 255, 240, 244; --trama: #f58ba6; --sombra-tarjeta: rgba(170, 50, 85, .13); --reja: rgba(125, 82, 96, .18);
+  --t-ingresos: #ffdce5; --t-gastos: #ffe6d2; --t-tarjeta: #eadffd; --t-ahorros: #d8eef5; --t-libre: #d3f1e0; --t-negativo: #e5d7fd; --filtro: none;
+  --cielo: linear-gradient(#ffc2d3, #ffeaf0);
+}
+[data-tema=dulce-noche] {
+  --noche: #1e0e16; --violeta: #2b1520; --violeta-claro: #44202f; --sombra: #10060b; --linea: #56303f; --borde: #8a5467;
+  --oro: #ff8fae; --oro-claro: #ffc0d0; --oro-viejo: #d94a6f; --marfil: #fff1f4; --lavanda: #d3a5b3; --lavanda-carta: #f3d5dd;
+  --esmeralda: #62dca4; --magenta: #a678ff; --magenta-texto: #c3a3ff; --rojo: #ff7a45; --negativo-carta: #d5c0ff;
+  --brillo: 255, 143, 174; --velo: 30, 14, 22; --trama: #8c3350; --sombra-tarjeta: rgba(12, 4, 8, .5); --reja: rgba(211, 165, 179, .15);
+  --t-ingresos: #6b2540; --t-gastos: #6a3a22; --t-tarjeta: #4b2f80; --t-ahorros: #1f5566; --t-libre: #1a6346; --t-negativo: #46287c; --filtro: none;
+  --cielo: linear-gradient(#4a1d3a, #8f3a5d);
+}
 html[data-tema][data-theme] {
   --pico-font-size: 100%;
   --pico-border-radius: .75rem;
@@ -354,6 +370,16 @@ fieldset { margin: 0; }
 .muestra i:nth-child(2) { background: var(--esmeralda); }
 .muestra i:nth-child(3) { background: var(--magenta); }
 
+/* Elegir cada cuánto pagan */
+.opciones { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-bottom: 1.1rem; }
+.opciones label { position: relative; width: 100%; margin: 0; padding: .6rem .5rem; border: 2px solid var(--borde); border-radius: 1rem; text-align: center; cursor: pointer; }
+.opciones input { position: absolute; opacity: 0; pointer-events: none; }
+.opciones small { display: block; color: var(--lavanda); font-weight: 400; }
+.opciones label:has(:checked) { border-color: var(--oro); background: var(--violeta-claro); color: var(--oro); font-weight: 700; }
+.opciones label:has(:focus-visible) { outline: 3px solid var(--oro-claro); outline-offset: 2px; }
+.mes-anio { display: grid; grid-template-columns: 1.6fr 1fr; gap: .6rem; }
+.pago + .pago { margin-top: 1.25rem; padding-top: .25rem; border-top: 1px solid var(--linea); }
+
 /* Elegir un archivo sin el botón del navegador */
 .archivo { position: relative; cursor: pointer; width: auto; margin: 0; }
 .archivo input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
@@ -397,3 +423,37 @@ fieldset { margin: 0; }
   .temas { grid-template-columns: 1fr 1fr; }
   .salario { flex-wrap: wrap; }
 }
+
+/* ---- Dulce (claro y noche): dibujos propios de moños y dulces. El fondo lo pone --cielo ---- */
+[data-tema^=dulce] { --titulos: "Arial Rounded MT Bold", ui-rounded, "Varela Round", Nunito, "Trebuchet MS", system-ui, sans-serif; }
+html[data-tema^=dulce] :is(h1, h2, h3, .marca, .nombre) { text-transform: none; letter-spacing: .01em; }
+[data-tema^=dulce] main img[src="img/panel.svg"] { content: url("../img/dulce-panel.svg"); }
+[data-tema^=dulce] main img[src="img/tarjeta.svg"] { content: url("../img/dulce-tarjeta.svg"); }
+[data-tema^=dulce] main img[src="img/ahorros.svg"] { content: url("../img/dulce-ahorros.svg"); }
+[data-tema^=dulce] main img[src="img/proyeccion.svg"] { content: url("../img/dulce-proyeccion.svg"); }
+[data-tema^=dulce] main img[src="img/configuracion.svg"] { content: url("../img/dulce-configuracion.svg"); }
+[data-tema^=dulce] main img[src="img/i-estrella.svg"] { content: url("../img/dulce-i-estrella.svg"); }
+[data-tema^=dulce] main img[src="img/i-estrella-azul.svg"] { content: url("../img/dulce-i-estrella-azul.svg"); }
+[data-tema^=dulce] main img[src="img/i-destello.svg"] { content: url("../img/dulce-i-destello.svg"); }
+[data-tema^=dulce] main img[src="img/i-mariquita.svg"] { content: url("../img/dulce-i-mariquita.svg"); }
+[data-tema^=dulce] main img[src="img/i-flecha.svg"] { content: url("../img/dulce-i-flecha.svg"); }
+[data-tema^=dulce] :is(.puerta img, .medalla) { background: var(--cielo); }
+html[data-tema^=dulce] .portada::before { background-image: url("../img/dulce-portada.svg"), var(--cielo); background-size: cover; }
+[data-tema^=dulce] .desplegable > summary::after { background-image: url("../img/dulce-i-punta.svg"); }
+[data-tema^=dulce] .marca::before { content: ""; display: inline-block; width: 1.5em; height: 1.5em; margin-right: .35em; vertical-align: -.42em; background: url("../img/dulce-i-estrella.svg") center / contain no-repeat; }
+[data-tema^=dulce] body::before { background: radial-gradient(circle, var(--trama) 3px, transparent 3.4px) 0 0 / 26px 26px, radial-gradient(circle, var(--trama) 3px, transparent 3.4px) 13px 13px / 26px 26px; }
+@media (max-width: 800px) { html[data-tema^=dulce] .portada::before { background-size: auto 78%, cover; background-repeat: no-repeat; }
+  html[data-tema^=dulce] .portada::after { background: linear-gradient(180deg, rgba(var(--velo), .9) 35%, rgba(var(--velo), 0) 62%); } }
+
+/* Imagen propia en la portada (js/imagen.js): la foto ocupa un lado y el texto queda sobre fondo liso */
+html[data-imagen] .portada { background: rgb(var(--velo)); box-shadow: inset 0 0 0 1px rgba(var(--brillo), .35); }
+html[data-imagen] .portada::before { inset: 0 0 0 42%; background: var(--mi-imagen) center var(--mi-lado) / cover no-repeat, var(--cielo, none); filter: none; }
+html[data-imagen] .portada::after { background: linear-gradient(90deg, rgb(var(--velo)) 42%, rgba(var(--velo), 0) 62%); }
+html[data-imagen] .portada .menacing { display: none; }
+@media (max-width: 800px) {
+  html[data-imagen] .portada { min-height: 27rem; }
+  html[data-imagen] .portada::before { inset: 42% 0 0; }
+  html[data-imagen] .portada::after { background: linear-gradient(180deg, rgb(var(--velo)) 42%, rgba(var(--velo), 0) 56%); }
+}
+.mi-imagen { display: block; width: 100%; max-width: 18rem; max-height: 12rem; object-fit: contain; border-radius: 1rem; margin-bottom: .75rem; }
+main img.mi-imagen { filter: none; }

@@ -18,6 +18,7 @@ historia ni se mezclan**: son proyectos hermanos.
 | `js/datos.js` | Cambios sobre las cuentas y validación de copias. Lanza `Aviso` con mensajes para la persona |
 | `js/vistas.js` | Pantallas como HTML. Todo texto pasa por `h`, que lo escapa |
 | `js/app.js` | Guardado, rutas (`#/mes/2026/12`), eventos, instalación |
+| `js/imagen.js` | Imagen propia en la portada. Se guarda aparte (llave `portada`) y no va en las copias |
 | `js/grafica.js` | Gráficas de la proyección |
 | `css/app.css` | Estilos sobre Pico.css y los temas |
 | `sw.js` | Uso sin internet. `VERSION` y `ARCHIVOS` se generan |
@@ -26,10 +27,12 @@ historia ni se mezclan**: son proyectos hermanos.
 ## Reglas
 - Dinero en pesos enteros al guardar; los cálculos con interés se redondean al peso solo al mostrar o registrar.
 - Fechas como texto `AAAA-MM-DD`. `hoy` siempre llega como parámetro a `dominio.js` y `datos.js`.
-- El salario puede gastarse el mes siguiente (el del 30) o el mismo mes: `conf.usoSalario`.
+- `conf.pagos`: uno si el salario es mensual, dos si es quincenal. Cada uno es `{ dia, adelanto }`; `adelanto` es cuántos meses después se gasta (0 = el mismo mes, 1 = el siguiente). La persona elige mes y año para su próximo pago.
+- Las categorías del salario llevan `pago` (0 o 1); las demás, `null`. Cambiar entre mensual y quincenal reemplaza esas categorías desde los próximos pagos.
 - Cada cambio se aplica sobre una copia de las cuentas y solo se guarda si no hubo error (`cambiar` en `app.js`).
 - Si cambia la forma de los datos: subir `VERSION` en `datos.js` y convertir las cuentas y copias anteriores en `leerCopia`.
 - Temas: cada uno es un bloque de variables `[data-tema=…]` en `app.css`, más su nombre en `TEMAS` (`datos.js`).
+  `dulce` y `dulce-noche` usan además dibujos propios (`img/dulce-*.svg`, sin fondo: lo pone `--cielo`); no usar personajes con marca registrada.
   No poner colores sueltos. Los claros se listan también en `ponerTema` (`app.js`).
 - Interfaz en español de Colombia. Debe verse bien desde 320 px de ancho.
 

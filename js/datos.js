@@ -1,15 +1,18 @@
 // Cambios sobre las cuentas de una persona. `d` es el objeto que se guarda en el dispositivo.
 // Las funciones lo modifican directamente y lanzan Aviso si lo que se pide no se puede hacer.
 import * as dom from "./dominio.js";
-import { Aviso, leerFecha, leerPesos, redondear } from "./formato.js";
+import { Aviso, fecha, leerFecha, leerPesos, nombreMes, redondear } from "./formato.js";
 
-export const VERSION = 1;
+export const VERSION = 2; // 2: conf.pagos en lugar de diaSalario y usoSalario; fechas en cada mes; pago en cada categoría
 export const TIPOS = { ingreso: "Ingreso", gasto_fijo: "Gasto fijo" };
-export const TEMAS = { "golden-wind": "Golden Wind", oceano: "Océano", bosque: "Bosque", claro: "Claro", rosa: "Rosa" };
-const CONF = { tasa: 0.02, cuotaManejo: 0, cupo: 0, diaCorte: 15, diaPago: 30, diaSalario: 30, usoSalario: "siguiente", conTarjeta: false };
+export const TEMAS = { "golden-wind": "Golden Wind", oceano: "Océano", bosque: "Bosque", claro: "Claro", rosa: "Rosa", dulce: "Dulce", "dulce-noche": "Dulce noche" };
+const CONF = { tasa: 0.02, cuotaManejo: 0, cupo: 0, diaCorte: 15, diaPago: 30, conTarjeta: false };
+export const PAGOS = { mensual: [{ dia: 30, adelanto: 1 }], quincenal: [{ dia: 15, adelanto: 0 }, { dia: 30, adelanto: 1 }] }; // lo que se propone
+export const NOMBRES_PAGO = { mensual: ["Salario"], quincenal: ["Primera quincena", "Segunda quincena"] };
+export const frecuencia = (conf) => (conf.pagos.length === 2 ? "quincenal" : "mensual");
 
 export const nuevo = (hoy) => ({
-  version: VERSION, tema: "golden-wind", conf: { ...CONF }, pagosHasta: hoy, ultimaCopia: null, creado: hoy, sig: 1,
+  version: VERSION, tema: "golden-wind", conf: { ...CONF, pagos: structuredClone(PAGOS.mensual) }, pagosHasta: hoy, ultimaCopia: null, creado: hoy, sig: 1,
   categorias: [], cambios: [], meses: {}, compras: [], ahorros: [],
 });
 const id = (d) => d.sig++;
@@ -49,7 +52,7 @@ function movimientosDe(d, fila) {
 export function panel(d, anio, mes, hoy) {
   const fila = d.meses[dom.clave(anio, mes)], p = d.conf, cobro = dom.mesDeCobro(anio, mes, p);
   const t = fila ? movimientosDe(d, fila) : { ingresos: 0, gastos: 0, ingresosExtra: 0, gastosExtra: 0 };
-  const lista = (tipo) => !fila ? [] : d.categorias.filter((c) => c.tipo === tipo && (c.activa || c.id in fila.mov))
+  const lista = (tipo) => !fila ? [] : d.categorias.filter((c) => c.tipo === tipo && (c.id in fila.mov || (c.activa && c.pago === null))) // el salario, solo si llegó ese mes
     .map((c) => ({ id: c.id, nombre: c.nombre, valor: fila.mov[c.id] ?? 0 }));
   const cuotas = d.compras.flatMap((c) => {
     const n = dom.numeroCuotaEn(c, ...cobro, p);
@@ -62,7 +65,7 @@ export function panel(d, anio, mes, hoy) {
     return x ? [{ id: a.id, objetivo: a.objetivo, conMeta: a.valor > 0, ...x }] : [];
   });
   return {
-    anio, mes, existe: !!fila, fechaSalario: fila?.fechaSalario ?? "", cuotas, aportes,
+    anio, mes, existe: !!fila, fechas: fila?.fechas ?? [], cuotas, aportes,
     resumen: dom.resumenMes(anio, mes, t.ingresos + t.ingresosExtra, t.gastos + t.gastosExtra, d.ahorros, d.compras, p, hoy),
     tarjeta: dom.resumenTarjeta(...cobro, d.compras, p), cupo: dom.cupoEnMes(d.compras, p, anio, mes, hoy),
     proyectado: dom.iso(anio, mes, 1) > hoy, ingresos: lista("ingreso"), gastos: lista("gasto_fijo"),
@@ -84,6 +87,8 @@ export function proyeccion(d, hoy) {
 // --- Mes ---------------------------------------------------------------------
 const elMes = (d, a, m) => exigir(d.meses[dom.clave(a, m)]);
 
+const fechasDe = (d, anio, mes) => d.conf.pagos.map((x) => dom.fechaSalario(anio, mes, x));
+
 /** Usa el valor vigente si hay cambios de salario; si no, copia el mes anterior o el valor por defecto. */
 export function crearMes(d, anio, mes) {
   const k = dom.clave(anio, mes);
@@ -92,7 +97,7 @@ export function crearMes(d, anio, mes) {
   const mov = {};
   for (const c of d.categorias.filter((x) => x.activa))
     mov[c.id] = dom.valorVigente(cambiosDe(d, c.id), anio, mes) ?? previos[c.id] ?? c.valor;
-  d.meses[k] = { fechaSalario: dom.fechaSalario(anio, mes, d.conf), mov, extras: [] };
+  d.meses[k] = { fechas: fechasDe(d, anio, mes), mov, extras: [] };
 }
 export function guardarMovimiento(d, anio, mes, cat, valor) {
   elMes(d, anio, mes).mov[buscar(d.categorias, cat).id] = leerPesos(valor);
@@ -106,7 +111,7 @@ export function eliminarExtra(d, anio, mes, extra) {
   const { extras } = elMes(d, anio, mes);
   quitar(extras, buscar(extras, extra));
 }
-export function guardarFechaSalario(d, anio, mes, f) { elMes(d, anio, mes).fechaSalario = f ? fechaDe(f, "Escribe una fecha válida") : ""; }
+export function guardarFechaSalario(d, anio, mes, n, f) { elMes(d, anio, mes).fechas[n] = f ? fechaDe(f, "Escribe una fecha válida") : ""; }
 
 /** Deja `valor` como total aportado ese mes (0 lo quita). */
 export function ponerAporte(d, cual, anio, mes, valor, hoy) {
@@ -193,17 +198,47 @@ export function guardarTarjeta(d, f) {
   else if (d.compras.length) throw new Aviso("Tienes compras registradas: bórralas antes de quitar la tarjeta");
   else d.conf.conTarjeta = false;
 }
-export function guardarSalario(d, f) {
-  d.conf.diaSalario = entero(f.diaSalario, 1, 31, "El día del salario debe ir de 1 a 31");
-  d.conf.usoSalario = f.usoSalario === "mismo" ? "mismo" : "siguiente";
+/** Reglas de pago según el formulario. Para el próximo pago se elige mes y año; los demás siguen la misma distancia. */
+function leerPagos(f, hoy) {
+  const pagos = NOMBRES_PAGO[f.frecuencia].map((_, i) => {
+    const dia = entero(f[`dia-${f.frecuencia}-${i}`], 1, 31, "El día del pago debe ir de 1 a 31");
+    const mes = entero(f[`mes-${f.frecuencia}-${i}`], 1, 12, "Elige para qué mes usas el pago"), anio = entero(f[`anio-${f.frecuencia}-${i}`], 2000, 2101, "Elige el año");
+    const adelanto = dom.adelantoHasta(anio, mes, dia, hoy), pago = `el pago del ${fecha(dom.proximoSalario(dia, hoy))}`;
+    if (adelanto < 0) throw new Aviso(`${nombreMes(anio, mes)} es anterior a ${pago}. Revisa el mes y el año.`);
+    if (adelanto > 11) throw new Aviso(`${nombreMes(anio, mes)} está a más de un año de ${pago}. Revisa el año.`);
+    return { dia, adelanto };
+  });
+  if (pagos.length === 2 && pagos[0].dia >= pagos[1].dia) throw new Aviso("El día de la primera quincena debe ser antes que el de la segunda");
+  return pagos;
+}
+/** Cambia los días de pago. Si pasa de mensual a quincenal (o al revés), reemplaza el salario
+ *  desde el primer mes que reciba todos los pagos nuevos; los anteriores no cambian. */
+export function guardarSalario(d, f, hoy) {
+  if (!(f.frecuencia in NOMBRES_PAGO)) throw new Aviso("Elige cada cuánto te pagan");
+  const pagos = leerPagos(f, hoy), viejas = d.categorias.filter((c) => c.activa && c.pago !== null), nuevos = pagos.length !== d.conf.pagos.length || !d.categorias.length;
+  d.conf.pagos = pagos;
+  const desde = pagos.map((x) => dom.mesQuePaga(dom.proximoSalario(x.dia, hoy), x)).sort((x, y) => x[0] - y[0] || x[1] - y[1]).at(-1);
+  if (nuevos) {
+    for (const c of viejas) eliminarCategoria(d, c.id, ...desde);
+    const creadas = NOMBRES_PAGO[f.frecuencia].map((nombre, i) => {
+      const valor = pesosDe(f[`valor-${f.frecuencia}-${i}`], pagos.length === 2 ? "Escribe cuánto recibes en cada quincena" : "Escribe cuánto recibes al mes");
+      return Object.assign(guardarCategoria(d, null, { nombre, valor: String(valor), tipo: "ingreso" }), { pago: i });
+    });
+    if (viejas.length) {
+      crearMes(d, ...desde);
+      for (const [k, x] of Object.entries(d.meses)) if (k >= dom.clave(...desde)) for (const c of creadas) x.mov[c.id] = c.valor;
+    }
+  }
+  for (const [k, x] of Object.entries(d.meses)) if (k >= dom.clave(...desde)) x.fechas = fechasDe(d, ...k.split("-").map(Number));
 }
 export function guardarCategoria(d, cual, f) {
   const nombre = texto(f.nombre, "Escribe el nombre", 50), valor = leerPesos(f.valor);
+  let c = cual ? buscar(d.categorias, cual) : null;
   const igual = d.categorias.find((c) => c.nombre.toLowerCase() === nombre.toLowerCase() && c.id !== Number(cual));
-  if (igual && !cual && !igual.activa && igual.tipo === f.tipo) Object.assign(igual, { nombre, valor, activa: true }); // se había eliminado
+  if (igual && !c && !igual.activa && igual.tipo === f.tipo) c = igual; // se había eliminado
   else if (igual) throw new Aviso(`Ya existe «${nombre}»`);
-  else if (cual) Object.assign(buscar(d.categorias, cual), { nombre, valor, activa: true });
-  else d.categorias.push({ id: id(d), nombre, tipo: f.tipo === "ingreso" ? "ingreso" : "gasto_fijo", valor, activa: true });
+  if (!c) d.categorias.push((c = { id: id(d), tipo: f.tipo === "ingreso" ? "ingreso" : "gasto_fijo", pago: null }));
+  return Object.assign(c, { nombre, valor, activa: true });
 }
 /** La quita desde ese mes en adelante. Si tiene valores en meses anteriores se conserva
  *  inactiva para no alterar sus totales. */
@@ -220,9 +255,11 @@ function mesesQueRige(d, cambio) {
   const siguiente = cambiosDe(d, cambio.cat).map(k).filter((x) => x > k(cambio)).sort()[0] ?? "9999-01";
   return Object.entries(d.meses).filter(([x]) => x >= k(cambio) && x < siguiente).map(([, x]) => x);
 }
+/** Con qué pago llega un ingreso; los que no son el salario siguen el último del mes. */
+export const pagoDe = (d, c) => d.conf.pagos[c.pago] ?? d.conf.pagos.at(-1);
 export function registrarCambio(d, { cat, fecha, valor }) {
   const c = buscar(ingresosFijos(d), cat);
-  const [anio, mes] = dom.mesQuePaga(fechaDe(fecha, "Elige la fecha del primer pago con el valor nuevo"), d.conf);
+  const [anio, mes] = dom.mesQuePaga(fechaDe(fecha, "Elige la fecha del primer pago con el valor nuevo"), pagoDe(d, c));
   const pesos = pesosDe(valor, "Escribe cuánto vas a recibir");
   let x = d.cambios.find((y) => y.cat === c.id && y.anio === anio && y.mes === mes);
   if (!x) d.cambios.push((x = { id: id(d), cat: c.id, anio, mes, valor: 0 }));
@@ -243,8 +280,7 @@ export function eliminarCambio(d, cual) {
 export function empezar(f, hoy) {
   const d = nuevo(hoy);
   d.tema = f.tema in TEMAS ? f.tema : "golden-wind";
-  guardarSalario(d, f);
-  guardarCategoria(d, null, { nombre: "Salario", valor: String(pesosDe(f.salario, "Escribe cuánto recibes al mes")), tipo: "ingreso" });
+  guardarSalario(d, f, hoy);
   for (const [nombre, campo] of GASTOS_INICIALES) if (leerPesos(f[campo] ?? "")) guardarCategoria(d, null, { nombre, valor: f[campo], tipo: "gasto_fijo" });
   if (f.conTarjeta) guardarTarjeta(d, f);
   crearMes(d, ...dom.partes(hoy).slice(0, 2));
@@ -254,6 +290,14 @@ export const GASTOS_INICIALES = [["Arriendo o casa", "g-casa"], ["Servicios", "g
   ["Internet y celular", "g-internet"], ["Mercado", "g-mercado"]];
 
 // --- Copias ------------------------------------------------------------------
+function deVersion1(x, mal) {
+  if (![x.categorias, x.compras].every(Array.isArray)) mal();
+  const adelanto = { mismo: 0, siguiente: 1 }[x.conf.usoSalario], ingresos = x.categorias.filter((c) => c?.tipo === "ingreso" && c.activa);
+  const salario = ingresos.find((c) => /salario|sueldo/i.test(c.nombre)) ?? ingresos[0];
+  return { ...x, conf: { ...x.conf, pagos: [{ dia: x.conf.diaSalario, adelanto }] },
+    categorias: x.categorias.map((c) => ({ ...c, pago: c === salario ? 0 : null })),
+    meses: Object.fromEntries(Object.entries(x.meses).map(([k, y]) => [k, { ...y, fechas: [y?.fechaSalario ?? ""] }])) };
+}
 /** Revisa una copia y la reconstruye campo por campo: un archivo dañado o ajeno no entra a medias. */
 export function leerCopia(contenido) {
   const mal = () => { throw new Aviso("Ese archivo no es una copia de Cuentas o está dañado. No se cambió nada."); };
@@ -267,23 +311,25 @@ export function leerCopia(contenido) {
   const fo = (v) => (v ? f(v) : null);
   const b = (v) => (typeof v === "boolean" ? v : mal());
   const de = (v, opciones) => (opciones.includes(v) ? v : mal());
-  if (x?.version !== VERSION || !x.conf || !x.meses || typeof x.meses !== "object") mal();
+  if (![1, VERSION].includes(x?.version) || !x.conf || !x.meses || typeof x.meses !== "object") mal();
+  if (x.version === 1) x = deVersion1(x, mal);
   const c = x.conf;
   if (!(typeof c.tasa === "number" && c.tasa >= 0 && c.tasa < 1)) mal();
   const d = {
     version: VERSION, tema: x.tema in TEMAS ? x.tema : "golden-wind", creado: f(x.creado), pagosHasta: fo(x.pagosHasta), ultimaCopia: fo(x.ultimaCopia), sig: 1,
     conf: { tasa: c.tasa, cuotaManejo: n(c.cuotaManejo), cupo: n(c.cupo), diaCorte: n(c.diaCorte, 1, 31), diaPago: n(c.diaPago, 1, 31),
-      diaSalario: n(c.diaSalario, 1, 31), usoSalario: de(c.usoSalario, ["mismo", "siguiente"]), conTarjeta: b(c.conTarjeta) },
-    categorias: lista(x.categorias, (y) => ({ id: n(y.id, 1), nombre: t(y.nombre), tipo: de(y.tipo, Object.keys(TIPOS)), valor: n(y.valor), activa: b(y.activa) })),
+      pagos: lista(c.pagos, (y) => ({ dia: n(y.dia, 1, 31), adelanto: n(y.adelanto, 0, 11) })), conTarjeta: b(c.conTarjeta) },
+    categorias: lista(x.categorias, (y) => ({ id: n(y.id, 1), nombre: t(y.nombre), tipo: de(y.tipo, Object.keys(TIPOS)), pago: de(y.pago, [null, 0, 1]), valor: n(y.valor), activa: b(y.activa) })),
     cambios: lista(x.cambios, (y) => ({ id: n(y.id, 1), cat: n(y.cat, 1), anio: n(y.anio, 2000, 2101), mes: n(y.mes, 1, 12), valor: n(y.valor) })),
     meses: Object.fromEntries(Object.entries(x.meses).map(([k, y]) => [/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && y ? k : mal(), {
-      fechaSalario: fo(y.fechaSalario) ?? "", mov: Object.fromEntries(Object.entries(y.mov ?? mal()).map(([cat, v]) => [n(Number(cat), 1), n(v)])),
+      fechas: Array.isArray(y.fechas) ? y.fechas.map((z) => fo(z) ?? "") : mal(), mov: Object.fromEntries(Object.entries(y.mov ?? mal()).map(([cat, v]) => [n(Number(cat), 1), n(v)])),
       extras: lista(y.extras, (z) => ({ id: n(z.id, 1), tipo: de(z.tipo, ["ingreso", "gasto"]), nombre: t(z.nombre), valor: n(z.valor) })) }])),
     compras: lista(x.compras, (y) => ({ id: n(y.id, 1), nombre: t(y.nombre), valor: n(y.valor), cuotas: n(y.cuotas, 1, dom.MAX_CUOTAS), fecha: f(y.fecha), sinInteres: b(y.sinInteres), notas: t(y.notas, 5000),
       pagos: lista(y.pagos, (z) => ({ n: n(z.n, 1, y.cuotas), fecha: f(z.fecha), valor: n(z.valor) })) })),
     ahorros: lista(x.ahorros, (y) => ({ id: n(y.id, 1), objetivo: t(y.objetivo), valor: n(y.valor), inicio: fo(y.inicio), meses: y.meses ? n(y.meses, 1, 600) : null,
       aportes: lista(y.aportes, (z) => ({ id: n(z.id, 1), fecha: f(z.fecha), valor: n(z.valor) })) })),
   };
+  if (![1, 2].includes(d.conf.pagos.length)) mal();
   // nada puede quedar repetido ni apuntar a algo que no existe
   const cats = new Set(d.categorias.map((y) => y.id)), sinRepetir = (v) => new Set(v).size === v.length || mal();
   for (const g of [d.categorias, d.cambios, d.compras, d.ahorros]) sinRepetir(g.map((y) => y.id));

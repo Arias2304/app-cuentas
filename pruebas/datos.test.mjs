@@ -4,15 +4,15 @@ import * as b from "../js/datos.js";
 import { deuda } from "../js/dominio.js";
 
 const HOY = "2026-12-06";
-const RESPUESTAS = { tema: "claro", salario: "2.000.000", diaSalario: "30", usoSalario: "siguiente", "g-casa": "450.000", "g-mercado": "",
+const RESPUESTAS = { tema: "claro", frecuencia: "mensual", "valor-mensual-0": "2.000.000", "dia-mensual-0": "30", "mes-mensual-0": "1", "anio-mensual-0": "2027", "g-casa": "450.000", "g-mercado": "",
   conTarjeta: "on", tasa: "2,12", cuotaManejo: "10.000", cupo: "3.000.000", diaCorte: "15", diaPago: "30" };
 const COMPRA = { nombre: "Teclado", valor: "900.000", cuotas: "3", fecha: "2026-11-01", sinInteres: true };
 const listo = () => b.empezar(RESPUESTAS, HOY);
 
 test("bienvenida crea el mes con lo respondido", () => {
   const d = listo(), p = b.panel(d, 2026, 12, HOY);
-  assert.deepEqual([p.ingresos.length, p.gastos.length, p.resumen.libre, d.conf.tasa, p.fechaSalario], [1, 1, 1550000, 0.0212, "2026-11-30"]);
-  assert.throws(() => b.empezar({ ...RESPUESTAS, salario: "" }, HOY), /recibes/);
+  assert.deepEqual([p.ingresos.length, p.gastos.length, p.resumen.libre, d.conf.tasa, p.fechas], [1, 1, 1550000, 0.0212, ["2026-11-30"]]);
+  assert.throws(() => b.empezar({ ...RESPUESTAS, "valor-mensual-0": "" }, HOY), /recibes/);
   const sin = b.empezar({ ...RESPUESTAS, conTarjeta: undefined }, HOY);
   assert.equal(b.usaTarjeta(sin), false);
 });
@@ -80,13 +80,63 @@ test("eliminar un gasto conserva la historia", () => {
   assert.throws(() => b.guardarCategoria(d, null, { nombre: "SALARIO", valor: "1", tipo: "ingreso" }), /Ya existe/);
 });
 
+test("el mes y el año elegidos definen cuántos meses después se gasta el pago", () => {
+  const con = (dia, mes, anio) => b.empezar({ ...RESPUESTAS, "dia-mensual-0": dia, "mes-mensual-0": mes, "anio-mensual-0": anio }, HOY).conf.pagos[0].adelanto; // HOY es 6 de diciembre
+  assert.deepEqual([con("30", "12", "2026"), con("30", "1", "2027"), con("30", "2", "2027"), con("5", "1", "2027"), con("5", "2", "2027")], [0, 1, 2, 0, 1]);
+  assert.throws(() => con("30", "1", "2026"), /enero 2026 es anterior/);
+  assert.throws(() => con("30", "12", "2027"), /más de un año/);
+  assert.throws(() => con("30", "13", "2027"), /mes/);
+});
+
+const QUINCENAS = { frecuencia: "quincenal", "valor-quincenal-0": "900.000", "valor-quincenal-1": "1.100.000", "dia-quincenal-0": "15", "mes-quincenal-0": "12", "anio-quincenal-0": "2026", "dia-quincenal-1": "30", "mes-quincenal-1": "1", "anio-quincenal-1": "2027" };
+
+test("quincenas: cada una con su valor, su día y su mes", () => {
+  const d = b.empezar({ ...RESPUESTAS, ...QUINCENAS }, HOY), p = b.panel(d, 2026, 12, HOY);
+  assert.deepEqual(p.ingresos.map((x) => [x.nombre, x.valor]), [["Primera quincena", 900000], ["Segunda quincena", 1100000]]);
+  assert.deepEqual([p.resumen.ingresos, p.fechas], [2000000, ["2026-12-15", "2026-11-30"]]);
+  for (const m of [1, 2, 3]) b.crearMes(d, 2027, m);
+  b.registrarCambio(d, { cat: p.ingresos[0].id, fecha: "2027-01-15", valor: "1.000.000" }); // la del 15 es del mismo mes
+  b.registrarCambio(d, { cat: p.ingresos[1].id, fecha: "2027-01-30", valor: "1.200.000" }); // la del 30, del siguiente
+  assert.deepEqual([1, 2, 3].map((m) => b.panel(d, 2027, m, HOY).resumen.ingresos), [2100000, 2200000, 2200000]);
+  assert.throws(() => b.empezar({ ...RESPUESTAS, ...QUINCENAS, "dia-quincenal-0": "31" }, HOY), /primera quincena/);
+  assert.throws(() => b.empezar({ ...RESPUESTAS, ...QUINCENAS, "valor-quincenal-1": "" }, HOY), /cada quincena/);
+  assert.deepEqual(b.leerCopia(JSON.stringify(d)), d);
+});
+
+test("pasar de mensual a quincenal y volver no cambia los meses anteriores", () => {
+  const d = listo(), ingresos = () => b.proyeccion(d, HOY).meses.slice(0, 3).map((x) => x.ingresos);
+  b.crearMes(d, 2027, 1);
+  b.guardarSalario(d, { ...QUINCENAS, "valor-quincenal-0": "1.500.000" }, HOY);
+  assert.deepEqual(ingresos(), [2000000, 2600000, 2600000]);
+  assert.deepEqual(b.panel(d, 2027, 1, HOY).fechas, ["2027-01-15", "2026-12-30"]);
+  assert.deepEqual(b.panel(d, 2026, 12, HOY).ingresos.map((x) => x.nombre), ["Salario"]);
+  assert.deepEqual(b.leerCopia(JSON.stringify(d)), d);
+  b.guardarSalario(d, { ...RESPUESTAS, "valor-mensual-0": "2.500.000" }, HOY);
+  assert.deepEqual(ingresos(), [2000000, 2500000, 2500000]);
+  assert.deepEqual(b.ingresosFijos(d).map((x) => x.nombre), ["Salario"]);
+  b.guardarSalario(d, { ...RESPUESTAS, "dia-mensual-0": "28" }, HOY); // sin cambiar la frecuencia no se toca el valor
+  assert.deepEqual([ingresos(), d.meses["2027-01"].fechas], [[2000000, 2500000, 2500000], ["2026-12-28"]]);
+});
+
+test("las copias de la versión 1 se convierten", () => {
+  for (const [usoSalario, adelanto] of [["mismo", 0], ["siguiente", 1]]) {
+    const d = listo(), vieja = structuredClone(d);
+    vieja.version = 1;
+    Object.assign(vieja.conf, { usoSalario, diaSalario: 30, pagos: undefined });
+    for (const c of vieja.categorias) delete c.pago;
+    for (const x of Object.values(vieja.meses)) { [x.fechaSalario] = x.fechas; delete x.fechas; }
+    d.conf.pagos[0].adelanto = adelanto;
+    assert.deepEqual(b.leerCopia(JSON.stringify(vieja)), d);
+  }
+});
+
 test("la copia se restaura igual y rechaza archivos dañados", () => {
   const d = listo(), n = b.guardarCompra(d, null, COMPRA);
   b.marcarCuota(d, n, 1, true);
   b.guardarAhorro(d, null, { objetivo: "Viaje", valor: "100" });
   assert.deepEqual(b.leerCopia(JSON.stringify(d)), d);
   const malas = [(x) => { x.compras[0].valor = "<b>"; }, (x) => { x.compras[0].pagos.push(x.compras[0].pagos[0]); }, (x) => { x.meses["2026-13"] = {}; },
-    (x) => { x.meses["2026-12"].mov[99] = 1; }, (x) => { x.categorias = null; }, (x) => { delete x.conf; }, (x) => { x.ahorros = [null]; }, (x) => { x.version = 2; }];
+    (x) => { x.meses["2026-12"].mov[99] = 1; }, (x) => { x.categorias = null; }, (x) => { delete x.conf; }, (x) => { x.ahorros = [null]; }, (x) => { x.version = 3; }];
   for (const romper of malas) { const x = structuredClone(d); romper(x); assert.throws(() => b.leerCopia(JSON.stringify(x)), (e) => e.constructor.name === "Aviso"); }
   for (const t of ["", "null", "[]", "{}"]) assert.throws(() => b.leerCopia(t));
 });
