@@ -1,0 +1,7 @@
+node_modules/
+*.xlsx
+*.csv
+*.db
+mis-cuentas*.json
+cuentas-*.json
+.claude/settings.local.json

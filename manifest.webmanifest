@@ -1,0 +1,18 @@
+{
+  "name": "Cuentas personales",
+  "short_name": "Cuentas",
+  "description": "Tus cuentas del mes, la tarjeta y los ahorros, guardados solo en tu dispositivo.",
+  "lang": "es-CO",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#110e1b",
+  "theme_color": "#110e1b",
+  "categories": ["finance"],
+  "icons": [
+    { "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

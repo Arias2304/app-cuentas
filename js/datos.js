@@ -1,0 +1,295 @@
+// Cambios sobre las cuentas de una persona. `d` es el objeto que se guarda en el dispositivo.
+// Las funciones lo modifican directamente y lanzan Aviso si lo que se pide no se puede hacer.
+import * as dom from "./dominio.js";
+import { Aviso, leerFecha, leerPesos, redondear } from "./formato.js";
+
+export const VERSION = 1;
+export const TIPOS = { ingreso: "Ingreso", gasto_fijo: "Gasto fijo" };
+export const TEMAS = { "golden-wind": "Golden Wind", oceano: "Océano", bosque: "Bosque", claro: "Claro", rosa: "Rosa" };
+const CONF = { tasa: 0.02, cuotaManejo: 0, cupo: 0, diaCorte: 15, diaPago: 30, diaSalario: 30, usoSalario: "siguiente", conTarjeta: false };
+
+export const nuevo = (hoy) => ({
+  version: VERSION, tema: "golden-wind", conf: { ...CONF }, pagosHasta: hoy, ultimaCopia: null, creado: hoy, sig: 1,
+  categorias: [], cambios: [], meses: {}, compras: [], ahorros: [],
+});
+const id = (d) => d.sig++;
+const exigir = (x) => { if (!x) throw new Aviso("Eso ya no existe. Vuelve a abrir la pantalla."); return x; };
+const buscar = (lista, n) => exigir(lista.find((x) => x.id === Number(n)));
+const quitar = (lista, x) => lista.splice(lista.indexOf(exigir(x)), 1);
+const texto = (t, vacio, max = 100) => {
+  const limpio = String(t ?? "").trim().slice(0, max);
+  if (!limpio) throw new Aviso(vacio);
+  return limpio;
+};
+const entero = (t, min, max, aviso) => {
+  const n = /^\d{1,4}$/.test(String(t).trim()) ? Number(t) : NaN;
+  if (!(n >= min && n <= max)) throw new Aviso(aviso);
+  return n;
+};
+const pesosDe = (t, vacio) => { const n = leerPesos(t); if (!n) throw new Aviso(vacio); return n; };
+const fechaDe = (t, aviso) => { const f = leerFecha(t); if (!f) throw new Aviso(aviso); return f; };
+
+// --- Consultas ---------------------------------------------------------------
+export const compra = (d, n) => buscar(d.compras, n);
+export const ahorro = (d, n) => buscar(d.ahorros, n);
+export const usaTarjeta = (d) => d.conf.conTarjeta || d.compras.length > 0;
+export const ingresosFijos = (d) => d.categorias.filter((c) => c.tipo === "ingreso" && c.activa);
+const cambiosDe = (d, cat) => d.cambios.filter((x) => x.cat === cat);
+
+function movimientosDe(d, fila) {
+  const tipo = Object.fromEntries(d.categorias.map((c) => [c.id, c.tipo]));
+  const r = { ingresos: 0, gastos: 0, ingresosExtra: 0, gastosExtra: 0, detalle: {} };
+  for (const [cat, valor] of Object.entries(fila.mov)) {
+    if (tipo[cat] === "ingreso") { r.ingresos += valor; r.detalle[cat] = valor; } else r.gastos += valor;
+  }
+  for (const x of fila.extras) r[x.tipo === "ingreso" ? "ingresosExtra" : "gastosExtra"] += x.valor;
+  return r;
+}
+
+export function panel(d, anio, mes, hoy) {
+  const fila = d.meses[dom.clave(anio, mes)], p = d.conf, cobro = dom.mesDeCobro(anio, mes, p);
+  const t = fila ? movimientosDe(d, fila) : { ingresos: 0, gastos: 0, ingresosExtra: 0, gastosExtra: 0 };
+  const lista = (tipo) => !fila ? [] : d.categorias.filter((c) => c.tipo === tipo && (c.activa || c.id in fila.mov))
+    .map((c) => ({ id: c.id, nombre: c.nombre, valor: fila.mov[c.id] ?? 0 }));
+  const cuotas = d.compras.flatMap((c) => {
+    const n = dom.numeroCuotaEn(c, ...cobro, p);
+    if (!n) return [];
+    const pago = c.pagos.find((x) => x.n === n);
+    return [{ id: c.id, nombre: c.nombre, n, de: c.cuotas, fecha: dom.fechaCuota(c, n, p), valor: pago?.valor ?? dom.cuotaMensual(c, p), pagada: !!pago }];
+  });
+  const aportes = d.ahorros.flatMap((a) => {
+    const x = dom.planDelMes(a, anio, mes, hoy);
+    return x ? [{ id: a.id, objetivo: a.objetivo, conMeta: a.valor > 0, ...x }] : [];
+  });
+  return {
+    anio, mes, existe: !!fila, fechaSalario: fila?.fechaSalario ?? "", cuotas, aportes,
+    resumen: dom.resumenMes(anio, mes, t.ingresos + t.ingresosExtra, t.gastos + t.gastosExtra, d.ahorros, d.compras, p, hoy),
+    tarjeta: dom.resumenTarjeta(...cobro, d.compras, p), cupo: dom.cupoEnMes(d.compras, p, anio, mes, hoy),
+    proyectado: dom.iso(anio, mes, 1) > hoy, ingresos: lista("ingreso"), gastos: lista("gasto_fijo"),
+    ingresosExtra: (fila?.extras ?? []).filter((x) => x.tipo === "ingreso"), gastosExtra: (fila?.extras ?? []).filter((x) => x.tipo === "gasto"),
+  };
+}
+
+export function proyeccion(d, hoy) {
+  const conocidos = Object.fromEntries(Object.entries(d.meses).map(([k, x]) => [k, movimientosDe(d, x)]));
+  const activas = d.categorias.filter((c) => c.activa);
+  const defecto = movimientosDe(d, { mov: Object.fromEntries(activas.map((c) => [c.id, c.valor])), extras: [] });
+  const cambios = {};
+  for (const x of d.cambios) if (activas.some((c) => c.id === x.cat)) (cambios[x.cat] ??= []).push(x);
+  const meses = dom.proyectar(...dom.partes(hoy).slice(0, 2), 12, conocidos, defecto, d.ahorros, d.compras, d.conf, hoy, cambios);
+  return { meses, fin: dom.finDeTarjeta(d.compras, d.conf), deuda: dom.deudaTotal(d.compras, d.conf),
+    ajustado: meses.reduce((a, b) => (b.libre < a.libre ? b : a)) };
+}
+
+// --- Mes ---------------------------------------------------------------------
+const elMes = (d, a, m) => exigir(d.meses[dom.clave(a, m)]);
+
+/** Usa el valor vigente si hay cambios de salario; si no, copia el mes anterior o el valor por defecto. */
+export function crearMes(d, anio, mes) {
+  const k = dom.clave(anio, mes);
+  if (d.meses[k]) return;
+  const previos = d.meses[dom.clave(...dom.sumarMeses(anio, mes, -1))]?.mov ?? {};
+  const mov = {};
+  for (const c of d.categorias.filter((x) => x.activa))
+    mov[c.id] = dom.valorVigente(cambiosDe(d, c.id), anio, mes) ?? previos[c.id] ?? c.valor;
+  d.meses[k] = { fechaSalario: dom.fechaSalario(anio, mes, d.conf), mov, extras: [] };
+}
+export function guardarMovimiento(d, anio, mes, cat, valor) {
+  elMes(d, anio, mes).mov[buscar(d.categorias, cat).id] = leerPesos(valor);
+}
+export function agregarExtra(d, anio, mes, { tipo, nombre, valor }) {
+  elMes(d, anio, mes).extras.push({ id: id(d), tipo: tipo === "ingreso" ? "ingreso" : "gasto",
+    nombre: texto(nombre, "Escribe un nombre", 50), valor: pesosDe(valor, "Escribe el valor") });
+}
+export function cambiarExtra(d, anio, mes, extra, valor) { buscar(elMes(d, anio, mes).extras, extra).valor = leerPesos(valor); }
+export function eliminarExtra(d, anio, mes, extra) {
+  const { extras } = elMes(d, anio, mes);
+  quitar(extras, buscar(extras, extra));
+}
+export function guardarFechaSalario(d, anio, mes, f) { elMes(d, anio, mes).fechaSalario = f ? fechaDe(f, "Escribe una fecha válida") : ""; }
+
+/** Deja `valor` como total aportado ese mes (0 lo quita). */
+export function ponerAporte(d, cual, anio, mes, valor, hoy) {
+  const a = ahorro(d, cual), k = dom.clave(anio, mes), x = exigir(dom.planDelMes(a, anio, mes, hoy));
+  if (x.aportado === valor) return;
+  const hechos = a.aportes.filter((y) => y.fecha.startsWith(k));
+  // hoy, sin salirse del mes que se está viendo; si ya había un aporte se respeta su fecha
+  const [inicio, fin] = [dom.iso(anio, mes, 1), dom.finDeMes(anio, mes)];
+  const f = hechos.map((y) => y.fecha).sort().at(-1) ?? (hoy < inicio ? inicio : hoy > fin ? fin : hoy);
+  a.aportes = a.aportes.filter((y) => !hechos.includes(y));
+  if (valor) a.aportes.push({ id: id(d), fecha: f, valor });
+}
+export function marcarAporte(d, cual, anio, mes, marcado, hoy) {
+  const x = exigir(dom.planDelMes(ahorro(d, cual), anio, mes, hoy));
+  if (!marcado) ponerAporte(d, cual, anio, mes, 0, hoy);
+  else if (!x.aportado) ponerAporte(d, cual, anio, mes, redondear(x.planeado), hoy);
+}
+
+// --- Tarjeta -----------------------------------------------------------------
+export function leerCompra(f) {
+  return {
+    nombre: texto(f.nombre, "Escribe el nombre de la compra"), valor: pesosDe(f.valor, "Escribe el valor de la compra"),
+    cuotas: entero(f.cuotas, 1, dom.MAX_CUOTAS, `Las cuotas deben ir de 1 a ${dom.MAX_CUOTAS}`),
+    fecha: fechaDe(f.fecha, "Escribe una fecha de compra válida"), sinInteres: !!f.sinInteres, notas: String(f.notas ?? "").trim().slice(0, 500),
+  };
+}
+export function guardarCompra(d, cual, f) {
+  const datos = leerCompra(f);
+  if (!cual) { const c = { id: id(d), ...datos, pagos: [] }; d.compras.push(c); return c.id; }
+  const c = compra(d, cual), ultima = Math.max(0, ...c.pagos.map((x) => x.n));
+  if (datos.cuotas < ultima) throw new Aviso(`Ya está pagada la cuota ${ultima}: no puedes dejar menos de ${ultima} cuotas`);
+  return Object.assign(c, datos).id;
+}
+export const borrarCompra = (d, cual) => quitar(d.compras, compra(d, cual));
+export function marcarCuota(d, cual, n, pagada) {
+  const c = compra(d, cual), pago = c.pagos.find((x) => x.n === n);
+  exigir(n >= 1 && n <= c.cuotas);
+  if (pagada && !pago) c.pagos.push(dom.pagoDeCuota(c, n, d.conf));
+  else if (!pagada && pago) quitar(c.pagos, pago);
+}
+export function valorPagado(d, cual, n, valor) { exigir(compra(d, cual).pagos.find((x) => x.n === n)).valor = leerPesos(valor); }
+export const vencidas = (d, hoy) => d.compras.reduce((s, c) => s + dom.pagosVencidos(c, d.conf, hoy).length, 0);
+export function pagarVencidas(d, hoy, despuesDe = "") {
+  for (const c of d.compras) c.pagos.push(...dom.pagosVencidos(c, d.conf, hoy, despuesDe));
+}
+/** Al llegar el día de pago registra solas las cuotas. Cada fecha se procesa una única vez,
+ *  así que si la persona quita un pago no se vuelve a poner. Devuelve si hubo algo que hacer. */
+export function pagarAutomatico(d, hoy) {
+  if (d.pagosHasta && d.pagosHasta >= hoy) return false;
+  const desde = d.pagosHasta ?? "";
+  d.pagosHasta = hoy;
+  pagarVencidas(d, hoy, desde);
+  return true;
+}
+
+// --- Ahorros -----------------------------------------------------------------
+export function guardarAhorro(d, cual, f) {
+  const datos = { objetivo: texto(f.objetivo, "Escribe el objetivo"), valor: pesosDe(f.valor, "Escribe el valor objetivo"),
+    inicio: f.inicio ? fechaDe(f.inicio, "Escribe una fecha de inicio válida") : null,
+    meses: f.meses ? entero(f.meses, 1, 600, "Los meses deben ir de 1 a 600") : null };
+  if (cual) return Object.assign(ahorro(d, cual), datos).id;
+  const a = { id: id(d), ...datos, aportes: [] };
+  d.ahorros.push(a);
+  return a.id;
+}
+export const borrarAhorro = (d, cual) => quitar(d.ahorros, ahorro(d, cual));
+export function aportar(d, cual, { valor, fecha }) {
+  ahorro(d, cual).aportes.push({ id: id(d), valor: pesosDe(valor, "Escribe el valor del aporte"), fecha: fechaDe(fecha, "Escribe una fecha válida") });
+}
+export function cambiarAporte(d, cual, aporte, valor) {
+  buscar(ahorro(d, cual).aportes, aporte).valor = pesosDe(valor, "El aporte debe ser mayor que 0; para borrarlo usa Quitar");
+}
+export function quitarAporte(d, cual, aporte) { const a = ahorro(d, cual); quitar(a.aportes, buscar(a.aportes, aporte)); }
+
+// --- Ajustes -----------------------------------------------------------------
+export function leerTarjeta(f) {
+  if (!/^\d{1,2}([.,]\d{1,4})?$/.test(String(f.tasa).trim())) throw new Aviso("La tasa debe ser un porcentaje, por ejemplo 2,12");
+  return { conTarjeta: true, tasa: Number((Number(f.tasa.trim().replace(",", ".")) / 100).toFixed(8)), cuotaManejo: leerPesos(f.cuotaManejo),
+    cupo: pesosDe(f.cupo, "El cupo debe ser mayor que 0"),
+    diaCorte: entero(f.diaCorte, 1, 31, "Los días deben ir de 1 a 31"), diaPago: entero(f.diaPago, 1, 31, "Los días deben ir de 1 a 31") };
+}
+export function guardarTarjeta(d, f) {
+  if (f.conTarjeta) Object.assign(d.conf, leerTarjeta(f));
+  else if (d.compras.length) throw new Aviso("Tienes compras registradas: bórralas antes de quitar la tarjeta");
+  else d.conf.conTarjeta = false;
+}
+export function guardarSalario(d, f) {
+  d.conf.diaSalario = entero(f.diaSalario, 1, 31, "El día del salario debe ir de 1 a 31");
+  d.conf.usoSalario = f.usoSalario === "mismo" ? "mismo" : "siguiente";
+}
+export function guardarCategoria(d, cual, f) {
+  const nombre = texto(f.nombre, "Escribe el nombre", 50), valor = leerPesos(f.valor);
+  const igual = d.categorias.find((c) => c.nombre.toLowerCase() === nombre.toLowerCase() && c.id !== Number(cual));
+  if (igual && !cual && !igual.activa && igual.tipo === f.tipo) Object.assign(igual, { nombre, valor, activa: true }); // se había eliminado
+  else if (igual) throw new Aviso(`Ya existe «${nombre}»`);
+  else if (cual) Object.assign(buscar(d.categorias, cual), { nombre, valor, activa: true });
+  else d.categorias.push({ id: id(d), nombre, tipo: f.tipo === "ingreso" ? "ingreso" : "gasto_fijo", valor, activa: true });
+}
+/** La quita desde ese mes en adelante. Si tiene valores en meses anteriores se conserva
+ *  inactiva para no alterar sus totales. */
+export function eliminarCategoria(d, cual, anio, mes) {
+  const c = buscar(d.categorias, cual), desde = dom.clave(anio, mes);
+  const historia = Object.entries(d.meses).some(([k, x]) => k < desde && x.mov[c.id]);
+  for (const [k, x] of Object.entries(d.meses)) if (!historia || k >= desde) delete x.mov[c.id];
+  d.cambios = d.cambios.filter((x) => x.cat !== c.id);
+  if (historia) c.activa = false; else quitar(d.categorias, c);
+}
+/** Los meses ya creados desde ese cambio hasta el siguiente. */
+function mesesQueRige(d, cambio) {
+  const k = (x) => dom.clave(x.anio, x.mes);
+  const siguiente = cambiosDe(d, cambio.cat).map(k).filter((x) => x > k(cambio)).sort()[0] ?? "9999-01";
+  return Object.entries(d.meses).filter(([x]) => x >= k(cambio) && x < siguiente).map(([, x]) => x);
+}
+export function registrarCambio(d, { cat, fecha, valor }) {
+  const c = buscar(ingresosFijos(d), cat);
+  const [anio, mes] = dom.mesQuePaga(fechaDe(fecha, "Elige la fecha del primer pago con el valor nuevo"), d.conf);
+  const pesos = pesosDe(valor, "Escribe cuánto vas a recibir");
+  let x = d.cambios.find((y) => y.cat === c.id && y.anio === anio && y.mes === mes);
+  if (!x) d.cambios.push((x = { id: id(d), cat: c.id, anio, mes, valor: 0 }));
+  x.valor = pesos;
+  for (const m of mesesQueRige(d, x)) m.mov[c.id] = pesos;
+}
+/** Devuelve los meses al valor anterior, salvo los que se hayan corregido a mano. */
+export function eliminarCambio(d, cual) {
+  const x = buscar(d.cambios, cual), c = buscar(d.categorias, x.cat), desde = dom.clave(x.anio, x.mes);
+  const vigente = dom.valorVigente(cambiosDe(d, x.cat).filter((y) => dom.clave(y.anio, y.mes) < desde), x.anio, x.mes);
+  const previo = Object.keys(d.meses).filter((k) => k < desde).sort().at(-1);
+  const antes = vigente ?? (previo ? d.meses[previo].mov[c.id] ?? 0 : c.valor);
+  for (const m of mesesQueRige(d, x)) if (m.mov[c.id] === x.valor) m.mov[c.id] = antes;
+  quitar(d.cambios, x);
+}
+
+/** Cuentas nuevas a partir de las respuestas de la bienvenida. */
+export function empezar(f, hoy) {
+  const d = nuevo(hoy);
+  d.tema = f.tema in TEMAS ? f.tema : "golden-wind";
+  guardarSalario(d, f);
+  guardarCategoria(d, null, { nombre: "Salario", valor: String(pesosDe(f.salario, "Escribe cuánto recibes al mes")), tipo: "ingreso" });
+  for (const [nombre, campo] of GASTOS_INICIALES) if (leerPesos(f[campo] ?? "")) guardarCategoria(d, null, { nombre, valor: f[campo], tipo: "gasto_fijo" });
+  if (f.conTarjeta) guardarTarjeta(d, f);
+  crearMes(d, ...dom.partes(hoy).slice(0, 2));
+  return d;
+}
+export const GASTOS_INICIALES = [["Arriendo o casa", "g-casa"], ["Servicios", "g-servicios"], ["Transporte", "g-transporte"],
+  ["Internet y celular", "g-internet"], ["Mercado", "g-mercado"]];
+
+// --- Copias ------------------------------------------------------------------
+/** Revisa una copia y la reconstruye campo por campo: un archivo dañado o ajeno no entra a medias. */
+export function leerCopia(contenido) {
+  const mal = () => { throw new Aviso("Ese archivo no es una copia de Cuentas o está dañado. No se cambió nada."); };
+  let x;
+  try { x = JSON.parse(contenido); } catch { mal(); }
+  if (x?.version > VERSION) throw new Aviso("Esa copia es de una versión más nueva de la app. Actualízala e inténtalo de nuevo.");
+  const lista = (v, f) => (Array.isArray(v) && v.length <= 20000 ? v.map((y) => (y && typeof y === "object" ? f(y) : mal())) : mal());
+  const t = (v, max = 500) => (typeof v === "string" && v.length <= max ? v : mal());
+  const n = (v, min = 0, max = 1e12) => (Number.isInteger(v) && v >= min && v <= max ? v : mal());
+  const f = (v) => leerFecha(v) ?? mal();
+  const fo = (v) => (v ? f(v) : null);
+  const b = (v) => (typeof v === "boolean" ? v : mal());
+  const de = (v, opciones) => (opciones.includes(v) ? v : mal());
+  if (x?.version !== VERSION || !x.conf || !x.meses || typeof x.meses !== "object") mal();
+  const c = x.conf;
+  if (!(typeof c.tasa === "number" && c.tasa >= 0 && c.tasa < 1)) mal();
+  const d = {
+    version: VERSION, tema: x.tema in TEMAS ? x.tema : "golden-wind", creado: f(x.creado), pagosHasta: fo(x.pagosHasta), ultimaCopia: fo(x.ultimaCopia), sig: 1,
+    conf: { tasa: c.tasa, cuotaManejo: n(c.cuotaManejo), cupo: n(c.cupo), diaCorte: n(c.diaCorte, 1, 31), diaPago: n(c.diaPago, 1, 31),
+      diaSalario: n(c.diaSalario, 1, 31), usoSalario: de(c.usoSalario, ["mismo", "siguiente"]), conTarjeta: b(c.conTarjeta) },
+    categorias: lista(x.categorias, (y) => ({ id: n(y.id, 1), nombre: t(y.nombre), tipo: de(y.tipo, Object.keys(TIPOS)), valor: n(y.valor), activa: b(y.activa) })),
+    cambios: lista(x.cambios, (y) => ({ id: n(y.id, 1), cat: n(y.cat, 1), anio: n(y.anio, 2000, 2101), mes: n(y.mes, 1, 12), valor: n(y.valor) })),
+    meses: Object.fromEntries(Object.entries(x.meses).map(([k, y]) => [/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && y ? k : mal(), {
+      fechaSalario: fo(y.fechaSalario) ?? "", mov: Object.fromEntries(Object.entries(y.mov ?? mal()).map(([cat, v]) => [n(Number(cat), 1), n(v)])),
+      extras: lista(y.extras, (z) => ({ id: n(z.id, 1), tipo: de(z.tipo, ["ingreso", "gasto"]), nombre: t(z.nombre), valor: n(z.valor) })) }])),
+    compras: lista(x.compras, (y) => ({ id: n(y.id, 1), nombre: t(y.nombre), valor: n(y.valor), cuotas: n(y.cuotas, 1, dom.MAX_CUOTAS), fecha: f(y.fecha), sinInteres: b(y.sinInteres), notas: t(y.notas, 5000),
+      pagos: lista(y.pagos, (z) => ({ n: n(z.n, 1, y.cuotas), fecha: f(z.fecha), valor: n(z.valor) })) })),
+    ahorros: lista(x.ahorros, (y) => ({ id: n(y.id, 1), objetivo: t(y.objetivo), valor: n(y.valor), inicio: fo(y.inicio), meses: y.meses ? n(y.meses, 1, 600) : null,
+      aportes: lista(y.aportes, (z) => ({ id: n(z.id, 1), fecha: f(z.fecha), valor: n(z.valor) })) })),
+  };
+  // nada puede quedar repetido ni apuntar a algo que no existe
+  const cats = new Set(d.categorias.map((y) => y.id)), sinRepetir = (v) => new Set(v).size === v.length || mal();
+  for (const g of [d.categorias, d.cambios, d.compras, d.ahorros]) sinRepetir(g.map((y) => y.id));
+  for (const y of d.compras) sinRepetir(y.pagos.map((z) => z.n));
+  if (d.cambios.some((y) => !cats.has(y.cat)) || Object.values(d.meses).some((y) => Object.keys(y.mov).some((k) => !cats.has(Number(k))))) mal();
+  const ids = [d.categorias, d.cambios, d.compras, d.ahorros, ...Object.values(d.meses).map((y) => y.extras), ...d.ahorros.map((y) => y.aportes)].flat().map((y) => y.id);
+  d.sig = ids.reduce((a, y) => Math.max(a, y), 0) + 1;
+  return d;
+}

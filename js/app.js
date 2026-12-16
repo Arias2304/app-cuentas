@@ -1,0 +1,284 @@
+// Une los datos guardados, las pantallas y lo que hace la persona.
+import * as bd from "./datos.js";
+import { iso, partes, sugerirSinInteres } from "./dominio.js";
+import { Aviso, leerPesos, miles } from "./formato.js";
+import { dibujar } from "./grafica.js";
+import * as v from "./vistas.js";
+
+const LLAVE = "cuentas";
+const principal = document.querySelector("main"), menu = document.querySelector("nav.menu");
+const ahora = () => { const f = new Date(); return iso(f.getFullYear(), f.getMonth() + 1, f.getDate()); };
+let hoy = ahora();
+
+// --- Guardado en el dispositivo ----------------------------------------------
+let d = null, danado = false; // d es null hasta terminar la bienvenida
+let temaBienvenida = "golden-wind";
+function cargar() {
+  const t = localStorage.getItem(LLAVE);
+  danado = false;
+  try { d = t ? bd.leerCopia(t) : null; } catch (e) { console.error(e); d = null; danado = true; }
+}
+function guardar(nuevo) {
+  try { localStorage.setItem(LLAVE, JSON.stringify(nuevo)); } catch { throw new Aviso("No se pudo guardar: el dispositivo no tiene espacio o el navegador está en modo privado."); }
+  d = nuevo;
+}
+/** Aplica el cambio sobre una copia: si algo falla, las cuentas quedan como estaban. */
+function cambiar(f) {
+  const copia = structuredClone(d), r = f(copia);
+  guardar(copia);
+  return r;
+}
+
+// --- Pantallas ---------------------------------------------------------------
+const ruta = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+function mesVisto() {
+  const [s, a, m] = ruta(), [anio, mes] = [Number(a), Number(m)];
+  return s === "mes" && anio >= 2000 && anio <= 2100 && mes >= 1 && mes <= 12 ? [anio, mes] : partes(hoy).slice(0, 2);
+}
+const instalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+let avisoInstalar = null;
+const GUIA = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1)
+  ? "Abre esta página en Safari, toca el botón Compartir y elige «Agregar a pantalla de inicio»."
+  : "En el menú de tu navegador elige «Instalar app» o «Agregar a pantalla de inicio». Funciona en Chrome y Edge.";
+const dias = (f) => (Date.parse(hoy) - Date.parse(f)) / 864e5;
+
+function vista() {
+  if (!d) return ["", v.bienvenida(bd.nuevo(hoy).conf, temaBienvenida)];
+  const [seccion = "inicio", x, y] = ruta();
+  const uno = (lista) => lista.find((c) => c.id === Number(x));
+  if (seccion === "mes") return ["mes", v.mes(d, hoy, ...mesVisto())];
+  if (seccion === "tarjeta") {
+    if (!x || x === "ver") return ["tarjeta", v.tarjeta(d, hoy, y)];
+    if (x === "nueva") return ["tarjeta", v.formCompra(d, hoy)];
+    const c = uno(d.compras);
+    return ["tarjeta", !c ? v.noExiste() : y === "editar" ? v.formCompra(d, hoy, c) : v.detalleCompra(d, hoy, c)];
+  }
+  if (seccion === "ahorros") {
+    if (!x) return ["ahorros", v.ahorros(d, hoy)];
+    if (x === "nuevo") return ["ahorros", v.formAhorro()];
+    const a = uno(d.ahorros);
+    return ["ahorros", !a ? v.noExiste() : y === "editar" ? v.formAhorro(a) : v.detalleAhorro(d, hoy, a)];
+  }
+  if (seccion === "proyeccion") return ["proyeccion", v.proyeccion(d, bd.proyeccion(d, hoy))];
+  if (seccion === "ajustes") return ["ajustes", v.ajustes(d, { instalar: !!avisoInstalar, instalada: instalada(), guia: GUIA })];
+  const recordar = dias(d.ultimaCopia ?? d.creado) >= (d.ultimaCopia ? 30 : 3);
+  return ["inicio", v.inicio(d, hoy, { recordar, instalar: !instalada() && !recordar && innerWidth < 800 })];
+}
+
+function ponerTema(tema) {
+  const raiz = document.documentElement;
+  raiz.dataset.tema = tema;
+  raiz.dataset.theme = ["claro", "rosa"].includes(tema) ? "light" : "dark";
+  document.querySelector("meta[name=theme-color]").content = getComputedStyle(raiz).getPropertyValue("--noche").trim();
+}
+
+/** Cambia solo lo distinto, para no perder el foco, lo que se está escribiendo ni las secciones abiertas. */
+function actualizar(viejo, nuevo) {
+  const a = [...viejo.childNodes], b = [...nuevo.childNodes];
+  b.forEach((n, i) => {
+    const o = a[i];
+    if (!o) return void viejo.append(n);
+    if (o.nodeName !== n.nodeName || o.id !== n.id) return void o.replaceWith(n);
+    if (o.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
+    if (o.id === "aviso") return;
+    for (const { name } of [...o.attributes]) if (!n.hasAttribute(name) && name !== "open") o.removeAttribute(name);
+    for (const { name, value } of [...n.attributes]) {
+      if (o.getAttribute(name) === value) continue;
+      o.setAttribute(name, value);
+      if (name === "value" && o.matches("input")) o.value = value;
+    }
+    if (o.type === "checkbox" && o.dataset.cambio !== undefined) o.checked = n.hasAttribute("checked");
+    if (o.nodeName !== "TEXTAREA") actualizar(o, n);
+  });
+  a.slice(b.length).forEach((n) => n.remove());
+}
+
+const abiertas = new Set(JSON.parse(sessionStorage.getItem("abiertas") || "[]"));
+function pintar(entera = true) {
+  const [seccion, html] = vista();
+  menu.hidden = !d;
+  menu.innerHTML = d ? String(v.menu(d, seccion)) : "";
+  ponerTema(d?.tema ?? temaBienvenida);
+  if (entera) principal.innerHTML = String(html);
+  else { const t = document.createElement("main"); t.innerHTML = String(html); actualizar(principal, t); }
+  principal.querySelectorAll("details.desplegable").forEach((x) => { if (abiertas.has(x.id)) x.open = true; });
+  const titulo = principal.querySelector("h1")?.textContent;
+  document.title = titulo && seccion !== "inicio" ? `${titulo} · Cuentas` : "Cuentas";
+  if (seccion === "proyeccion") dibujar(bd.proyeccion(d, hoy).meses, bd.usaTarjeta(d)).catch(console.error);
+  if (danado) avisar("No se pudieron leer las cuentas guardadas en este dispositivo. No se ha borrado nada: recupera tu última copia.");
+}
+document.addEventListener("toggle", (e) => {
+  if (!e.target.matches?.("details.desplegable") || !e.target.isConnected) return;
+  if (e.target.open) abiertas.add(e.target.id); else abiertas.delete(e.target.id);
+  sessionStorage.setItem("abiertas", JSON.stringify([...abiertas]));
+}, true);
+
+function navegar() {
+  pintar();
+  const [seccion, parte] = ruta(), destino = seccion === "ajustes" && parte && document.getElementById(parte);
+  if (destino) destino.scrollIntoView(); else scrollTo(0, 0);
+}
+const ir = (r) => { if (location.hash === r) navegar(); else location.hash = r; };
+addEventListener("hashchange", navegar);
+
+// --- Mensajes ----------------------------------------------------------------
+const exito = document.getElementById("exito");
+let reloj;
+function celebrar(t) { exito.textContent = t; clearTimeout(reloj); reloj = setTimeout(() => { exito.textContent = ""; }, 2500); }
+function avisar(t, cerca) {
+  const p = cerca?.querySelector("#aviso") ?? document.getElementById("aviso");
+  if (!p) { if (t) alert(t); return; }
+  p.textContent = t;
+  if (t) p.scrollIntoView({ block: "center" });
+}
+
+// --- Lo que se puede hacer ---------------------------------------------------
+// Cada acción recibe el elemento. Si devuelve false, no hace falta volver a pintar.
+const enMes = (f, ...x) => cambiar((c) => f(c, ...mesVisto(), ...x));
+const campos = (form) => Object.fromEntries(new FormData(form));
+
+const CAMBIOS = { // al modificar un campo
+  movimiento: (e) => enMes(bd.guardarMovimiento, e.dataset.id, e.value),
+  extra: (e) => enMes(bd.cambiarExtra, e.dataset.id, e.value),
+  "fecha-salario": (e) => enMes(bd.guardarFechaSalario, e.value),
+  cuota: (e) => cambiar((c) => bd.marcarCuota(c, e.dataset.id, Number(e.dataset.n), e.checked)),
+  aporte: (e) => cambiar((c) => bd.marcarAporte(c, e.dataset.id, ...mesVisto(), e.checked, hoy)),
+  "valor-aporte": (e) => cambiar((c) => bd.ponerAporte(c, e.dataset.id, ...mesVisto(), leerPesos(e.value), hoy)),
+  "valor-pagado": (e) => cambiar((c) => bd.valorPagado(c, e.dataset.id, Number(e.dataset.n), e.value)),
+  "cambiar-aporte": (e) => cambiar((c) => bd.cambiarAporte(c, e.dataset.id, e.dataset.n, e.value)),
+  tema: (e) => {
+    if (d) cambiar((c) => { c.tema = e.value; }); else temaBienvenida = e.value;
+    ponerTema(e.value);
+    return false;
+  },
+  conTarjeta: (e) => { const f = document.getElementById("datos-tarjeta"); f.hidden = f.disabled = !e.checked; return false; },
+  restaurar: async (e) => {
+    const archivo = e.files[0];
+    if (!archivo) return false;
+    const grande = archivo.size > 5e6, contenido = grande ? "" : await archivo.text();
+    e.value = "";
+    if (grande) throw new Aviso("Ese archivo es demasiado grande para ser una copia de Cuentas");
+    const nueva = bd.leerCopia(contenido);
+    if (d && !confirm("¿Reemplazar las cuentas de este dispositivo por las de la copia?")) return false;
+    bd.pagarAutomatico(nueva, hoy);
+    guardar(nueva);
+    danado = false;
+    ir("#/");
+    celebrar("Copia recuperada");
+    return false;
+  },
+};
+const ENVIOS = { // al enviar un formulario
+  empezar: (f) => {
+    const nueva = bd.empezar(f, hoy);
+    if (danado && !confirm("Hay cuentas guardadas que no se pudieron leer. ¿Borrarlas y empezar de nuevo?")) return false;
+    guardar(nueva);
+    danado = false;
+    navigator.storage?.persist?.();
+    ir("#/mes");
+    return false;
+  },
+  extra: (f, form) => { enMes(bd.agregarExtra, f); form.reset(); },
+  compra: (f, form) => { ir(`#/tarjeta/${cambiar((c) => bd.guardarCompra(c, form.dataset.id, f))}`); celebrar("Compra guardada"); return false; },
+  ahorro: (f, form) => { ir(`#/ahorros/${cambiar((c) => bd.guardarAhorro(c, form.dataset.id, f))}`); celebrar("Ahorro guardado"); return false; },
+  aportar: (f, form) => { cambiar((c) => bd.aportar(c, form.dataset.id, f)); form.reset(); celebrar("Aporte registrado"); },
+  salario: (f) => { cambiar((c) => bd.guardarSalario(c, f)); celebrar("Cambios guardados"); },
+  "cambio-salario": (f, form) => { cambiar((c) => bd.registrarCambio(c, f)); form.reset(); celebrar("Cambio de salario guardado"); },
+  categoria: (f, form) => { cambiar((c) => bd.guardarCategoria(c, form.dataset.id, f)); if (!form.dataset.id) form.reset(); celebrar("Cambios guardados"); },
+  tarjeta: (f) => { cambiar((c) => bd.guardarTarjeta(c, f)); celebrar("Cambios guardados"); },
+};
+const CLICS = { // al tocar un botón
+  "crear-mes": () => enMes(bd.crearMes),
+  "eliminar-categoria": (e) => cambiar((c) => bd.eliminarCategoria(c, e.dataset.id, ...mesVisto())),
+  "eliminar-extra": (e) => enMes(bd.eliminarExtra, e.dataset.id),
+  "eliminar-cambio": (e) => cambiar((c) => bd.eliminarCambio(c, e.dataset.id)),
+  vencidas: () => cambiar((c) => bd.pagarVencidas(c, hoy)),
+  "borrar-compra": (e) => { cambiar((c) => bd.borrarCompra(c, e.dataset.id)); ir("#/tarjeta"); return false; },
+  "borrar-ahorro": (e) => { cambiar((c) => bd.borrarAhorro(c, e.dataset.id)); ir("#/ahorros"); return false; },
+  "quitar-aporte": (e) => cambiar((c) => bd.quitarAporte(c, e.dataset.id, e.dataset.n)),
+  "borrar-todo": () => { localStorage.removeItem(LLAVE); d = null; ir("#/"); return false; },
+  copia: async () => {
+    const nombre = `cuentas-${hoy}.json`;
+    const archivo = new File([JSON.stringify({ ...d, ultimaCopia: hoy })], nombre, { type: "application/json" });
+    if (navigator.maxTouchPoints > 0 && navigator.canShare?.({ files: [archivo] })) {
+      try { await navigator.share({ files: [archivo] }); } catch (e) { if (e.name === "AbortError") return false; throw e; }
+    } else {
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(archivo), download: nombre });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    }
+    cambiar((c) => { c.ultimaCopia = hoy; });
+    celebrar("Copia creada");
+  },
+  instalar: async () => { const p = avisoInstalar; avisoInstalar = null; await p.prompt(); },
+};
+
+async function hacer(accion, elemento, cerca) {
+  avisar("", cerca);
+  try {
+    if ((await accion()) !== false) pintar(false);
+  } catch (e) {
+    if (!(e instanceof Aviso)) console.error(e);
+    avisar(e instanceof Aviso ? e.message : "Algo falló y no se guardó el cambio. Vuelve a abrir la app e inténtalo de nuevo.", cerca);
+    if (elemento?.type === "checkbox") elemento.checked = !elemento.checked;
+  }
+}
+
+document.addEventListener("change", (ev) => {
+  const e = ev.target, f = CAMBIOS[e.dataset.cambio];
+  if (e.type === "checkbox" && !e.checked && e.dataset.desmarcar && !confirm(e.dataset.desmarcar)) { e.checked = true; return; }
+  if (f) hacer(() => f(e), e);
+  // separadores de miles al terminar de escribir
+  if (e.matches("input.pesos, input.dinero-form") && e.value) try { e.value = miles(leerPesos(e.value)); } catch { /* el aviso sale al guardar */ }
+});
+document.addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const form = ev.target, f = ENVIOS[form.dataset.enviar];
+  if (f) hacer(() => f(campos(form), form), null, form);
+});
+document.addEventListener("click", (ev) => {
+  const e = ev.target.closest("[data-clic]");
+  if (e && (!e.dataset.confirmar || confirm(e.dataset.confirmar))) hacer(() => CLICS[e.dataset.clic](e));
+});
+// Vista en vivo de la cuota. Si la persona toca "sin interés", deja de marcarse sola.
+document.addEventListener("input", (ev) => {
+  const form = ev.target.form;
+  if (form?.id !== "form-compra") return;
+  const { sinInteres, nombre, cuotas } = form.elements;
+  if (ev.target === sinInteres) form.dataset.manual = "1";
+  if (!form.dataset.manual) sinInteres.checked = sugerirSinInteres(nombre.value, Number(cuotas.value));
+  let c = null;
+  try { c = bd.leerCompra({ ...campos(form), nombre: nombre.value || "Compra" }); } catch { /* faltan datos */ }
+  document.getElementById("simulacion").innerHTML = String(v.simulacion(d, c));
+});
+
+// --- Arranque ----------------------------------------------------------------
+function alDia() {
+  hoy = ahora();
+  if (d && (!d.pagosHasta || d.pagosHasta < hoy)) cambiar((c) => bd.pagarAutomatico(c, hoy));
+}
+// Al volver a la app otro día, o si se cambió algo en otra pestaña
+document.addEventListener("visibilitychange", () => { if (!document.hidden && hoy !== ahora()) { alDia(); pintar(); } });
+addEventListener("storage", (e) => { if (e.key === LLAVE || e.key === null) { cargar(); pintar(); } });
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); avisoInstalar = e; if (d && ruta()[0] === "ajustes") pintar(false); });
+
+cargar();
+try { alDia(); } catch (e) { console.error(e); }
+navegar();
+
+// Uso sin internet. En localhost no se activa, para no ver versiones viejas al programar.
+if ("serviceWorker" in navigator && location.hostname !== "localhost") {
+  const teniaVersion = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js").then((r) => {
+    const ofrecer = () => {
+      document.getElementById("version").hidden = false;
+      document.getElementById("actualizar").onclick = () => r.waiting?.postMessage("actualizar");
+    };
+    if (r.waiting && teniaVersion) ofrecer();
+    r.addEventListener("updatefound", () => {
+      const n = r.installing;
+      n.addEventListener("statechange", () => { if (n.state === "installed" && teniaVersion) ofrecer(); });
+    });
+  }).catch(console.error);
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (teniaVersion) location.reload(); });
+}

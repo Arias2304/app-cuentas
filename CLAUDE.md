@@ -1,0 +1,48 @@
+# CLAUDE.md — Cuentas (PWA)
+
+App web instalable para llevar las cuentas del mes desde el celular o el computador. Es la versión para
+cualquier persona de la app local en Python que vive en la rama `main`. Las dos ramas **no comparten
+historia ni se mezclan**: son proyectos hermanos.
+
+## Principios
+- **Los datos no salen del dispositivo.** Se guardan en `localStorage`. Sin servidor, sin cuentas, sin
+  analítica, sin CDNs. La política de seguridad de `index.html` (CSP) bloquea cualquier conexión externa.
+- **Gratis:** son solo archivos estáticos. Sin paso de build ni dependencias de npm; Node solo se usa para las pruebas.
+- Un dispositivo por persona. Para pasar las cuentas a otro: Ajustes → Copias.
+- **Nunca** subir datos reales de nadie al repositorio. Los ejemplos y pruebas usan datos inventados.
+
+## Estructura
+| Archivo | Qué hace |
+|---|---|
+| `js/dominio.js` | Cálculos puros (cuotas, cupo, ahorros, proyección). Mismas reglas que `app/domain/` en `main` |
+| `js/datos.js` | Cambios sobre las cuentas y validación de copias. Lanza `Aviso` con mensajes para la persona |
+| `js/vistas.js` | Pantallas como HTML. Todo texto pasa por `h`, que lo escapa |
+| `js/app.js` | Guardado, rutas (`#/mes/2026/12`), eventos, instalación |
+| `js/grafica.js` | Gráficas de la proyección |
+| `css/app.css` | Estilos sobre Pico.css y los temas |
+| `sw.js` | Uso sin internet. `VERSION` y `ARCHIVOS` se generan |
+| `herramientas/` | `version.mjs`, `generar_casos.py` y `pasar_datos.py` |
+
+## Reglas
+- Dinero en pesos enteros al guardar; los cálculos con interés se redondean al peso solo al mostrar o registrar.
+- Fechas como texto `AAAA-MM-DD`. `hoy` siempre llega como parámetro a `dominio.js` y `datos.js`.
+- El salario puede gastarse el mes siguiente (el del 30) o el mismo mes: `conf.usoSalario`.
+- Cada cambio se aplica sobre una copia de las cuentas y solo se guarda si no hubo error (`cambiar` en `app.js`).
+- Si cambia la forma de los datos: subir `VERSION` en `datos.js` y convertir las cuentas y copias anteriores en `leerCopia`.
+- Temas: cada uno es un bloque de variables `[data-tema=…]` en `app.css`, más su nombre en `TEMAS` (`datos.js`).
+  No poner colores sueltos. Los claros se listan también en `ponerTema` (`app.js`).
+- Interfaz en español de Colombia. Debe verse bien desde 320 px de ancho.
+
+## Comandos
+```bash
+npm test           # pruebas (Node 20 o superior)
+npm run version    # SIEMPRE antes de subir: sin esto los celulares se quedan con la versión vieja
+python -m http.server 8123 --bind 127.0.0.1   # probar en http://localhost:8123
+```
+En `localhost` no se activa el uso sin internet; para probarlo, abrir `http://127.0.0.1:8123`.
+
+Si cambian las reglas en `main`, regenerar los casos de comparación desde la carpeta de la app de Python:
+`python pwa/herramientas/generar_casos.py`.
+
+## Publicación
+GitHub Pages desde la rama `pwa`, carpeta raíz. Cada `git push` a `pwa` la actualiza sola.

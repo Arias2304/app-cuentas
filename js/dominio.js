@@ -1,0 +1,155 @@
+// Reglas de negocio puras: no tocan la pantalla ni los datos guardados.
+// `p` son los parámetros: tasa, cuotaManejo, cupo, diaCorte, diaPago, diaSalario, usoSalario.
+import { redondear } from "./formato.js";
+
+export const MAX_CUOTAS = 36;
+
+// --- Fechas ------------------------------------------------------------------
+const dos = (n) => String(n).padStart(2, "0");
+export const iso = (a, m, d) => `${a}-${dos(m)}-${dos(d)}`;
+export const partes = (f) => f.split("-").map(Number);
+export const clave = (a, m) => `${a}-${dos(m)}`;
+export const diasDelMes = (a, m) => new Date(Date.UTC(a, m, 0)).getUTCDate();
+export const finDeMes = (a, m) => iso(a, m, diasDelMes(a, m));
+export const conDia = (a, m, d) => iso(a, m, Math.min(d, diasDelMes(a, m)));
+export function sumarMeses(a, m, n) {
+  const t = a * 12 + (m - 1) + n;
+  return [Math.floor(t / 12), (t % 12) + 1];
+}
+const suma = (lista, f = (x) => x) => lista.reduce((s, x) => s + f(x), 0);
+
+// --- Tarjeta -----------------------------------------------------------------
+export const sugerirSinInteres = (nombre, cuotas) => cuotas < 2 || /mercado ?libre/i.test(nombre);
+export const tasaCompra = (c, p) => (c.sinInteres || c.cuotas < 2 ? 0 : p.tasa);
+export function cuotaMensual(c, p) {
+  const t = tasaCompra(c, p);
+  return t === 0 ? c.valor / c.cuotas : (c.valor * t) / (1 - (1 + t) ** -c.cuotas);
+}
+export const costoIntereses = (c, p) => (tasaCompra(c, p) === 0 ? 0 : cuotaMensual(c, p) * c.cuotas - c.valor);
+export function fechaCuota(c, n, p) {
+  const [a, m, d] = partes(c.fecha);
+  return conDia(...sumarMeses(a, m, (d > p.diaCorte ? 1 : 0) + n - 1), p.diaPago);
+}
+export function numeroCuotaEn(c, anio, mes, p) {
+  const [a, m] = partes(fechaCuota(c, 1, p));
+  const n = (anio - a) * 12 + mes - m + 1;
+  return n >= 1 && n <= c.cuotas ? n : null;
+}
+export const pendientes = (c) => Math.max(0, c.cuotas - c.pagos.length);
+export const deuda = (c, p) => pendientes(c) * cuotaMensual(c, p);
+export const deudaTotal = (compras, p) => suma(compras, (c) => deuda(c, p));
+export function saldoCapital(c, p) {
+  const t = tasaCompra(c, p), n = pendientes(c);
+  return t === 0 ? (c.valor * n) / c.cuotas : (cuotaMensual(c, p) * (1 - (1 + t) ** -n)) / t;
+}
+export const estado = (c) => (pendientes(c) === 0 ? "PAGADO" : c.pagos.length ? "EN PROCESO" : "PENDIENTE");
+
+function datosCupo(total, utilizado) {
+  const porcentaje = total ? utilizado / total : 0;
+  return { total, utilizado, disponible: total - utilizado, porcentaje,
+    alerta: porcentaje > 0.9 ? "alta" : porcentaje > 0.7 ? "media" : "" };
+}
+const sinPagar = (c) => {
+  const pagadas = new Set(c.pagos.map((x) => x.n));
+  return Array.from({ length: c.cuotas }, (_, i) => i + 1).filter((n) => !pagadas.has(n));
+};
+/** El cupo de hoy o, si el mes no ha empezado, el que habrá al empezar si se pagan las cuotas anteriores. */
+export function cupoEnMes(compras, p, anio, mes, hoy) {
+  const inicio = iso(anio, mes, 1);
+  const utilizado = suma(compras, (c) => (c.valor * pendientes(c)) / c.cuotas);
+  const liberado = suma(compras, (c) =>
+    (c.valor / c.cuotas) * sinPagar(c).filter((n) => hoy < fechaCuota(c, n, p) && fechaCuota(c, n, p) < inicio).length);
+  return datosCupo(p.cupo, utilizado - liberado);
+}
+export const cupo = (compras, p, hoy) => cupoEnMes(compras, p, ...partes(hoy).slice(0, 2), hoy);
+
+export const pagoDeCuota = (c, n, p) => ({ n, fecha: fechaCuota(c, n, p), valor: redondear(cuotaMensual(c, p)) });
+/** Cuotas sin pagar cuya fecha ya llegó; con `despuesDe`, solo las posteriores a ese día. */
+export const pagosVencidos = (c, p, hoy, despuesDe = "") =>
+  sinPagar(c).map((n) => pagoDeCuota(c, n, p)).filter((x) => despuesDe < x.fecha && x.fecha <= hoy);
+
+export function resumenTarjeta(anio, mes, compras, p) {
+  const total = suma(compras.filter((c) => numeroCuotaEn(c, anio, mes, p)), (c) => cuotaMensual(c, p));
+  const pagado = suma(compras, (c) => suma(c.pagos.filter((x) => x.fecha.startsWith(clave(anio, mes))), (x) => x.valor));
+  const manejo = total > 0 ? p.cuotaManejo : 0;
+  return { cuotas: total, manejo, pagado, aPagar: total + manejo, pendiente: total + manejo - pagado };
+}
+export function proximoCobro(compras, p, hoy) {
+  let [a, m] = partes(hoy);
+  if (conDia(a, m, p.diaPago) <= hoy) [a, m] = sumarMeses(a, m, 1);
+  return { fecha: conDia(a, m, p.diaPago), ...resumenTarjeta(a, m, compras, p) };
+}
+export const finDeTarjeta = (compras, p) =>
+  compras.flatMap((c) => sinPagar(c).map((n) => fechaCuota(c, n, p))).sort().at(-1) ?? null;
+
+// --- Salario -----------------------------------------------------------------
+/** Con "siguiente", el salario que llega el 30 es el que se gasta el mes siguiente. */
+const adelanto = (p) => (p.usoSalario === "siguiente" ? 1 : 0);
+export const fechaSalario = (a, m, p) => conDia(...sumarMeses(a, m, -adelanto(p)), p.diaSalario);
+export const mesQuePaga = (f, p) => sumarMeses(...partes(f).slice(0, 2), adelanto(p));
+/** En qué mes cobra el banco la tarjeta que se paga con la plata de este mes. */
+export const mesDeCobro = (a, m, p) => (adelanto(p) && p.diaPago >= p.diaSalario ? sumarMeses(a, m, -1) : [a, m]);
+/** Valor del último cambio que ya rige ese mes, o null si ninguno ha empezado. */
+export function valorVigente(cambios, a, m) {
+  const k = (c) => clave(c.anio, c.mes);
+  return cambios.filter((c) => k(c) <= clave(a, m)).sort((x, y) => (k(x) < k(y) ? -1 : 1)).at(-1)?.valor ?? null;
+}
+
+// --- Ahorros -----------------------------------------------------------------
+export const esIdea = (a) => !a.inicio || !(a.meses > 0);
+export function finAhorro(a) {
+  if (esIdea(a)) return null;
+  const [an, m] = partes(a.inicio);
+  return finDeMes(...sumarMeses(an, m, a.meses - 1));
+}
+/** Plan mes a mes. Si un mes se aporta menos (o más), los que quedan se reajustan. */
+export function planAhorro(a, hoy) {
+  if (esIdea(a)) return [];
+  const inicio = partes(a.inicio).slice(0, 2);
+  let ahorrado = suma(a.aportes.filter((x) => x.fecha.slice(0, 7) < clave(...inicio)), (x) => x.valor);
+  return Array.from({ length: a.meses }, (_, i) => {
+    const [anio, mes] = sumarMeses(...inicio, i), k = clave(anio, mes);
+    const planeado = Math.max(0, a.valor - ahorrado) / (a.meses - i);
+    const aportado = suma(a.aportes.filter((x) => x.fecha.startsWith(k)), (x) => x.valor);
+    const cerrado = k < hoy.slice(0, 7);
+    const valor = aportado || cerrado ? aportado : planeado;
+    ahorrado += valor;
+    return { anio, mes, planeado, aportado, cerrado, valor };
+  });
+}
+export const planDelMes = (a, anio, mes, hoy) => planAhorro(a, hoy).find((x) => x.anio === anio && x.mes === mes) ?? null;
+export const proximoAporte = (a, hoy) => planAhorro(a, hoy).find((x) => !x.cerrado && !x.aportado && x.planeado > 0) ?? null;
+export const ahorrosDelMes = (ahorros, anio, mes, hoy) => suma(ahorros, (a) => planDelMes(a, anio, mes, hoy)?.valor ?? 0);
+export const ahorrado = (a) => suma(a.aportes, (x) => x.valor);
+export const faltaAhorrar = (a) => Math.max(0, a.valor - ahorrado(a));
+export const avance = (a) => (a.valor <= 0 ? 0 : Math.min(1, ahorrado(a) / a.valor));
+
+// --- Mes y proyección --------------------------------------------------------
+export function resumenMes(anio, mes, ingresos, gastos, ahorros, compras, p, hoy) {
+  const t = resumenTarjeta(...mesDeCobro(anio, mes, p), compras, p);
+  const r = { ingresos, gastos, ahorros: ahorrosDelMes(ahorros, anio, mes, hoy), tarjeta: t.aPagar };
+  return { ...r, libre: r.ingresos - r.gastos - r.ahorros - r.tarjeta };
+}
+
+/** El mismo mes sin lo que fue de una sola vez y con los cambios de salario que ya rijan. */
+function repetir(x, cambios, anio, mes) {
+  const detalle = { ...x.detalle };
+  let ingresos = x.ingresos;
+  for (const [cat, lista] of Object.entries(cambios)) {
+    const v = valorVigente(lista, anio, mes);
+    if (v === null) continue;
+    ingresos += v - (detalle[cat] ?? 0);
+    detalle[cat] = v;
+  }
+  return { ingresos, gastos: x.gastos, ingresosExtra: 0, gastosExtra: 0, detalle };
+}
+export function proyectar(anio, mes, cantidad, conocidos, porDefecto, ahorros, compras, p, hoy, cambios = {}) {
+  const previo = Object.keys(conocidos).filter((k) => k < clave(anio, mes)).sort().at(-1);
+  let ultimo = previo ? conocidos[previo] : porDefecto;
+  return Array.from({ length: cantidad }, (_, i) => {
+    const [a, m] = sumarMeses(anio, mes, i), conocido = conocidos[clave(a, m)];
+    ultimo = conocido ?? repetir(ultimo, cambios, a, m);
+    const r = resumenMes(a, m, ultimo.ingresos + ultimo.ingresosExtra, ultimo.gastos + ultimo.gastosExtra, ahorros, compras, p, hoy);
+    return { anio: a, mes: m, ...r, estimado: !conocido, sinGastos: r.ingresos > 0 && r.gastos === 0 };
+  });
+}
