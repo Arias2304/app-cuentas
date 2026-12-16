@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }} · Cuentas{% endblock %}
+{% block contenido %}
+<header class="selector">
+  <a role="button" class="atras" href="/mes/{{ anterior[0] }}/{{ anterior[1] }}" aria-label="Mes anterior">◀&#xFE0E;</a>
+  <h1>{{ titulo }}</h1>
+  <a role="button" href="/mes/{{ siguiente[0] }}/{{ siguiente[1] }}" aria-label="Mes siguiente">▶&#xFE0E;</a>
+  {% if not es_actual %}<a href="/mes" class="ir-hoy">Ir al mes actual</a>{% endif %}
+</header>
+{% include "mes/_panel.html" %}
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "ahorros/_macros.html" import avance %}
+{% block titulo %}Ahorros · Cuentas{% endblock %}
+{% macro tarjeta(a) %}
+<article>
+  <h3>{{ a.objetivo }}</h3>
+  {{ avance(a) }}
+  {% if a.es_idea %}<small>Sin fecha: no afecta ningún mes</small>
+  {% elif a.plazo_vencido %}<small class="alerta">El plazo terminó y faltan {{ a.pendiente|pesos }}: edítalo y dale más meses</small>
+  {% elif a.proximo %}<small>En {{ nombre_mes(a.proximo.anio, a.proximo.mes) }} toca {{ a.proximo.planeado|pesos }} · termina {{ a.fin|fecha }}</small>
+  {% else %}<small>{% if a.pendiente %}Faltan {{ a.pendiente|pesos }} · {% endif %}termina {{ a.fin|fecha }}</small>{% endif %}
+  <div class="acciones">
+    <a role="button" href="/ahorros/{{ a.id }}" aria-label="Aportar a {{ a.objetivo }}">Aportar</a>
+    <a role="button" class="outline" href="/ahorros/{{ a.id }}/editar" aria-label="Editar {{ a.objetivo }}">Editar</a>
+    <form method="post" action="/ahorros/{{ a.id }}/borrar" data-confirmar="¿Eliminar «{{ a.objetivo }}» y todos sus aportes? No se puede deshacer.">
+      <button class="outline peligro" aria-label="Eliminar {{ a.objetivo }}">Eliminar</button>
+    </form>
+  </div>
+</article>
+{% endmacro %}
+{% block contenido %}
+<header class="titulo">
+  <h1><img class="medalla" src="/static/img/ahorros.svg?v=1" alt="">Ahorros</h1>
+  <div class="acciones"><a role="button" href="/ahorros/nuevo">Nuevo ahorro</a></div>
+</header>
+<h2>Programados</h2>
+{% if programados %}<div class="objetivos">{% for a in programados %}{{ tarjeta(a) }}{% endfor %}</div>
+{% else %}<p class="sin-datos">No tienes ahorros programados.</p>{% endif %}
+{% if ideas %}
+<h2>Ideas</h2>
+<div class="objetivos">{% for a in ideas %}{{ tarjeta(a) }}{% endfor %}</div>
+{% endif %}
+{% endblock %}

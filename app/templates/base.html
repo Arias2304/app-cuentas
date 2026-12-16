@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es-CO" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Cuentas{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23e5b84b' d='M12 1l3.2 7.4 8 .7-6 5.3 1.8 7.8L12 18l-7 4.2 1.8-7.8-6-5.3 8-.7z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/vendor/pico.min.css">
+  <link rel="stylesheet" href="/static/app.css?v=golden-wind-5">
+  <script src="/static/vendor/htmx.min.js" defer></script>
+  <script src="/static/app.js?v=3" defer></script>
+</head>
+<body>
+  <nav class="container menu">
+    <a class="marca" href="/"{% if seccion == "inicio" %} aria-current="page"{% endif %}>Cuentas</a>
+    {% if seccion != "inicio" %}<a href="/">Inicio</a>
+    <a href="/mes"{% if seccion == "mes" %} aria-current="page"{% endif %}>Panel del mes</a>
+    <a href="/tarjeta"{% if seccion == "tarjeta" %} aria-current="page"{% endif %}>Tarjeta</a>
+    <a href="/ahorros"{% if seccion == "ahorros" %} aria-current="page"{% endif %}>Ahorros</a>
+    <a href="/proyeccion"{% if seccion == "proyeccion" %} aria-current="page"{% endif %}>Proyección</a>
+    <a href="/configuracion"{% if seccion == "configuracion" %} aria-current="page"{% endif %}>Configuración</a>{% endif %}
+  </nav>
+  <main class="container">{% block contenido %}{% endblock %}</main>
+</body>
+</html>

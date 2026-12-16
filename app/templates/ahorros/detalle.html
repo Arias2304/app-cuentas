@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "ahorros/_macros.html" import avance %}
+{% block titulo %}{{ a.objetivo }} · Cuentas{% endblock %}
+{% block contenido %}
+<p><a href="/ahorros">← Todos los ahorros</a></p>
+<header class="titulo">
+  <h1>{{ a.objetivo }}</h1>
+  <div class="acciones">
+    <a role="button" class="outline" href="/ahorros/{{ a.id }}/editar">Editar</a>
+    <form method="post" action="/ahorros/{{ a.id }}/borrar" data-confirmar="¿Eliminar «{{ a.objetivo }}» y todos sus aportes? No se puede deshacer.">
+      <button class="outline peligro">Eliminar</button>
+    </form>
+  </div>
+</header>
+<div class="columnas">
+  <article>
+    <h2>Avance</h2>
+    {{ avance(a) }}
+    <dl class="datos">
+      <dt>Falta</dt><dd><strong>{{ a.pendiente|pesos }}</strong></dd>
+      {% if a.es_idea %}<dt>Plazo</dt><dd>Sin definir</dd>
+      {% else %}
+      {% if a.proximo %}<dt>Toca en {{ nombre_mes(a.proximo.anio, a.proximo.mes) }}</dt><dd>{{ a.proximo.planeado|pesos }}</dd>{% endif %}
+      <dt>Empieza</dt><dd>{{ a.fecha_inicio|fecha }}</dd>
+      <dt>Termina</dt><dd>{{ a.fin|fecha }}</dd>
+      {% endif %}
+    </dl>
+    {% if a.plazo_vencido %}<p class="errores">El plazo terminó y faltan {{ a.pendiente|pesos }}. Edita el ahorro y dale más meses.</p>{% endif %}
+    {% if a.plan %}
+    <h3 class="sub">Plan mes a mes</h3>
+    <table>
+      <thead><tr><th>Mes</th><th class="dinero">Toca</th><th class="dinero">Aportado</th></tr></thead>
+      <tbody>
+      {% for x in a.plan %}<tr><td>{{ nombre_mes(x.anio, x.mes) }}</td><td class="dinero">{{ x.planeado|pesos }}</td><td class="dinero">{{ x.aportado|pesos if x.aportado or x.cerrado else "—" }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    <p><small>Si un mes aportas menos o más, los siguientes se ajustan solos.</small></p>
+    {% endif %}
+  </article>
+  <article>
+    <h2>Aportes</h2>
+    {% if errores %}<ul class="errores" role="alert">{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    <form method="post" action="/ahorros/{{ a.id }}/aportes" autocomplete="off">
+      <div class="grid">
+        <label>Valor <input class="dinero-form" name="valor" value="{{ valor }}" inputmode="numeric" required></label>
+        <label>Fecha <input type="date" name="fecha" value="{{ fecha }}" required></label>
+      </div>
+      <button>Registrar aporte</button>
+    </form>
+    {% if a.aportes %}
+    <table>
+      <tbody>
+      {% for x in a.aportes %}
+        <tr>
+          <td>{{ x.fecha|fecha }}</td>
+          <td class="dinero">
+            <form class="fila-aporte" method="post" action="/ahorros/{{ a.id }}/aportes/{{ x.id }}" autocomplete="off">
+              <input class="pesos" name="valor" value="{{ x.valor|miles }}" inputmode="numeric" aria-label="Valor del aporte del {{ x.fecha|fecha }}">
+              <button class="outline quitar">Guardar</button>
+            </form>
+          </td>
+          <td class="dinero">
+            <form method="post" action="/ahorros/{{ a.id }}/aportes/{{ x.id }}/quitar" data-confirmar="¿Quitar el aporte de {{ x.valor|pesos }} del {{ x.fecha|fecha }}?">
+              <button class="outline secondary quitar">Quitar</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="sin-datos">Todavía no hay aportes.</p>{% endif %}
+  </article>
+</div>
+{% endblock %}

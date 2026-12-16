@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block titulo %}Configuración · Cuentas{% endblock %}
+{% block contenido %}
+<header class="titulo"><h1><img class="medalla" src="/static/img/configuracion.svg?v=1" alt="">Configuración</h1></header>
+{% if mensaje %}<p class="exito" role="status">{{ mensaje }}</p>{% endif %}
+{% if errores %}<ul class="errores" role="alert">{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+<article id="salario">
+  <h2>Cambios de salario</h2>
+  <p><small>Úsalo cuando te aumenten o cambies de trabajo. El valor nuevo se pone en todos los meses desde ese pago en adelante; los anteriores no cambian. El pago del 30 de enero es el de las cuentas de febrero.</small></p>
+  {% if cambios %}
+  <table>
+    <thead><tr><th>Desde el pago del</th><th>Ingreso</th><th class="dinero">Valor</th><th></th></tr></thead>
+    <tbody>
+    {% for x, nombre_mes in cambios %}
+      <tr>
+        <td>{{ x.fecha|fecha }}<small>cuentas de {{ nombre_mes }}</small></td>
+        <td>{{ x.nombre }}</td>
+        <td class="dinero">{{ x.valor|pesos }}</td>
+        <td class="dinero"><form method="post" action="/configuracion/salario/{{ x.id }}/eliminar" data-confirmar="¿Eliminar este cambio? Los meses desde {{ nombre_mes }} vuelven al valor anterior.">
+          <button class="outline secondary quitar" aria-label="Eliminar el cambio de {{ nombre_mes }}" title="Eliminar">✕</button></form></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if ingresos %}
+  <form class="cambio-salario" method="post" action="/configuracion/salario" autocomplete="off">
+    <label>Ingreso
+      <select name="categoria_id">{% for c in ingresos %}<option value="{{ c.id }}"{% if c.id == cambio.categoria_id %} selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select>
+    </label>
+    <label>Primer pago con el valor nuevo <input type="date" name="fecha" value="{{ cambio.fecha or '' }}" required></label>
+    <label>Cuánto recibes al mes <input class="dinero-form" name="valor" value="{{ cambio.valor or '' }}" inputmode="numeric" required placeholder="Valor"></label>
+    <button>Guardar cambio</button>
+  </form>
+  {% else %}<p>Primero agrega un ingreso en «Ingresos y gastos fijos».</p>{% endif %}
+</article>
+
+<div class="columnas">
+  <article>
+    <h2>Tarjeta de crédito</h2>
+    <form method="post" action="/configuracion" autocomplete="off">
+      <label>Tasa de interés mensual (%) <input name="tasa" value="{{ v.tasa }}" inputmode="decimal" required></label>
+      <label>Cuota de manejo mensual <input class="dinero-form" name="cuota_manejo" value="{{ v.cuota_manejo }}" inputmode="numeric" required></label>
+      <label>Cupo total <input class="dinero-form" name="cupo" value="{{ v.cupo }}" inputmode="numeric" required></label>
+      <div class="grid">
+        <label>Día de corte <input type="number" name="dia_corte" value="{{ v.dia_corte }}" min="1" max="31" required></label>
+        <label>Día de pago <input type="number" name="dia_pago" value="{{ v.dia_pago }}" min="1" max="31" required></label>
+      </div>
+      <p><small>Estos cambios recalculan todas las compras, también las que ya tienes. Los pagos registrados no cambian.</small></p>
+      <button>Guardar</button>
+    </form>
+  </article>
+
+  <div>
+    <article>
+      <h2>Excel</h2>
+      <p><a role="button" class="outline" href="/configuracion/exportar">Exportar todo a Excel</a></p>
+      <form method="post" action="/configuracion/importar" enctype="multipart/form-data">
+        <label>Importar el Excel original <input type="file" name="archivo" accept=".xlsx" required></label>
+        <button class="outline">Ver qué se importaría</button>
+      </form>
+    </article>
+    <article>
+      <h2>Copias de seguridad</h2>
+      <p><small>Se crea una cada vez que abres la app y se guardan las últimas 10.</small></p>
+      <form method="post" action="/configuracion/copias"><button class="outline">Crear copia ahora</button></form>
+      <ul>{% for nombre, cuando in copias %}<li><a href="/configuracion/copias/{{ nombre }}" download>{{ cuando }}</a></li>{% endfor %}</ul>
+    </article>
+  </div>
+</div>
+
+{% macro fila(c) %}
+  <form class="categoria" method="post" action="/configuracion/categorias/{{ c.id }}" autocomplete="off">
+    <small>{{ tipos[c.tipo] }}</small>
+    <input name="nombre" value="{{ c.nombre }}" maxlength="50" required aria-label="Nombre">
+    <input class="dinero-form" name="valor" value="{{ c.valor_por_defecto|miles }}" inputmode="numeric" aria-label="Valor por defecto de {{ c.nombre }}">
+    {% if c.activa %}<input type="hidden" name="activa" value="true">
+    <button class="outline" aria-label="Guardar {{ c.nombre }}">Guardar</button>
+    <button class="outline peligro" formnovalidate formaction="/configuracion/categorias/{{ c.id }}/eliminar" aria-label="Eliminar {{ c.nombre }}"
+            data-confirmar="¿Eliminar «{{ c.nombre }}» desde este mes en adelante? Los meses anteriores no cambian.">Eliminar</button>
+    {% else %}<button class="outline" name="activa" value="true" aria-label="Volver a usar {{ c.nombre }}">Volver a usar</button>{% endif %}
+  </form>
+{% endmacro %}
+<article id="categorias">
+  <h2>Ingresos y gastos fijos</h2>
+  <p><small>Los que se repiten cada mes, como el salario o la casa. Si algo llega una sola vez, agrégalo en el Panel del mes. El valor por defecto se usa al crear un mes si el anterior no lo tiene.</small></p>
+  {% for c in categorias if c.activa %}{{ fila(c) }}{% endfor %}
+  <h3 class="sub">Agregar</h3>
+  <form class="categoria" method="post" action="/configuracion/categorias" autocomplete="off">
+    <select name="tipo" aria-label="Tipo">{% for k, t in tipos.items() %}<option value="{{ k }}"{% if k == "gasto_fijo" %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    <input name="nombre" maxlength="50" required placeholder="Nombre" aria-label="Nombre de la categoría nueva">
+    <input class="dinero-form" name="valor" value="0" inputmode="numeric" aria-label="Valor por defecto">
+    <button>Agregar</button>
+  </form>
+{% if categorias|rejectattr("activa")|list %}
+  <details>
+    <summary>Eliminados que siguen en meses anteriores</summary>
+    {% for c in categorias if not c.activa %}{{ fila(c) }}{% endfor %}
+  </details>
+  {% endif %}
+</article>
+{% endblock %}

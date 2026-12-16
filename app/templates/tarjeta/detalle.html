@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}{{ d.fila.nombre }} · Cuentas{% endblock %}
+{% block contenido %}
+<p><a href="/tarjeta">← Todas las compras</a></p>
+<header class="titulo">
+  <h1>{{ d.fila.nombre }}</h1>
+  <div class="acciones">
+    <a role="button" class="outline" href="/tarjeta/{{ d.fila.id }}/editar">Editar</a>
+    <form method="post" action="/tarjeta/{{ d.fila.id }}/borrar" data-confirmar="¿Borrar «{{ d.fila.nombre }}» y todos sus pagos? No se puede deshacer.">
+      <button class="outline peligro">Borrar</button>
+    </form>
+  </div>
+</header>
+{% include "tarjeta/_detalle.html" %}
+{% endblock %}

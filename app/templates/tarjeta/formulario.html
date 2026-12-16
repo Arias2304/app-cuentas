@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+
+{% block titulo %}{{ "Editar compra" if compra_id else "Nueva compra" }} · Cuentas{% endblock %}
+{% block contenido %}
+<p><a href="{{ "/tarjeta/%s" % compra_id if compra_id else "/tarjeta" }}">← Volver</a></p>
+<header class="titulo"><h1>{{ "Editar compra" if compra_id else "Nueva compra" }}</h1></header>
+{% if errores %}<ul class="errores" role="alert">{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+<div class="columnas">
+  <article>
+    <form id="form-compra" method="post" action="{{ '/tarjeta/%s/editar' % compra_id if compra_id else '/tarjeta/nueva' }}" autocomplete="off">
+      <label>Nombre <input name="nombre" value="{{ f.nombre }}" maxlength="100" required {% if not compra_id %}autofocus{% endif %}></label>
+      <label>Valor total <input class="dinero-form" name="valor_total" value="{{ f.valor_total }}" inputmode="numeric" placeholder="800.000" required></label>
+      <label>Cuotas <input type="number" name="cuotas" value="{{ f.cuotas }}" min="1" max="{{ max_cuotas }}" required></label>
+      <label>Fecha de compra <input type="date" name="fecha_compra" value="{{ f.fecha_compra }}" required></label>
+      <input type="hidden" id="interes-manual" name="interes_manual" value="{{ 'true' if f.interes_manual else 'false' }}">
+      <label><input type="checkbox" id="sin-interes" name="sin_interes" value="true"{% if f.sin_interes %} checked{% endif %}> Sin interés</label>
+      <label>Notas <textarea name="notas" rows="2">{{ f.notas }}</textarea></label>
+      <button>Guardar</button>
+    </form>
+  </article>
+  <article>
+    <h2>Así quedaría</h2>
+    <div id="simulacion" hx-post="/tarjeta/simular" hx-include="#form-compra" hx-sync="this:replace"
+         hx-trigger="load, input from:#form-compra delay:250ms"></div>
+  </article>
+</div>
+{% endblock %}

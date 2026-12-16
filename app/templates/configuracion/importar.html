@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Importar Excel · Cuentas{% endblock %}
+{% block contenido %}
+<p><a href="/configuracion">← Cancelar</a></p>
+<header class="titulo"><h1>Importar {{ archivo }}</h1></header>
+<p>Todavía no se ha guardado nada. Esto es lo que se importaría:</p>
+<pre class="previa">{{ previa }}</pre>
+{% if hay_datos %}
+<p class="aviso">Importar borra todos los meses, compras, pagos y ahorros que tienes en la app y deja solo los del Excel. Antes se crea una copia de seguridad.</p>
+<form method="post" action="/configuracion/importar/confirmar" data-confirmar="¿Reemplazar todos tus datos con los del Excel?">
+  <input type="hidden" name="reemplazar" value="true">
+  <button class="outline peligro">Reemplazar mis datos</button>
+</form>
+{% else %}
+<form method="post" action="/configuracion/importar/confirmar"><button>Importar</button></form>
+{% endif %}
+{% endblock %}

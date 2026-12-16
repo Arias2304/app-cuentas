@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titulo %}Proyección · Cuentas{% endblock %}
+{% block contenido %}
+<header class="titulo"><h1><img class="medalla" src="/static/img/proyeccion.svg?v=1" alt="">Próximos 12 meses</h1></header>
+<section class="resumen">
+  <article><small>Terminas de pagar la tarjeta</small><strong>{{ p.fin_tarjeta|fecha if p.fin_tarjeta else "No debes nada" }}</strong></article>
+  <article><small>Deuda de la tarjeta</small><strong>{{ p.deuda|pesos }}</strong></article>
+  <article><small>Menos dinero libre: {{ nombre_mes(p.mas_ajustado.anio, p.mas_ajustado.mes) }}</small><strong>{{ p.mas_ajustado.resumen.dinero_libre|pesos }}</strong></article>
+</section>
+
+<article>
+  <h2>Dinero libre por mes</h2>
+  <div class="lienzo"><canvas id="grafica-libre" role="img" aria-label="Dinero libre de cada mes; los valores están en la tabla"></canvas></div>
+</article>
+<article>
+  <h2>Ingresos y en qué se van</h2>
+  <div class="lienzo"><canvas id="grafica-gastos" role="img" aria-label="Ingresos, gastos fijos, tarjeta y ahorros de cada mes; los valores están en la tabla"></canvas></div>
+</article>
+
+<article>
+  <h2>Detalle</h2>
+  <div class="ancha">
+  <table>
+    <thead><tr><th>Mes</th><th class="dinero">Ingresos</th><th class="dinero">Gastos</th><th class="dinero">Tarjeta</th><th class="dinero">Ahorros</th><th class="dinero">Dinero libre</th></tr></thead>
+    <tbody>
+    {% for x in p.meses %}
+      <tr>
+        <td><a href="/mes/{{ x.anio }}/{{ x.mes }}">{{ nombre_mes(x.anio, x.mes) }}</a>
+          {% if x.estimado %}<small>estimado con el último mes creado</small>{% endif %}
+          {% if x.sin_gastos %}<small class="alerta">sin gastos fijos: parece más de lo real</small>{% endif %}</td>
+        <td class="dinero">{{ x.resumen.ingresos|pesos }}</td>
+        <td class="dinero">{{ x.resumen.gastos_fijos|pesos }}</td>
+        <td class="dinero">{{ x.resumen.total_tarjeta|pesos }}</td>
+        <td class="dinero">{{ x.resumen.ahorros|pesos }}</td>
+        <td class="dinero"><strong class="{{ 'negativo' if x.resumen.dinero_libre < 0 }}">{{ x.resumen.dinero_libre|pesos }}</strong></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</article>
+<script type="application/json" id="datos-grafica">{{ grafica|tojson }}</script>
+<script src="/static/vendor/chart.umd.js" defer></script>
+<script src="/static/proyeccion.js?v=golden-wind" defer></script>
+{% endblock %}

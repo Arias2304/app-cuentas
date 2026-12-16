@@ -1,0 +1,12 @@
+{% set r = panel.resumen %}
+{% macro carta(clase, icono, nombre, valor) %}<article class="carta {{ clase }}"><img src="/static/img/i-{{ icono }}.svg?v=1" alt=""><small>{{ nombre }}</small><strong>{{ valor|pesos }}</strong></article>{% endmacro %}
+<section id="resumen">
+  <div class="cartas">
+    {{ carta("c-ingresos", "destello", "Ingresos", r.ingresos) }}
+    {{ carta("c-gastos", "mariquita", "Gastos", r.gastos_fijos) }}
+    {{ carta("c-tarjeta", "flecha", "Tarjeta", r.total_tarjeta) }}
+    {{ carta("c-ahorros", "estrella-azul", "Ahorros", r.ahorros) }}
+    <article class="carta libre {{ 'negativo' if r.dinero_libre < 0 else 'positivo' }}"><img src="/static/img/i-estrella.svg?v=1" alt=""><small>Dinero libre</small><strong>{{ r.dinero_libre|pesos }}</strong><em lang="it">{{ "¡Arrivederci!" if r.dinero_libre < 0 else "¡Vento Aureo!" }}</em></article>
+  </div>
+  <p class="cupo-mes {{ panel.cupo.alerta or '' }}">{{ "Podrás gastar con la tarjeta" if panel.cupo_proyectado else "Puedes gastar con la tarjeta" }} <strong>{{ panel.cupo.disponible|pesos }}</strong> <small>{{ "al empezar el mes, si no compras más" if panel.cupo_proyectado else "hoy, de un cupo de " ~ panel.cupo.total|pesos }}</small></p>
+</section>

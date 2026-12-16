@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block titulo %}Tarjeta · Cuentas{% endblock %}
+{% block contenido %}
+<header class="titulo">
+  <h1><img class="medalla" src="/static/img/tarjeta.svg?v=1" alt="">Tarjeta de crédito</h1>
+  <div class="acciones">
+    {% if l.vencidas %}
+    <form method="post" action="/tarjeta/vencidas" data-confirmar="¿Registrar como pagadas {{ l.vencidas }} cuota(s) vencida(s)?">
+      <button class="outline">Marcar vencidas como pagadas ({{ l.vencidas }})</button>
+    </form>
+    {% endif %}
+    <a role="button" href="/tarjeta/nueva">Nueva compra</a>
+  </div>
+</header>
+
+<article class="cupo {{ l.cupo.alerta or '' }}">
+  <strong>Cupo utilizado: {{ l.cupo.utilizado|pesos }}</strong> de {{ l.cupo.total|pesos }} ({{ l.cupo.porcentaje|porcentaje }})
+  <div class="energia">
+    <progress value="{{ l.cupo_utilizado }}" max="{{ l.cupo.total }}" aria-label="Cupo utilizado"></progress>
+    <span style="left: 70%" aria-hidden="true"><small>70</small></span><span style="left: 90%" aria-hidden="true"><small>90</small></span>
+  </div>
+  Disponible: <strong>{{ l.cupo.disponible|pesos }}</strong> · Deuda con intereses: {{ l.deuda_total|pesos }}
+  {% if l.cupo.alerta %}<div class="alerta"><strong>{{ "Cuidado: pasaste del 90 % del cupo" if l.cupo.alerta == "alta" else "Ojo: pasaste del 70 % del cupo" }}</strong></div>{% endif %}
+</article>
+
+<details class="desplegable" id="d-compras"{% if request.query_params.get("estado") %} open{% endif %}>
+<summary><img src="/static/img/i-flecha.svg?v=1" alt=""><h2>Compras</h2><small>{{ filtros[filtro]|lower }}</small><strong>{{ l.compras|length }}</strong></summary>
+<div class="filtros">
+  {% for clave, texto in filtros.items() %}<a href="/tarjeta?estado={{ clave }}"{% if clave == filtro %} aria-current="true"{% endif %}>{{ texto }}</a>{% endfor %}
+</div>
+
+{% if l.compras %}
+<div class="ancha">
+<table>
+  <thead><tr><th>Compra</th><th class="dinero">Valor</th><th class="dinero">Cuota</th><th>Cuotas</th><th>Último pago</th><th class="dinero">Deuda</th><th>Estado</th></tr></thead>
+  <tbody>
+  {% for c in l.compras %}
+    <tr>
+      <td><a href="/tarjeta/{{ c.id }}">{{ c.nombre }}</a><small>{{ c.fecha_compra|fecha }}</small></td>
+      <td class="dinero">{{ c.valor_total|pesos }}</td>
+      <td class="dinero">{{ c.cuota_mensual|pesos }}</td>
+      <td>{{ c.pagadas }} de {{ c.cuotas }}</td>
+      <td>{{ c.ultimo_pago|fecha }}</td>
+      <td class="dinero">{{ c.deuda|pesos }}</td>
+      <td><span class="estado {{ c.clase_estado }}">{{ c.estado.value }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="sin-datos">No hay compras en esta lista.</p>{% endif %}
+</details>
+{% endblock %}

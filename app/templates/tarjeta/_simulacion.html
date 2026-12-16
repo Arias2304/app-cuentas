@@ -1,0 +1,11 @@
+{% if sim %}
+<dl class="datos">
+  <dt>Cuota mensual</dt><dd><strong>{{ sim.cuota|pesos }}</strong></dd>
+  <dt>Interés mensual</dt><dd>{{ sim.tasa|porcentaje(2) if sim.tasa else "Sin interés" }}</dd>
+  <dt>Costo en intereses</dt><dd>{{ sim.intereses|pesos }}</dd>
+  <dt>Total que pagarás</dt><dd>{{ sim.total|pesos }}</dd>
+  <dt>Primer pago</dt><dd>{{ sim.primero|fecha }}</dd>
+  <dt>Último pago</dt><dd>{{ sim.ultimo|fecha }}</dd>
+</dl>
+{% else %}<p>Escribe el valor, las cuotas y la fecha para ver la cuota.</p>{% endif %}
+{% if not f.interes_manual %}<input type="checkbox" id="sin-interes" name="sin_interes" value="true"{% if f.sin_interes %} checked{% endif %} hx-swap-oob="true">{% endif %}

@@ -1,0 +1,50 @@
+<div id="detalle">
+  <p id="aviso" class="aviso" role="alert">{{ aviso }}</p>
+  <div class="columnas">
+    <article>
+      <h2>Resumen <span class="estado {{ d.fila.clase_estado }}">{{ d.fila.estado.value }}</span></h2>
+      <dl class="datos">
+        <dt>Valor de la compra</dt><dd>{{ d.fila.valor_total|pesos }}</dd>
+        <dt>Fecha de compra</dt><dd>{{ d.fila.fecha_compra|fecha }}</dd>
+        <dt>Cuota mensual</dt><dd>{{ d.fila.cuota_mensual|pesos }}</dd>
+        <dt>Interés mensual</dt><dd>{{ d.tasa|porcentaje(2) if d.tasa else "Sin interés" }}</dd>
+        <dt>Costo en intereses</dt><dd>{{ d.intereses|pesos }}</dd>
+        <dt>Primer pago</dt><dd>{{ d.fila.primer_pago|fecha }}</dd>
+        <dt>Último pago</dt><dd>{{ d.fila.ultimo_pago|fecha }}</dd>
+        <dt>Cuotas pagadas</dt><dd>{{ d.fila.pagadas }} de {{ d.fila.cuotas }}</dd>
+        <dt>Deuda pendiente</dt><dd><strong>{{ d.fila.deuda|pesos }}</strong></dd>
+        <dt>Saldo de capital</dt><dd>{{ d.saldo_capital|pesos }}</dd>
+      </dl>
+      {% if d.notas %}<p><small>{{ d.notas }}</small></p>{% endif %}
+    </article>
+    <article>
+      <h2>Plan de cuotas</h2>
+      <table>
+        <tbody>
+        {% for q in d.plan %}
+          <tr{% if q.pagada %} class="hecho"{% elif q.vencida %} class="vencida"{% endif %}>
+            <td>
+              <label>
+                <input type="checkbox" id="cuota-{{ q.numero }}" name="marcado" value="true" autocomplete="off"
+                       {% if q.pagada %}checked hx-confirm="¿Quitar el pago de la cuota {{ q.numero }}?"{% endif %}
+                       hx-post="/tarjeta/{{ d.fila.id }}/cuota/{{ q.numero }}" hx-trigger="change"
+                       hx-target="#detalle" hx-swap="outerHTML">
+                <span class="nombre">Cuota {{ q.numero }}</span>
+              </label>
+              <small>{{ q.fecha|fecha }}{% if q.vencida %} · vencida{% endif %}</small>
+            </td>
+            <td class="dinero">
+              {% if q.pagada %}
+              <input class="pesos" id="valor-{{ q.numero }}" name="valor" inputmode="numeric" autocomplete="off"
+                     aria-label="Valor pagado de la cuota {{ q.numero }}" value="{{ q.valor|miles }}"
+                     hx-post="/tarjeta/{{ d.fila.id }}/cuota/{{ q.numero }}/valor" hx-trigger="change"
+                     hx-target="#detalle" hx-swap="outerHTML">
+              {% else %}{{ q.valor|pesos }}{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </article>
+  </div>
+</div>

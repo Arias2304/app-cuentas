@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Inicio · Cuentas{% endblock %}
+{% macro puerta(url, img, nombre, dato, detalle, clase="") %}
+<a class="puerta" href="{{ url }}">
+  <img src="/static/img/{{ img }}.svg?v=1" alt="" width="240" height="260">
+  <span class="nombre">{{ nombre }}</span>
+  <strong class="{{ clase }}">{{ dato }}</strong>
+  <small>{{ detalle }}</small>
+</a>
+{% endmacro %}
+{% block contenido %}
+<header class="portada">
+  <span class="menacing" aria-hidden="true">ゴゴゴゴ</span>
+  <h1>{{ mes }}</h1>
+  {% if x.mes_creado %}
+  <p>Te quedan libres</p>
+  <p class="cifra libre {{ 'negativo' if x.dinero_libre < 0 else 'positivo' }}"><strong>{{ x.dinero_libre|pesos }}</strong></p>
+  {% else %}<p>Este mes todavía no está creado. Entra al mes para empezarlo.</p>{% endif %}
+  <p class="cobro">{% if x.a_pagar %}El {{ x.cobro|fecha }} pagas <strong>{{ x.a_pagar|pesos }}</strong> de la tarjeta{% else %}No tienes cobros de la tarjeta el {{ x.cobro|fecha }}{% endif %}</p>
+</header>
+<h2 class="pregunta">¿A dónde quieres ir?</h2>
+<nav class="puertas" aria-label="Pantallas">
+  {{ puerta("/mes", "panel", "Mi mes", "Ingresos y gastos", "Lo que entra, lo que sale y lo que marcas como pagado") }}
+  {{ puerta("/tarjeta", "tarjeta", "Tarjeta", x.cupo.disponible|pesos, "es lo que aún puedes gastar", x.cupo.alerta or "") }}
+  {{ puerta("/ahorros", "ahorros", "Ahorros", x.ahorrado|pesos, "ahorrados · %s %s en marcha"|format(x.objetivos, "objetivo" if x.objetivos == 1 else "objetivos")) }}
+  {{ puerta("/proyeccion", "proyeccion", "Proyección", x.fin_tarjeta|fecha if x.fin_tarjeta else "Sin deuda", "terminas de pagar la tarjeta" if x.fin_tarjeta else "no debes nada en la tarjeta") }}
+  {{ puerta("/configuracion", "configuracion", "Ajustes", "Salario y tarjeta", "También Excel y copias de seguridad") }}
+</nav>
+{% endblock %}

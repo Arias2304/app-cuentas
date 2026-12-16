@@ -1,0 +1,5 @@
+{% macro avance(a) %}
+<progress{% if a.avance >= 1 %} class="cumplida"{% endif %} value="{{ a.avance }}" max="1" aria-label="Avance de {{ a.objetivo }}"></progress>
+<div><strong>{{ a.ahorrado|pesos }}</strong> de {{ a.valor_objetivo|pesos }} ({{ a.avance|porcentaje }})
+{% if a.avance >= 1 %}<span class="estado pagado">CUMPLIDO</span>{% endif %}</div>
+{% endmacro %}

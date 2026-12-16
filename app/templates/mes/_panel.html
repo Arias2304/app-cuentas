@@ -1,0 +1,100 @@
+{% from "mes/_macros.html" import cabeza, tabla %}
+<div id="panel">
+  {% include "mes/_resumen.html" %}
+  <p id="aviso" class="aviso" role="alert">{{ aviso }}</p>
+
+  {% if not panel.existe %}
+  <article class="vacio">
+    <p>Este mes todavía no tiene ingresos ni gastos.</p>
+    <button hx-post="{{ url }}/crear" hx-target="#panel" hx-swap="outerHTML">Crear mes copiando el anterior</button>
+  </article>
+  {% endif %}
+
+  <div class="columnas">
+    {% if panel.existe %}
+    <div>
+    <details class="desplegable" id="d-ingresos">
+      {{ cabeza("destello", "Ingresos", "%s en total"|format((panel.ingresos + panel.ingresos_extra)|length), panel.resumen.ingresos, "total-ingresos") }}
+      {{ tabla(panel.ingresos, url, titulo, panel.ingresos_extra, "ingreso") }}
+      <label class="salario">Salario recibido el
+        <input type="date" name="fecha" value="{{ panel.fecha_salario or '' }}"
+               hx-post="{{ url }}/salario" hx-trigger="change" hx-target="#resumen" hx-swap="outerHTML">
+      </label>
+      <p class="agregar"><a href="/configuracion#salario">Me aumentaron o cambié de trabajo</a></p>
+    </details>
+    <details class="desplegable" id="d-gastos">
+      {{ cabeza("mariquita", "Gastos", "%s en total"|format((panel.gastos + panel.gastos_extra)|length), panel.resumen.gastos_fijos, "total-gastos") }}
+      {{ tabla(panel.gastos, url, titulo, panel.gastos_extra, "gasto") }}
+      <p class="agregar"><a href="/configuracion#categorias">Cambiar los que se repiten cada mes</a></p>
+    </details>
+    </div>
+    {% endif %}
+
+    <div>
+      <details class="desplegable" id="d-cuotas">
+        {{ cabeza("flecha", "Cuotas de la tarjeta", "%s de %s pagadas"|format(panel.cuotas|selectattr("pagada")|list|length, panel.cuotas|length), panel.tarjeta.total_a_pagar) }}
+        {% if panel.cuotas %}
+        <table>
+          <tbody>
+          {% for c in panel.cuotas %}
+            <tr{% if c.pagada %} class="hecho"{% endif %}>
+              <td>
+                <label>
+                  <input type="checkbox" id="cuota-{{ c.compra_id }}" name="marcado" value="true" autocomplete="off"
+                         {% if c.pagada %}checked hx-confirm="¿Quitar el pago de la cuota {{ c.numero }} de «{{ c.nombre }}»?"{% endif %}
+                         hx-post="{{ url }}/cuota/{{ c.compra_id }}" hx-trigger="change"
+                         hx-target="#panel" hx-swap="outerHTML">
+                  <span class="nombre">{{ c.nombre }}</span>
+                </label>
+                <small>cuota {{ c.numero }} de {{ c.cuotas }} · se cobra el {{ c.fecha|fecha }}</small>
+              </td>
+              <td class="dinero">{{ c.valor|pesos }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr><td>Cuota de manejo</td><td class="dinero">{{ panel.tarjeta.cuota_manejo|pesos }}</td></tr>
+            <tr><th>Total a pagar</th><th class="dinero">{{ panel.tarjeta.total_a_pagar|pesos }}</th></tr>
+            <tr><td>Pagado</td><td class="dinero">{{ panel.tarjeta.total_pagado|pesos }}</td></tr>
+            <tr><th>Pendiente</th><th class="dinero">{{ panel.tarjeta.pendiente|pesos }}</th></tr>
+          </tfoot>
+        </table>
+        {% else %}<p class="sin-datos">No hay cuotas este mes.</p>{% endif %}
+      </details>
+
+      <details class="desplegable" id="d-ahorros">
+        {{ cabeza("estrella-azul", "Ahorros del mes", "%s de %s con aporte"|format(panel.aportes|selectattr("aportado")|list|length, panel.aportes|length), panel.resumen.ahorros) }}
+        {% if panel.aportes %}
+        <table>
+          <tbody>
+          {% for a in panel.aportes %}
+            <tr{% if a.aportado %} class="hecho"{% endif %}>
+              <td>
+                {% if a.aportado or a.planeado > 0 %}
+                <label>
+                  <input type="checkbox" id="aporte-{{ a.ahorro_id }}" name="marcado" value="true" autocomplete="off"
+                         {% if a.aportado %}checked hx-confirm="¿Quitar el aporte de {{ a.aportado|pesos }} a «{{ a.objetivo }}»?"{% endif %}
+                         hx-post="{{ url }}/aporte/{{ a.ahorro_id }}" hx-trigger="change"
+                         hx-target="#panel" hx-swap="outerHTML">
+                  <span class="nombre">{{ a.objetivo }}</span>
+                </label>
+                <small>toca aportar {{ a.planeado|pesos }}</small>
+                {% else %}{{ a.objetivo }} {% if a.tiene_meta %}<small class="meta">meta cumplida</small>{% else %}<small>sin valor objetivo</small>{% endif %}{% endif %}
+              </td>
+              <td class="dinero">
+                {% if a.aportado or a.planeado > 0 %}
+                <input class="pesos" id="valor-aporte-{{ a.ahorro_id }}" name="valor" inputmode="numeric" autocomplete="off"
+                       value="{{ a.aportado|miles if a.aportado }}" placeholder="¿Cuánto?" aria-label="Lo que aportaste a {{ a.objetivo }}"
+                       hx-post="{{ url }}/aporte/{{ a.ahorro_id }}/valor" hx-trigger="change"
+                       hx-target="#panel" hx-swap="outerHTML">
+                {% else %}{{ 0|pesos }}{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="sin-datos">No hay ahorros programados este mes.</p>{% endif %}
+      </details>
+    </div>
+  </div>
+</div>

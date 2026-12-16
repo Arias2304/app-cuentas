@@ -1,0 +1,4 @@
+{% include "mes/_resumen.html" %}
+<p id="aviso" class="aviso" role="alert" hx-swap-oob="true">{{ aviso }}</p>
+<strong id="total-ingresos" hx-swap-oob="true">{{ panel.resumen.ingresos|pesos }}</strong>
+<strong id="total-gastos" hx-swap-oob="true">{{ panel.resumen.gastos_fijos|pesos }}</strong>

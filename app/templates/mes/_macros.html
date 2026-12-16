@@ -1,0 +1,41 @@
+{% macro cabeza(icono, nombre, detalle, total, id_total="") %}
+<summary><img src="/static/img/i-{{ icono }}.svg?v=1" alt=""><h2>{{ nombre }}</h2><small>{{ detalle }}</small><strong{% if id_total %} id="{{ id_total }}"{% endif %}>{{ total|pesos }}</strong></summary>
+{% endmacro %}
+{% macro tabla(filas, url, titulo, extras, tipo) %}
+<table>
+  <tbody>
+  {% for f in filas %}
+    <tr>
+      <td><label for="mov-{{ f.categoria_id }}">{{ f.nombre }}</label></td>
+      <td class="dinero">
+        <input id="mov-{{ f.categoria_id }}" class="pesos" name="valor" inputmode="numeric" autocomplete="off"
+               value="{{ f.valor|miles }}" hx-post="{{ url }}/movimiento/{{ f.categoria_id }}"
+               hx-trigger="change" hx-target="#resumen" hx-swap="outerHTML">
+        <button type="button" class="outline secondary quitar" aria-label="Eliminar {{ f.nombre }}" title="Eliminar"
+                hx-post="{{ url }}/categoria/{{ f.categoria_id }}/eliminar" hx-target="#panel" hx-swap="outerHTML"
+                hx-confirm="¿Eliminar «{{ f.nombre }}» desde {{ titulo|lower }} en adelante? Los meses anteriores no cambian.">✕</button>
+      </td>
+    </tr>
+  {% endfor %}
+  {% for x in extras %}
+    <tr>
+      <td><label for="extra-{{ x.id }}">{{ x.nombre }}</label><small>solo este mes</small></td>
+      <td class="dinero">
+        <input id="extra-{{ x.id }}" class="pesos" name="valor" inputmode="numeric" autocomplete="off"
+               value="{{ x.valor|miles }}" hx-post="{{ url }}/extra/{{ x.id }}"
+               hx-trigger="change" hx-target="#resumen" hx-swap="outerHTML">
+        <button type="button" class="outline secondary quitar" aria-label="Eliminar {{ x.nombre }}" title="Eliminar"
+                hx-post="{{ url }}/extra/{{ x.id }}/eliminar" hx-target="#panel" hx-swap="outerHTML"
+                hx-confirm="¿Eliminar «{{ x.nombre }}» de este mes?">✕</button>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<form class="extra" hx-post="{{ url }}/extra" hx-target="#panel" hx-swap="outerHTML" autocomplete="off">
+  <input type="hidden" name="tipo" value="{{ tipo }}">
+  <input name="nombre" maxlength="50" required placeholder="Otro {{ tipo }} de este mes" aria-label="Nombre del {{ tipo }} de este mes">
+  <input class="dinero-form" name="valor" inputmode="numeric" required placeholder="Valor" aria-label="Valor del {{ tipo }} de este mes">
+  <button class="outline">Agregar</button>
+</form>
+{% endmacro %}

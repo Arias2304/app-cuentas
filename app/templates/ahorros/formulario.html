@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titulo %}{{ "Editar ahorro" if ahorro_id else "Nuevo ahorro" }} · Cuentas{% endblock %}
+{% block contenido %}
+<p><a href="{{ '/ahorros/%s' % ahorro_id if ahorro_id else '/ahorros' }}">← Volver</a></p>
+<header class="titulo"><h1>{{ "Editar ahorro" if ahorro_id else "Nuevo ahorro" }}</h1></header>
+{% if errores %}<ul class="errores" role="alert">{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+<article>
+  <form method="post" action="{{ '/ahorros/%s/editar' % ahorro_id if ahorro_id else '/ahorros/nuevo' }}" autocomplete="off">
+    <label>Objetivo <input name="objetivo" value="{{ f.objetivo }}" maxlength="100" required {% if not ahorro_id %}autofocus{% endif %}></label>
+    <label>Valor objetivo <input class="dinero-form" name="valor_objetivo" value="{{ f.valor_objetivo }}" inputmode="numeric" placeholder="700.000" required></label>
+    <div class="grid">
+      <label>Fecha de inicio <input type="date" name="fecha_inicio" value="{{ f.fecha_inicio }}"></label>
+      <label>Cantidad de meses <input type="number" name="cantidad_meses" value="{{ f.cantidad_meses }}" min="1" max="{{ max_meses }}"></label>
+    </div>
+    <p><small>Si dejas la fecha o los meses vacíos, queda como idea y no afecta ningún mes.</small></p>
+    <button>Guardar</button>
+  </form>
+</article>
+{% endblock %}

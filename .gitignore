@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+data/
+*.xlsx
+*.xls
+*.csv
+*.db
+*.db-journal
+.env
+.claude/settings.local.json
