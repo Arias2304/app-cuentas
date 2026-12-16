@@ -34,23 +34,22 @@ const OBLIGATORIO = h`required`;
 const campoPesos = (nombre, texto, valor = "", extra = "") => h`<label>${texto} <input class="dinero-form" name="${nombre}" value="${valor}" inputmode="numeric" autocomplete="off" placeholder="0" ${extra}></label>`;
 const opcionesTema = (actual) => h`<div class="temas">${Object.entries(bd.TEMAS).map(([k, t]) => h`
   <label class="tema" data-tema="${k}"><input type="radio" name="tema" value="${k}"${marcado(k === actual)} data-cambio="tema"><span class="muestra" aria-hidden="true"><i></i><i></i><i></i></span>${t}</label>`)}</div>`;
-/** Textos de la pregunta de un pago según su día y cuántos meses después se gasta. */
-export function preguntaPago(dia, adelanto, hoy) {
-  const f = dom.proximoSalario(dia, hoy), [a, m, d] = dom.partes(f), [anio, mes] = dom.sumarMeses(a, m, adelanto), es = nombreMes(anio, mes);
-  const ejemplo = adelanto < 0 ? `Ojo: ${es} es anterior a ese pago. Revisa el año.` : adelanto > 11 ? `Ojo: ${es} está a más de un año de ese pago. Revisa el año.`
-    : `El pago del ${fecha(f)} es el de las cuentas de ${es}${adelanto > 1 ? `: ${adelanto} meses después. Así seguirá con los demás pagos.` : "."}`;
-  return { mes, anio, pregunta: `El pago del ${d} de ${MESES[m - 1]}, ¿para qué mes lo usas?`, ejemplo, mal: adelanto < 0 || adelanto > 11 };
+/** Mes para el que es el próximo pago, y un aviso solo si ese mes no puede ser. */
+export function mesDelPago(dia, adelanto, hoy) {
+  const f = dom.proximoSalario(dia, hoy), [anio, mes] = dom.sumarMeses(...dom.partes(f).slice(0, 2), adelanto), es = nombreMes(anio, mes);
+  const aviso = adelanto < 0 ? `Ojo: ${es} es anterior a tu próximo pago (${fecha(f)}). Revisa el mes y el año.` : adelanto > 11 ? `Ojo: ${es} está a más de un año. Revisa el año.` : "";
+  return { mes, anio, aviso };
 }
 const mayuscula = (t) => t[0].toUpperCase() + t.slice(1);
 function campoPago(tipo, i, pago, hoy, valor) {
-  const p = preguntaPago(pago.dia, pago.adelanto, hoy), n = `${tipo}-${i}`, actual = dom.partes(hoy)[0], doble = tipo === "quincenal";
+  const p = mesDelPago(pago.dia, pago.adelanto, hoy), n = `${tipo}-${i}`, actual = dom.partes(hoy)[0], doble = tipo === "quincenal";
   return h`<div class="pago" data-pago="${n}" data-adelanto="${pago.adelanto}">${doble && h`<h3 class="sub">${bd.NOMBRES_PAGO[tipo][i]}</h3>`}
   ${valor !== null && campoPesos(`valor-${n}`, doble ? "¿Cuánto te llega?" : "¿Cuánto te llega al mes?", valor, OBLIGATORIO)}
   <div class="grid"><label>Día en que te pagan <input type="number" inputmode="numeric" name="dia-${n}" value="${pago.dia}" min="1" max="31" required></label>
-  <div><label for="mes-${n}" data-texto="pregunta">${p.pregunta}</label><div class="mes-anio">
+  <div><label for="mes-${n}">¿Para qué mes es este pago?</label><div class="mes-anio">
     <select id="mes-${n}" name="mes-${n}">${MESES.map((t, j) => h`<option value="${j + 1}"${elegido(j + 1 === p.mes)}>${mayuscula(t)}</option>`)}</select>
     <select name="anio-${n}" aria-label="Año">${[0, 1, 2].map((j) => h`<option value="${actual + j}"${elegido(actual + j === p.anio)}>${actual + j}</option>`)}</select></div></div></div>
-  <p><small data-texto="ejemplo">${p.ejemplo}</small></p></div>`;
+  <p class="aviso-pago">${p.aviso}</p></div>`;
 }
 /** `valores(tipo, i)` da el valor que se propone, o null para no preguntarlo. */
 function camposSalario(conf, hoy, valores) {
@@ -314,7 +313,7 @@ export function ajustes(d, hoy, { imagen = null, instalar, instalada, guia }) {
   ${imagen && h`<button type="button" class="outline secondary" data-clic="quitar-imagen">Quitar</button>`}</div>
   <p><small>Se guarda solo en este dispositivo y sirve con cualquier diseño. No va en las copias.</small></p></article>
 <article id="salario"><h2>Salario</h2><form id="form-salario" data-enviar="salario" autocomplete="off">${camposSalario(d.conf, hoy, propuesto)}<p><small>Si cambias entre mensual y quincenal, se aplica desde los próximos pagos. Los meses anteriores no cambian.</small></p><button class="outline">Guardar</button></form>
-  <h3 class="sub">Me aumentaron o cambié de trabajo</h3><p><small>El valor nuevo se pone en todos los meses desde ese pago en adelante; los anteriores no cambian. ${d.conf.pagos.length === 2 && "Registra el cambio en cada quincena. "}${d.conf.pagos.map((x) => `${preguntaPago(x.dia, x.adelanto, hoy).ejemplo} `)}</small></p>
+  <h3 class="sub">Me aumentaron o cambié de trabajo</h3><p><small>El valor nuevo se pone en todos los meses desde ese pago en adelante; los anteriores no cambian. ${d.conf.pagos.length === 2 && "Registra el cambio en cada quincena. "}</small></p>
   ${cambios.length > 0 && h`<table><tbody>${cambios.map(filaCambio)}</tbody></table>`}
   ${ingresos.length ? h`<form class="cambio-salario" id="form-cambio" data-enviar="cambio-salario" autocomplete="off"><label>Ingreso <select name="cat">${ingresos.map((c) => h`<option value="${c.id}">${c.nombre}</option>`)}</select></label>
     <label>Primer pago con el valor nuevo <input type="date" name="fecha" required></label>${campoPesos("valor", "Cuánto te llegará en ese pago", "", OBLIGATORIO)}<button>Guardar cambio</button></form>` : h`<p>Primero agrega un ingreso abajo.</p>`}</article>

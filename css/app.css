@@ -378,6 +378,8 @@ fieldset { margin: 0; }
 .opciones label:has(:checked) { border-color: var(--oro); background: var(--violeta-claro); color: var(--oro); font-weight: 700; }
 .opciones label:has(:focus-visible) { outline: 3px solid var(--oro-claro); outline-offset: 2px; }
 .mes-anio { display: grid; grid-template-columns: 1.6fr 1fr; gap: .6rem; }
+.aviso-pago { font-size: .9rem; color: var(--magenta-texto); }
+.aviso-pago:empty { display: none; }
 .pago + .pago { margin-top: 1.25rem; padding-top: .25rem; border-top: 1px solid var(--linea); }
 
 /* Elegir un archivo sin el botón del navegador */

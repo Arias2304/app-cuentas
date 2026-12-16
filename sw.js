@@ -1,6 +1,6 @@
 // Guarda la app en el dispositivo para usarla sin internet. Las cuentas NO pasan por aquí.
 // Las dos líneas siguientes las escribe `npm run version`: no editarlas a mano.
-const VERSION = "bf6c62553bcc";
+const VERSION = "b7461b1facca";
 const ARCHIVOS = ["./","css/app.css","iconos/icono-180.png","iconos/icono-192.png","iconos/icono-512.png","iconos/icono.svg","img/ahorros.svg","img/configuracion.svg","img/dulce-ahorros.svg","img/dulce-configuracion.svg","img/dulce-i-destello.svg","img/dulce-i-estrella-azul.svg","img/dulce-i-estrella.svg","img/dulce-i-flecha.svg","img/dulce-i-mariquita.svg","img/dulce-i-punta.svg","img/dulce-panel.svg","img/dulce-portada.svg","img/dulce-proyeccion.svg","img/dulce-tarjeta.svg","img/i-destello.svg","img/i-estrella-azul.svg","img/i-estrella.svg","img/i-flecha.svg","img/i-mariquita.svg","img/i-punta.svg","img/panel.svg","img/portada.svg","img/proyeccion.svg","img/tarjeta.svg","js/app.js","js/datos.js","js/dominio.js","js/formato.js","js/grafica.js","js/imagen.js","js/vistas.js","manifest.webmanifest","vendor/chart.umd.js","vendor/pico.min.css"];
 
 const CAJA = `cuentas-app-${VERSION}`;

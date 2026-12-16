@@ -252,7 +252,7 @@ document.addEventListener("click", (ev) => {
   const e = ev.target.closest("[data-clic]");
   if (e && (!e.dataset.confirmar || confirm(e.dataset.confirmar))) hacer(() => CLICS[e.dataset.clic](e));
 });
-// La pregunta de cada pago nombra el próximo: cambia con el día y con el mes elegido.
+// Al cambiar el día o el mes de un pago se ajusta el año y se avisa si ese mes no puede ser.
 document.addEventListener("input", (ev) => {
   const e = ev.target, g = e.closest("[data-pago]");
   if (!g || e.matches(".dinero-form")) return;
@@ -264,12 +264,10 @@ document.addEventListener("input", (ev) => {
     anio.value = Number(mes.value) < m ? a + 1 : a;
   }
   if (g.dataset.elegido) g.dataset.adelanto = adelantoHasta(Number(anio.value), Number(mes.value), n, hoy);
-  const p = v.preguntaPago(n, Number(g.dataset.adelanto), hoy), ejemplo = g.querySelector("[data-texto=ejemplo]");
+  const p = v.mesDelPago(n, Number(g.dataset.adelanto), hoy);
   mes.value = p.mes;
   anio.value = p.anio;
-  g.querySelector("[data-texto=pregunta]").textContent = p.pregunta;
-  ejemplo.textContent = p.ejemplo;
-  ejemplo.classList.toggle("alerta", p.mal);
+  g.querySelector(".aviso-pago").textContent = p.aviso;
 });
 // Vista en vivo de la cuota. Si la persona toca "sin interés", deja de marcarse sola.
 document.addEventListener("input", (ev) => {
