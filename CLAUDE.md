@@ -33,7 +33,8 @@ historia ni se mezclan**: son proyectos hermanos.
 - Si cambia la forma de los datos: subir `VERSION` en `datos.js` y convertir las cuentas y copias anteriores en `leerCopia`.
 - Temas: cada uno es un bloque de variables `[data-tema=…]` en `app.css`, más su nombre en `TEMAS` (`datos.js`).
   `dulce` y `dulce-noche` usan además dibujos propios (`img/dulce-*.svg`, sin fondo: lo pone `--cielo`); no usar personajes con marca registrada.
-  `neon` y `prado` (Prado Salvaje) también tienen dibujos propios (`img/neon-*.svg`, `img/prado-*.svg`); las criaturas de `prado` son originales.
+  `neon` y `farol` (Guardianes del Farol) también tienen dibujos propios (`img/neon-*.svg`, `img/farol-*.svg`); las criaturas de `farol` son originales.
+  `mascotas-gatos`, `mascotas-perro` y `mascotas-todos` comparten íconos y estilos (`img/mascotas-*.svg`): son las mascotas de la casa (gata negra gordita de ojos verdes y bigotes blancos, gato blanco con manchas grises y perrito pincher).
   No poner colores sueltos. Los claros se listan también en `ponerTema` (`app.js`).
 - Interfaz en español de Colombia. Debe verse bien desde 320 px de ancho.
 

@@ -69,7 +69,7 @@ function vista() {
 function ponerTema(tema) {
   const raiz = document.documentElement;
   raiz.dataset.tema = tema;
-  raiz.dataset.theme = ["dulce", "prado"].includes(tema) ? "light" : "dark";
+  raiz.dataset.theme = ["dulce", "mascotas-perro"].includes(tema) ? "light" : "dark";
   document.querySelector("meta[name=theme-color]").content = getComputedStyle(raiz).getPropertyValue("--noche").trim();
 }
 
