@@ -9,7 +9,7 @@ const HOY = "2026-12-06", MALO = `<img src=x onerror="alert('1')">`;
 const AJUSTES = { instalar: false, instalada: false, guia: "" };
 
 test("lo que escribe la persona nunca se vuelve HTML", () => {
-  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "30", "mes-mensual-0": "1", "anio-mensual-0": "2027", tema: "claro" }, HOY);
+  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "30", "mes-mensual-0": "1", "anio-mensual-0": "2027", tema: "dulce" }, HOY);
   b.guardarCategoria(d, null, { nombre: MALO, valor: "5", tipo: "gasto_fijo" });
   b.agregarExtra(d, 2026, 12, { tipo: "gasto", nombre: MALO, valor: "5" });
   const c = b.guardarCompra(d, null, { nombre: MALO, notas: MALO, valor: "5", cuotas: "2", fecha: "2026-11-01" });

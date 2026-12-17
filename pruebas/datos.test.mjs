@@ -4,7 +4,7 @@ import * as b from "../js/datos.js";
 import { deuda } from "../js/dominio.js";
 
 const HOY = "2026-12-06";
-const RESPUESTAS = { tema: "claro", frecuencia: "mensual", "valor-mensual-0": "2.000.000", "dia-mensual-0": "30", "mes-mensual-0": "1", "anio-mensual-0": "2027", "g-casa": "450.000", "g-mercado": "",
+const RESPUESTAS = { tema: "dulce", frecuencia: "mensual", "valor-mensual-0": "2.000.000", "dia-mensual-0": "30", "mes-mensual-0": "1", "anio-mensual-0": "2027", "g-casa": "450.000", "g-mercado": "",
   conTarjeta: "on", tasa: "2,12", cuotaManejo: "10.000", cupo: "3.000.000", diaCorte: "15", diaPago: "30" };
 const COMPRA = { nombre: "Teclado", valor: "900.000", cuotas: "3", fecha: "2026-11-01", sinInteres: true };
 const listo = () => b.empezar(RESPUESTAS, HOY);

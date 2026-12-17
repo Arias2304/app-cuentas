@@ -7,42 +7,14 @@
   --oro: #e5b84b; --oro-claro: #f5d47a; --oro-viejo: #c89b3c; --marfil: #f4f1ea; --lavanda: #a99ec4; --lavanda-carta: #ddd6ee;
   --esmeralda: #2ecc71; --magenta: #e91e63; --magenta-texto: #ff2a6d; --rojo: #ff3b30; --negativo-carta: #ff8fb3;
   --brillo: 229, 184, 75; --velo: 17, 14, 27; --trama: #6a3fa0; --sombra-tarjeta: rgba(9, 7, 16, .5); --reja: rgba(169, 158, 196, .15);
-  --t-ingresos: #3a2a63; --t-gastos: #7a1f5c; --t-tarjeta: #8c1636; --t-ahorros: #17606f; --t-libre: #14683f; --t-negativo: #7d0f3a; --filtro: none;
-}
-[data-tema=oceano] {
-  --noche: #07171f; --violeta: #0e2530; --violeta-claro: #173746; --sombra: #030b10; --linea: #234656; --borde: #3f6c80;
-  --oro: #4fd1e8; --oro-claro: #9be9f6; --oro-viejo: #2b9ab3; --marfil: #eef7f9; --lavanda: #9dbfcb; --lavanda-carta: #cfe6ed;
-  --esmeralda: #3ddc97; --magenta: #f0605d; --magenta-texto: #ff8a80; --rojo: #ff5a4d; --negativo-carta: #ffb0aa;
-  --brillo: 79, 209, 232; --velo: 7, 23, 31; --trama: #17566b; --sombra-tarjeta: rgba(2, 10, 14, .5); --reja: rgba(157, 191, 203, .15);
-  --t-ingresos: #17455c; --t-gastos: #3b3f78; --t-tarjeta: #7a2f3e; --t-ahorros: #0f6470; --t-libre: #12654c; --t-negativo: #74252b; --filtro: grayscale(1) sepia(1) hue-rotate(152deg) saturate(1.7);
-}
-[data-tema=bosque] {
-  --noche: #0f1812; --violeta: #18251c; --violeta-claro: #24372a; --sombra: #070c09; --linea: #33493a; --borde: #54705c;
-  --oro: #d9c36a; --oro-claro: #efe0a0; --oro-viejo: #a08f45; --marfil: #f2f4ea; --lavanda: #a9bda8; --lavanda-carta: #d2e0d0;
-  --esmeralda: #6fd383; --magenta: #e0703a; --magenta-texto: #ff9a63; --rojo: #ff5f45; --negativo-carta: #ffbd97;
-  --brillo: 217, 195, 106; --velo: 15, 24, 18; --trama: #2d5a3b; --sombra-tarjeta: rgba(5, 9, 6, .5); --reja: rgba(169, 189, 168, .15);
-  --t-ingresos: #2c4a35; --t-gastos: #5a4a1f; --t-tarjeta: #74361c; --t-ahorros: #1d5a58; --t-libre: #23663a; --t-negativo: #70301a; --filtro: grayscale(1) sepia(1) hue-rotate(55deg) saturate(1.1);
-}
-[data-tema=claro] {
-  --noche: #f6f3ec; --violeta: #ffffff; --violeta-claro: #efe9dc; --sombra: #d9d2c3; --linea: #ddd5c4; --borde: #978c76;
-  --oro: #7d5a0c; --oro-claro: #5c4106; --oro-viejo: #c89b3c; --marfil: #231d33; --lavanda: #655c7a; --lavanda-carta: #4a4260;
-  --esmeralda: #12753c; --magenta: #cf2458; --magenta-texto: #b3164a; --rojo: #bb1c12; --negativo-carta: #9c0f3e;
-  --brillo: 200, 155, 60; --velo: 246, 243, 236; --trama: #d9c9a0; --sombra-tarjeta: rgba(90, 75, 40, .12); --reja: rgba(101, 92, 122, .18);
-  --t-ingresos: #e6dff6; --t-gastos: #f6dced; --t-tarjeta: #f9d9de; --t-ahorros: #d3edf1; --t-libre: #d2f0dd; --t-negativo: #fbd5e1; --filtro: none;
-}
-[data-tema=rosa] {
-  --noche: #fdf2f5; --violeta: #ffffff; --violeta-claro: #fbe3ea; --sombra: #ecd0d9; --linea: #f0d3dc; --borde: #ab8593;
-  --oro: #a8265f; --oro-claro: #7f1546; --oro-viejo: #e08aab; --marfil: #35182a; --lavanda: #785567; --lavanda-carta: #5e3b4d;
-  --esmeralda: #167547; --magenta: #8a3ffc; --magenta-texto: #6a24cf; --rojo: #bb1c12; --negativo-carta: #5d1bbd;
-  --brillo: 224, 138, 171; --velo: 253, 242, 245; --trama: #f3bccf; --sombra-tarjeta: rgba(150, 70, 100, .12); --reja: rgba(120, 85, 103, .18);
-  --t-ingresos: #fbdfe9; --t-gastos: #fde5d6; --t-tarjeta: #e9defd; --t-ahorros: #d9ecf6; --t-libre: #d5f0e0; --t-negativo: #e6d8fd; --filtro: grayscale(1) sepia(1) hue-rotate(290deg) saturate(1.8);
+  --t-ingresos: #3a2a63; --t-gastos: #7a1f5c; --t-tarjeta: #8c1636; --t-ahorros: #17606f; --t-libre: #14683f; --t-negativo: #7d0f3a;
 }
 [data-tema=dulce] {
   --noche: #fff0f4; --violeta: #ffffff; --violeta-claro: #ffe0e8; --sombra: #f0c6d1; --linea: #f7d0da; --borde: #b07f8c;
   --oro: #bf1540; --oro-claro: #8f0c2d; --oro-viejo: #f07a98; --marfil: #3a1822; --lavanda: #7d5260; --lavanda-carta: #603744;
   --esmeralda: #15734a; --magenta: #7b3fe0; --magenta-texto: #6425cc; --rojo: #a8320a; --negativo-carta: #5b1fb8;
   --brillo: 240, 122, 152; --velo: 255, 240, 244; --trama: #f58ba6; --sombra-tarjeta: rgba(170, 50, 85, .13); --reja: rgba(125, 82, 96, .18);
-  --t-ingresos: #ffdce5; --t-gastos: #ffe6d2; --t-tarjeta: #eadffd; --t-ahorros: #d8eef5; --t-libre: #d3f1e0; --t-negativo: #e5d7fd; --filtro: none;
+  --t-ingresos: #ffdce5; --t-gastos: #ffe6d2; --t-tarjeta: #eadffd; --t-ahorros: #d8eef5; --t-libre: #d3f1e0; --t-negativo: #e5d7fd;
   --cielo: linear-gradient(#ffc2d3, #ffeaf0);
 }
 [data-tema=dulce-noche] {
@@ -50,7 +22,7 @@
   --oro: #ff8fae; --oro-claro: #ffc0d0; --oro-viejo: #d94a6f; --marfil: #fff1f4; --lavanda: #d3a5b3; --lavanda-carta: #f3d5dd;
   --esmeralda: #62dca4; --magenta: #a678ff; --magenta-texto: #c3a3ff; --rojo: #ff7a45; --negativo-carta: #d5c0ff;
   --brillo: 255, 143, 174; --velo: 30, 14, 22; --trama: #8c3350; --sombra-tarjeta: rgba(12, 4, 8, .5); --reja: rgba(211, 165, 179, .15);
-  --t-ingresos: #6b2540; --t-gastos: #6a3a22; --t-tarjeta: #4b2f80; --t-ahorros: #1f5566; --t-libre: #1a6346; --t-negativo: #46287c; --filtro: none;
+  --t-ingresos: #6b2540; --t-gastos: #6a3a22; --t-tarjeta: #4b2f80; --t-ahorros: #1f5566; --t-libre: #1a6346; --t-negativo: #46287c;
   --cielo: linear-gradient(#4a1d3a, #8f3a5d);
 }
 [data-tema=neon] {
@@ -58,7 +30,14 @@
   --oro: #ff7ab8; --oro-claro: #ffb3d4; --oro-viejo: #e0559b; --marfil: #fff1f7; --lavanda: #c4a6dc; --lavanda-carta: #ecdcf7;
   --esmeralda: #3fe3cb; --magenta: #ff9a3d; --magenta-texto: #ffb066; --rojo: #ff5a5a; --negativo-carta: #ffd0a0;
   --brillo: 255, 122, 184; --velo: 22, 10, 36; --trama: #a02c8f; --sombra-tarjeta: rgba(8, 2, 16, .55); --reja: rgba(196, 166, 220, .15);
-  --t-ingresos: #56247f; --t-gastos: #8a2260; --t-tarjeta: #8a3d1c; --t-ahorros: #17607a; --t-libre: #0f6460; --t-negativo: #7a2f14; --filtro: none;
+  --t-ingresos: #56247f; --t-gastos: #8a2260; --t-tarjeta: #8a3d1c; --t-ahorros: #17607a; --t-libre: #0f6460; --t-negativo: #7a2f14;
+}
+[data-tema=prado] {
+  --noche: #eef6e6; --violeta: #ffffff; --violeta-claro: #dcefe4; --sombra: #bfd3c4; --linea: #cfe0d2; --borde: #6f8f88;
+  --oro: #0f6670; --oro-claro: #0a464e; --oro-viejo: #2f7f80; --marfil: #17343a; --lavanda: #4b666a; --lavanda-carta: #35525a;
+  --esmeralda: #1c7040; --magenta: #cf5a2e; --magenta-texto: #a93c14; --rojo: #b3142e; --negativo-carta: #8f2f0c;
+  --brillo: 47, 156, 149; --velo: 246, 250, 238; --trama: #8ccb7a; --sombra-tarjeta: rgba(23, 52, 58, .14); --reja: rgba(75, 102, 106, .18);
+  --t-ingresos: #d8efc9; --t-gastos: #fbdccb; --t-tarjeta: #e4d9f5; --t-ahorros: #cdebea; --t-libre: #fbe9a8; --t-negativo: #f9d0bd;
 }
 html[data-tema][data-theme] {
   --pico-font-size: 100%;
@@ -332,9 +311,8 @@ button.quitar { width: auto; margin: 0; padding: .1rem .5rem; font-size: .8rem; 
 [hidden][hidden] { display: none; }
 html { scroll-padding-top: 1rem; }
 html:not([data-tema=golden-wind]) :is(.golden, .cupo, .vacio, .sin-datos)::after, html:not([data-tema=golden-wind]) .golden { display: none; }
-main img, .desplegable > summary::after { filter: var(--filtro); }
 .portada { isolation: isolate; background: none; }
-.portada::before { content: ""; position: absolute; inset: 0; z-index: -2; background: url("../img/portada.svg") right center / cover; filter: var(--filtro); }
+.portada::before { content: ""; position: absolute; inset: 0; z-index: -2; background: url("../img/portada.svg") right center / cover; }
 .portada::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(var(--velo), .94) 20%, rgba(var(--velo), 0) 70%); }
 .portada.corta { min-height: 12rem; margin-bottom: 1.25rem; }
 .portada .lema { font-size: 1.35rem; max-width: 22rem; line-height: 1.3; }
@@ -488,3 +466,28 @@ html[data-imagen] .portada .menacing { display: none; }
 }
 .mi-imagen { display: block; width: 100%; max-width: 18rem; max-height: 12rem; object-fit: contain; border-radius: 1rem; margin-bottom: .75rem; }
 main img.mi-imagen { filter: none; }
+
+/* ---- Prado Salvaje: aventura con criaturas propias, cuadros de diálogo y hierba alta ---- */
+[data-tema=prado] { --titulos: "Trebuchet MS", "Avenir Next", Verdana, system-ui, sans-serif; }
+html[data-tema=prado] :is(h1, h2, h3, .marca, .nombre) { text-transform: none; letter-spacing: .01em; }
+[data-tema=prado] main img[src="img/panel.svg"] { content: url("../img/prado-panel.svg"); }
+[data-tema=prado] main img[src="img/tarjeta.svg"] { content: url("../img/prado-tarjeta.svg"); }
+[data-tema=prado] main img[src="img/ahorros.svg"] { content: url("../img/prado-ahorros.svg"); }
+[data-tema=prado] main img[src="img/proyeccion.svg"] { content: url("../img/prado-proyeccion.svg"); }
+[data-tema=prado] main img[src="img/configuracion.svg"] { content: url("../img/prado-configuracion.svg"); }
+[data-tema=prado] main img[src="img/i-estrella.svg"] { content: url("../img/prado-i-estrella.svg"); }
+[data-tema=prado] main img[src="img/i-estrella-azul.svg"] { content: url("../img/prado-i-estrella-azul.svg"); }
+[data-tema=prado] main img[src="img/i-destello.svg"] { content: url("../img/prado-i-destello.svg"); }
+[data-tema=prado] main img[src="img/i-mariquita.svg"] { content: url("../img/prado-i-mariquita.svg"); }
+[data-tema=prado] main img[src="img/i-flecha.svg"] { content: url("../img/prado-i-flecha.svg"); }
+html[data-tema=prado] .portada::before { background-image: url("../img/prado-portada.svg"); }
+[data-tema=prado] .desplegable > summary::after { background-image: url("../img/prado-i-punta.svg"); }
+[data-tema=prado] .marca::before { content: ""; display: inline-block; width: 1.5em; height: 1.5em; margin-right: .35em; vertical-align: -.42em; background: url("../img/prado-i-estrella.svg") center / contain no-repeat; }
+[data-tema=prado] body::before { background: linear-gradient(var(--trama) 2px, transparent 2px) 0 0 / 24px 24px, linear-gradient(90deg, var(--trama) 2px, transparent 2px) 0 0 / 24px 24px; opacity: .45; }
+/* cuadro de diálogo: borde grueso, línea interior y esquinas cortas */
+[data-tema=prado] :is(.portada, main article:not(.carta), .desplegable, .nota) { border: 3px solid var(--oro-viejo); border-radius: .9rem; box-shadow: inset 0 0 0 3px var(--violeta), inset 0 0 0 4px var(--linea), 0 4px 0 var(--sombra); }
+[data-tema=prado] .desplegable > summary { border-radius: .7rem; }
+[data-tema=prado] .carta { border-width: 3px; box-shadow: 0 4px 0 var(--sombra); }
+[data-tema=prado] .puerta, [data-tema=prado] .puerta img { border-radius: 1.25rem; }
+[data-tema=prado] .puerta img { box-shadow: 0 0 0 3px var(--oro-viejo), 0 7px 0 var(--sombra); }
+[data-tema=prado] :is(button, [role=button]):not(.selector *) { border-radius: .8rem; }

@@ -5,7 +5,7 @@ import { Aviso, fecha, leerFecha, leerPesos, nombreMes, redondear } from "./form
 
 export const VERSION = 2; // 2: conf.pagos en lugar de diaSalario y usoSalario; fechas en cada mes; pago en cada categoría
 export const TIPOS = { ingreso: "Ingreso", gasto_fijo: "Gasto fijo" };
-export const TEMAS = { "golden-wind": "Golden Wind", oceano: "Océano", bosque: "Bosque", claro: "Claro", rosa: "Rosa", dulce: "Dulce", "dulce-noche": "Dulce noche", neon: "Costa Neón" };
+export const TEMAS = { "golden-wind": "Golden Wind", dulce: "Dulce", "dulce-noche": "Dulce noche", neon: "Costa Neón", prado: "Prado Salvaje" };
 const CONF = { tasa: 0.02, cuotaManejo: 0, cupo: 0, diaCorte: 15, diaPago: 30, conTarjeta: false };
 export const PAGOS = { mensual: [{ dia: 30, adelanto: 1 }], quincenal: [{ dia: 15, adelanto: 0 }, { dia: 30, adelanto: 1 }] }; // lo que se propone
 export const NOMBRES_PAGO = { mensual: ["Salario"], quincenal: ["Primera quincena", "Segunda quincena"] };
