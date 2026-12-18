@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as d from "../js/dominio.js";
-import { leerFecha, leerPesos, pesos, redondear as r } from "../js/formato.js";
+import { leerFecha, leerPesos, pesos, puntuar, redondear as r } from "../js/formato.js";
 
 const casos = JSON.parse(readFileSync(new URL("casos.json", import.meta.url)));
 const DEFECTO = { ingresos: 900000, gastos: 300000, ingresosExtra: 0, gastosExtra: 0, detalle: { 1: 900000 } };
@@ -51,6 +51,7 @@ test("dinero y fechas", () => {
   assert.equal(pesos(-1234567.5), "-$ 1.234.568");
   assert.equal(leerPesos("$ 1.234.567"), 1234567);
   assert.equal(leerPesos(""), 0);
+  assert.deepEqual(["", "1", "1400", "1.4000", "1.400.0000", "1.40", "$ 1.400.000,00", "007", "0", "x"].map(puntuar), ["", "1", "1.400", "14.000", "14.000.000", "140", "1.400.000", "7", "0", ""]);
   for (const malo of ["12,5", "1.23", "-5", "x"]) assert.throws(() => leerPesos(malo));
   assert.equal(leerFecha("2027-02-28"), "2027-02-28");
   for (const mala of ["2027-02-29", "", "1999-01-01", "x"]) assert.equal(leerFecha(mala), null);

@@ -34,11 +34,11 @@ const OBLIGATORIO = h`required`;
 const campoPesos = (nombre, texto, valor = "", extra = "") => h`<label>${texto} <input class="dinero-form" name="${nombre}" value="${valor}" inputmode="numeric" autocomplete="off" placeholder="0" ${extra}></label>`;
 const opcionesTema = (actual) => h`<div class="temas">${Object.entries(bd.TEMAS).map(([k, t]) => h`
   <label class="tema" data-tema="${k}"><input type="radio" name="tema" value="${k}"${marcado(k === actual)} data-cambio="tema"><span class="muestra" aria-hidden="true"><i></i><i></i><i></i></span>${t}</label>`)}</div>`;
-/** Mes para el que es el próximo pago, y un aviso solo si ese mes no puede ser. */
+/** Mes para el que es el próximo pago, con una nota si ya pasó y un aviso si no puede ser. */
 export function mesDelPago(dia, adelanto, hoy) {
   const f = dom.proximoSalario(dia, hoy), [anio, mes] = dom.sumarMeses(...dom.partes(f).slice(0, 2), adelanto), es = nombreMes(anio, mes);
-  const aviso = adelanto < 0 ? `Ojo: ${es} es anterior a tu próximo pago (${fecha(f)}). Revisa el mes y el año.` : adelanto > 11 ? `Ojo: ${es} está a más de un año. Revisa el año.` : "";
-  return { mes, anio, aviso };
+  const aviso = adelanto < 0 ? `Es un pago que ya llegó (${fecha(dom.conDia(anio, mes, dia))}): se usa en ${es} y desde ahí en adelante.` : adelanto > 11 ? `Ojo: ${es} está a más de un año. Revisa el año.` : "";
+  return { mes, anio, aviso, pasado: adelanto < 0 };
 }
 const mayuscula = (t) => t[0].toUpperCase() + t.slice(1);
 function campoPago(tipo, i, pago, hoy, valor) {
@@ -48,8 +48,8 @@ function campoPago(tipo, i, pago, hoy, valor) {
   <div class="grid"><label>Día en que te pagan <input type="number" inputmode="numeric" name="dia-${n}" value="${pago.dia}" min="1" max="31" required></label>
   <div><label for="mes-${n}">¿Para qué mes es este pago?</label><div class="mes-anio">
     <select id="mes-${n}" name="mes-${n}">${MESES.map((t, j) => h`<option value="${j + 1}"${elegido(j + 1 === p.mes)}>${mayuscula(t)}</option>`)}</select>
-    <select name="anio-${n}" aria-label="Año">${[0, 1, 2].map((j) => h`<option value="${actual + j}"${elegido(actual + j === p.anio)}>${actual + j}</option>`)}</select></div></div></div>
-  <p class="aviso-pago">${p.aviso}</p></div>`;
+    <select name="anio-${n}" aria-label="Año">${[-2, -1, 0, 1, 2].map((j) => h`<option value="${actual + j}"${elegido(actual + j === p.anio)}>${actual + j}</option>`)}</select></div></div></div>
+  <p class="aviso-pago${si(p.pasado, " pasado")}">${p.aviso}</p></div>`;
 }
 /** `valores(tipo, i)` da el valor que se propone, o null para no preguntarlo. */
 function camposSalario(conf, hoy, valores) {
@@ -82,7 +82,7 @@ export function bienvenida(conf, tema, hoy) {
   <article><h2>4. Tu diseño</h2>${opcionesTema(tema)}</article>
   ${AVISO}<button>Empezar</button>
 </form>
-<p class="centro"><label class="archivo enlace-archivo">Ya tengo una copia: recuperarla<input type="file" data-cambio="restaurar" accept=".json,application/json"></label></p>`;
+<p class="centro"><label class="archivo enlace-archivo">Ya tengo una copia: recuperarla<input type="file" data-cambio="restaurar" accept=".json,.txt,application/json,text/plain"></label></p>`;
 }
 
 // --- Inicio ------------------------------------------------------------------
@@ -312,7 +312,7 @@ export function ajustes(d, hoy, { imagen = null, instalar, instalada, guia }) {
   <div class="acciones"><label class="archivo boton">${imagen ? "Cambiar imagen" : "Elegir imagen"}<input type="file" data-cambio="imagen" accept="image/*"></label>
   ${imagen && h`<button type="button" class="outline secondary" data-clic="quitar-imagen">Quitar</button>`}</div>
   <p><small>Se guarda solo en este dispositivo y sirve con cualquier diseño. No va en las copias.</small></p></article>
-<article id="salario"><h2>Salario</h2><form id="form-salario" data-enviar="salario" autocomplete="off">${camposSalario(d.conf, hoy, propuesto)}<p><small>Si cambias entre mensual y quincenal, se aplica desde los próximos pagos. Los meses anteriores no cambian.</small></p><button class="outline">Guardar</button></form>
+<article id="salario"><h2>Salario</h2><form id="form-salario" data-enviar="salario" autocomplete="off">${camposSalario(d.conf, hoy, propuesto)}<p><small>Si cambias entre mensual y quincenal, se aplica desde los próximos pagos, o desde el mes que elijas si ya pasó. Los meses anteriores no cambian.</small></p><button class="outline">Guardar</button></form>
   <h3 class="sub">Me aumentaron o cambié de trabajo</h3><p><small>El valor nuevo se pone en todos los meses desde ese pago en adelante; los anteriores no cambian. ${d.conf.pagos.length === 2 && "Registra el cambio en cada quincena. "}</small></p>
   ${cambios.length > 0 && h`<table><tbody>${cambios.map(filaCambio)}</tbody></table>`}
   ${ingresos.length ? h`<form class="cambio-salario" id="form-cambio" data-enviar="cambio-salario" autocomplete="off"><label>Ingreso <select name="cat">${ingresos.map((c) => h`<option value="${c.id}">${c.nombre}</option>`)}</select></label>
@@ -323,9 +323,9 @@ export function ajustes(d, hoy, { imagen = null, instalar, instalada, guia }) {
   ${viejas.length > 0 && h`<details id="viejas"><summary>Eliminados que siguen en meses anteriores</summary>${viejas.map(filaCategoria)}</details>`}</article>
 <article id="tarjeta"><h2>Tarjeta de crédito</h2><form id="form-tarjeta" data-enviar="tarjeta" autocomplete="off">${casillaTarjeta(conTarjeta)}
   <fieldset id="datos-tarjeta"${!conTarjeta && h` hidden disabled`}>${camposTarjeta(d.conf)}<p><small>Estos cambios recalculan todas las compras. Los pagos registrados no cambian.</small></p></fieldset><button>Guardar</button></form></article>
-<article id="copias"><h2>Copias</h2><p>Tus cuentas viven solo en este dispositivo: si lo pierdes o borras los datos del navegador, se pierden. Guarda una copia en tu correo, Drive o computador de vez en cuando.</p>
+<article id="copias"><h2>Copias</h2><p>Tus cuentas viven solo en este dispositivo: si lo pierdes o borras los datos del navegador, se pierden. Guarda una copia de vez en cuando: en el celular, toca «Guardar copia» y elige Drive, tu correo o la app que quieras.</p>
   <p><small>${d.ultimaCopia ? `Última copia: ${fecha(d.ultimaCopia)}.` : "Todavía no has guardado ninguna."} El archivo no tiene contraseña: guárdalo donde solo lo veas tú.</small></p>
-  <div class="acciones"><button data-clic="copia">Guardar copia</button><label class="archivo boton">Recuperar una copia<input type="file" data-cambio="restaurar" accept=".json,application/json"></label></div></article>
+  <div class="acciones"><button data-clic="copia">Guardar copia</button><button class="outline" data-clic="descargar-copia">Descargar en este dispositivo</button><label class="archivo boton">Recuperar una copia<input type="file" data-cambio="restaurar" accept=".json,.txt,application/json,text/plain"></label></div></article>
 <article id="instalar"><h2>Instalar</h2>${instalada ? h`<p class="exito">Ya la estás usando como app instalada.</p>` : instalar ? h`<p>Te queda en la pantalla de inicio y funciona sin internet.</p><button data-clic="instalar">Instalar la app</button>` : h`<p>${guia}</p>`}</article>
 <article id="borrar"><h2>Empezar de cero</h2><p>Borra todas las cuentas de este dispositivo.</p><button class="outline peligro" data-clic="borrar-todo" data-confirmar="¿Borrar TODAS tus cuentas de este dispositivo? Solo podrás recuperarlas con una copia.">Borrar todo</button></article>`;
 }

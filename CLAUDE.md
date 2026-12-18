@@ -27,7 +27,8 @@ historia ni se mezclan**: son proyectos hermanos.
 ## Reglas
 - Dinero en pesos enteros al guardar; los cálculos con interés se redondean al peso solo al mostrar o registrar.
 - Fechas como texto `AAAA-MM-DD`. `hoy` siempre llega como parámetro a `dominio.js` y `datos.js`.
-- `conf.pagos`: uno si el salario es mensual, dos si es quincenal. Cada uno es `{ dia, adelanto }`; `adelanto` es cuántos meses después se gasta (0 = el mismo mes, 1 = el siguiente). La persona elige mes y año para su próximo pago.
+- `conf.pagos`: uno si el salario es mensual, dos si es quincenal. Cada uno es `{ dia, adelanto }`; `adelanto` es cuántos meses después se gasta (0 = el mismo mes, 1 = el siguiente). La persona elige mes y año para su próximo pago; si elige un mes que ya pasó, rige desde ese mes con `adelanto` 0.
+- «Guardar copia» comparte un `.txt` (Chrome en Android no deja compartir `.json`) y, si no se puede, descarga un `.json`. Recuperar acepta los dos.
 - Las categorías del salario llevan `pago` (0 o 1); las demás, `null`. Cambiar entre mensual y quincenal reemplaza esas categorías desde los próximos pagos.
 - Cada cambio se aplica sobre una copia de las cuentas y solo se guarda si no hubo error (`cambiar` en `app.js`).
 - Si cambia la forma de los datos: subir `VERSION` en `datos.js` y convertir las cuentas y copias anteriores en `leerCopia`.

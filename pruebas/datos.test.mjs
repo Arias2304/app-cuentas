@@ -83,7 +83,7 @@ test("eliminar un gasto conserva la historia", () => {
 test("el mes y el año elegidos definen cuántos meses después se gasta el pago", () => {
   const con = (dia, mes, anio) => b.empezar({ ...RESPUESTAS, "dia-mensual-0": dia, "mes-mensual-0": mes, "anio-mensual-0": anio }, HOY).conf.pagos[0].adelanto; // HOY es 6 de diciembre
   assert.deepEqual([con("30", "12", "2026"), con("30", "1", "2027"), con("30", "2", "2027"), con("5", "1", "2027"), con("5", "2", "2027")], [0, 1, 2, 0, 1]);
-  assert.throws(() => con("30", "1", "2026"), /enero 2026 es anterior/);
+  assert.equal(con("30", "1", "2026"), 0); // ya pasó: se gasta en su mismo mes
   assert.throws(() => con("30", "12", "2027"), /más de un año/);
   assert.throws(() => con("30", "13", "2027"), /mes/);
 });
@@ -116,6 +116,21 @@ test("pasar de mensual a quincenal y volver no cambia los meses anteriores", () 
   assert.deepEqual(b.ingresosFijos(d).map((x) => x.nombre), ["Salario"]);
   b.guardarSalario(d, { ...RESPUESTAS, "dia-mensual-0": "28" }, HOY); // sin cambiar la frecuencia no se toca el valor
   assert.deepEqual([ingresos(), d.meses["2027-01"].fechas], [[2000000, 2500000, 2500000], ["2026-12-28"]]);
+});
+
+test("se puede poner un pago que ya llegó para llevar las cuentas de este mes", () => {
+  const hoy = "2026-12-18", f = { ...QUINCENAS, "valor-quincenal-0": "1.400.000", "valor-quincenal-1": "1.500.000" }; // el 15 ya pasó
+  const d = b.empezar(RESPUESTAS, hoy);
+  b.crearMes(d, 2026, 11);
+  b.guardarSalario(d, f, hoy);
+  const p = b.panel(d, 2026, 12, hoy);
+  assert.deepEqual([p.ingresos.map((x) => x.valor), p.fechas], [[1400000, 1500000], ["2026-12-15", "2026-11-30"]]);
+  assert.equal(b.panel(d, 2026, 11, hoy).resumen.ingresos, 2000000); // los anteriores no cambian
+  assert.deepEqual(b.proyeccion(d, hoy).meses.slice(0, 3).map((x) => x.ingresos), [2900000, 2900000, 2900000]);
+  assert.deepEqual(b.leerCopia(JSON.stringify(d)), d);
+  const viejo = b.empezar({ ...RESPUESTAS, ...f, "mes-quincenal-0": "10" }, hoy); // desde la bienvenida
+  assert.deepEqual(Object.keys(viejo.meses), ["2026-10", "2026-12"]);
+  assert.equal(b.panel(viejo, 2026, 10, hoy).resumen.libre, 2900000 - 450000);
 });
 
 test("las copias de la versión 1 se convierten", () => {

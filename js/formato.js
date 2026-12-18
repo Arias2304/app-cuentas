@@ -28,6 +28,9 @@ export function leerPesos(texto) {
   return Number(limpio.replaceAll(".", ""));
 }
 
+/** Lo que se va escribiendo, con los puntos de miles: "1400000" -> "1.400.000". Quita lo que no sea número y los centavos pegados. */
+export const puntuar = (texto) => String(texto).replace(/,\d{1,2}$/, "").replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 12).replace(/\B(?=(\d{3})+$)/g, ".");
+
 /** Devuelve la fecha si existe en el calendario y está entre 2000 y 2100. */
 export function leerFecha(texto) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto || "");

@@ -1,7 +1,7 @@
 // Une los datos guardados, las pantallas y lo que hace la persona.
 import * as bd from "./datos.js";
 import { adelantoHasta, iso, partes, proximoSalario, sugerirSinInteres } from "./dominio.js";
-import { Aviso, leerPesos, miles } from "./formato.js";
+import { Aviso, leerPesos, miles, puntuar } from "./formato.js";
 import { dibujar } from "./grafica.js";
 import { cambiarImagen, cambiarLado, leerImagen, ponerImagen, quitarImagen } from "./imagen.js";
 import * as v from "./vistas.js";
@@ -198,6 +198,13 @@ const ENVIOS = { // al enviar un formulario
   categoria: (f, form) => { cambiar((c) => bd.guardarCategoria(c, form.dataset.id, f)); if (!form.dataset.id) form.reset(); celebrar("Cambios guardados"); },
   tarjeta: (f) => { cambiar((c) => bd.guardarTarjeta(c, f)); celebrar("Cambios guardados"); },
 };
+function descargarCopia() {
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ ...d, ultimaCopia: hoy })], { type: "application/json" }));
+  Object.assign(document.createElement("a"), { href: url, download: `cuentas-${hoy}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  cambiar((c) => { c.ultimaCopia = hoy; });
+  celebrar("Copia guardada en Descargas");
+}
 const CLICS = { // al tocar un botón
   "crear-mes": () => enMes(bd.crearMes),
   "eliminar-categoria": (e) => cambiar((c) => bd.eliminarCategoria(c, e.dataset.id, ...mesVisto())),
@@ -209,18 +216,18 @@ const CLICS = { // al tocar un botón
   "quitar-aporte": (e) => cambiar((c) => bd.quitarAporte(c, e.dataset.id, e.dataset.n)),
   "borrar-todo": () => { localStorage.removeItem(LLAVE); quitarImagen(); ponerImagen(); d = null; ir("#/"); return false; },
   copia: async () => {
-    const nombre = `cuentas-${hoy}.json`;
-    const archivo = new File([JSON.stringify({ ...d, ultimaCopia: hoy })], nombre, { type: "application/json" });
-    if (navigator.maxTouchPoints > 0 && navigator.canShare?.({ files: [archivo] })) {
-      try { await navigator.share({ files: [archivo] }); } catch (e) { if (e.name === "AbortError") return false; throw e; }
-    } else {
-      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(archivo), download: nombre });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    // .txt y no .json: Chrome en Android no deja compartir archivos .json
+    const archivo = new File([JSON.stringify({ ...d, ultimaCopia: hoy })], `cuentas-${hoy}.txt`, { type: "text/plain" });
+    if (!(navigator.maxTouchPoints > 0 && navigator.canShare?.({ files: [archivo] }))) return descargarCopia();
+    try { await navigator.share({ files: [archivo] }); } catch (e) {
+      if (e.name === "AbortError") return false; // la persona cerró el menú
+      console.error(e);
+      return descargarCopia();
     }
     cambiar((c) => { c.ultimaCopia = hoy; });
     celebrar("Copia creada");
   },
+  "descargar-copia": () => descargarCopia(),
   "quitar-imagen": () => { quitarImagen(); ponerImagen(); },
   instalar: async () => { const p = avisoInstalar; avisoInstalar = null; await p.prompt(); },
 };
@@ -252,6 +259,17 @@ document.addEventListener("click", (ev) => {
   const e = ev.target.closest("[data-clic]");
   if (e && (!e.dataset.confirmar || confirm(e.dataset.confirmar))) hacer(() => CLICS[e.dataset.clic](e));
 });
+// Puntos de miles mientras se escribe, sin mover el cursor de su sitio. Va primero (captura) para que los demás lean el valor ya puesto.
+document.addEventListener("input", (ev) => {
+  const e = ev.target;
+  if (ev.isComposing || !e.matches("input.pesos, input.dinero-form")) return;
+  const valor = puntuar(e.value);
+  if (valor === e.value) return;
+  let faltan = e.value.slice(e.selectionStart).replace(/\D/g, "").length, i = valor.length; // números a la derecha del cursor
+  while (faltan > 0 && i > 0) if (/\d/.test(valor[--i])) faltan--;
+  e.value = valor;
+  e.setSelectionRange(i, i);
+}, true);
 // Al cambiar el día o el mes de un pago se ajusta el año y se avisa si ese mes no puede ser.
 document.addEventListener("input", (ev) => {
   const e = ev.target, g = e.closest("[data-pago]");
@@ -259,15 +277,18 @@ document.addEventListener("input", (ev) => {
   const [dia, mes, anio] = ["dia", "mes", "anio"].map((n) => e.form.elements[`${n}-${g.dataset.pago}`]), n = Number(dia.value);
   if (!(n >= 1 && n <= 31)) return;
   if (e !== dia) g.dataset.elegido = "1"; // desde aquí, cambiar el día no mueve el mes
-  if (e === mes) { // el primer mes con ese nombre desde el pago; el año se puede cambiar
+  if (e === mes) { // el mes con ese nombre más cercano al pago, también si ya pasó; el año se puede cambiar
     const [a, m] = partes(proximoSalario(n, hoy));
-    anio.value = Number(mes.value) < m ? a + 1 : a;
+    const lejos = Number(mes.value) - m;
+    anio.value = lejos < -3 ? a + 1 : lejos > 8 ? a - 1 : a;
   }
   if (g.dataset.elegido) g.dataset.adelanto = adelantoHasta(Number(anio.value), Number(mes.value), n, hoy);
   const p = v.mesDelPago(n, Number(g.dataset.adelanto), hoy);
   mes.value = p.mes;
   anio.value = p.anio;
-  g.querySelector(".aviso-pago").textContent = p.aviso;
+  const aviso = g.querySelector(".aviso-pago");
+  aviso.textContent = p.aviso;
+  aviso.classList.toggle("pasado", p.pasado);
 });
 // Vista en vivo de la cuota. Si la persona toca "sin interés", deja de marcarse sola.
 document.addEventListener("input", (ev) => {

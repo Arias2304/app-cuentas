@@ -198,26 +198,32 @@ export function guardarTarjeta(d, f) {
   else if (d.compras.length) throw new Aviso("Tienes compras registradas: bórralas antes de quitar la tarjeta");
   else d.conf.conTarjeta = false;
 }
-/** Reglas de pago según el formulario. Para el próximo pago se elige mes y año; los demás siguen la misma distancia. */
+/** Reglas de pago según el formulario. Para el próximo pago se elige mes y año; los demás siguen la misma distancia.
+ *  Un mes anterior al próximo pago es un pago que ya llegó: se gasta en su mismo mes. `pasado` es el primero de esos meses. */
 function leerPagos(f, hoy) {
+  let pasado = null;
   const pagos = NOMBRES_PAGO[f.frecuencia].map((_, i) => {
     const dia = entero(f[`dia-${f.frecuencia}-${i}`], 1, 31, "El día del pago debe ir de 1 a 31");
     const mes = entero(f[`mes-${f.frecuencia}-${i}`], 1, 12, "Elige para qué mes usas el pago"), anio = entero(f[`anio-${f.frecuencia}-${i}`], 2000, 2101, "Elige el año");
-    const adelanto = dom.adelantoHasta(anio, mes, dia, hoy), pago = `el pago del ${fecha(dom.proximoSalario(dia, hoy))}`;
-    if (adelanto < 0) throw new Aviso(`${nombreMes(anio, mes)} es anterior a ${pago}. Revisa el mes y el año.`);
-    if (adelanto > 11) throw new Aviso(`${nombreMes(anio, mes)} está a más de un año de ${pago}. Revisa el año.`);
+    const adelanto = dom.adelantoHasta(anio, mes, dia, hoy);
+    if (adelanto < 0) {
+      if (!pasado || dom.clave(anio, mes) < dom.clave(...pasado)) pasado = [anio, mes];
+      return { dia, adelanto: 0 };
+    }
+    if (adelanto > 11) throw new Aviso(`${nombreMes(anio, mes)} está a más de un año del pago del ${fecha(dom.proximoSalario(dia, hoy))}. Revisa el año.`);
     return { dia, adelanto };
   });
   if (pagos.length === 2 && pagos[0].dia >= pagos[1].dia) throw new Aviso("El día de la primera quincena debe ser antes que el de la segunda");
-  return pagos;
+  return { pagos, pasado };
 }
 /** Cambia los días de pago. Si pasa de mensual a quincenal (o al revés), reemplaza el salario
- *  desde el primer mes que reciba todos los pagos nuevos; los anteriores no cambian. */
+ *  desde el primer mes que reciba todos los pagos nuevos, o desde el mes pasado que se haya elegido.
+ *  Los anteriores no cambian. Devuelve ese mes. */
 export function guardarSalario(d, f, hoy) {
   if (!(f.frecuencia in NOMBRES_PAGO)) throw new Aviso("Elige cada cuánto te pagan");
-  const pagos = leerPagos(f, hoy), viejas = d.categorias.filter((c) => c.activa && c.pago !== null), nuevos = pagos.length !== d.conf.pagos.length || !d.categorias.length;
+  const { pagos, pasado } = leerPagos(f, hoy), viejas = d.categorias.filter((c) => c.activa && c.pago !== null), nuevos = pagos.length !== d.conf.pagos.length || !d.categorias.length;
   d.conf.pagos = pagos;
-  const desde = pagos.map((x) => dom.mesQuePaga(dom.proximoSalario(x.dia, hoy), x)).sort((x, y) => x[0] - y[0] || x[1] - y[1]).at(-1);
+  const desde = pasado ?? pagos.map((x) => dom.mesQuePaga(dom.proximoSalario(x.dia, hoy), x)).sort((x, y) => x[0] - y[0] || x[1] - y[1]).at(-1);
   if (nuevos) {
     for (const c of viejas) eliminarCategoria(d, c.id, ...desde);
     const creadas = NOMBRES_PAGO[f.frecuencia].map((nombre, i) => {
@@ -230,6 +236,7 @@ export function guardarSalario(d, f, hoy) {
     }
   }
   for (const [k, x] of Object.entries(d.meses)) if (k >= dom.clave(...desde)) x.fechas = fechasDe(d, ...k.split("-").map(Number));
+  return desde;
 }
 export function guardarCategoria(d, cual, f) {
   const nombre = texto(f.nombre, "Escribe el nombre", 50), valor = leerPesos(f.valor);
@@ -280,10 +287,11 @@ export function eliminarCambio(d, cual) {
 export function empezar(f, hoy) {
   const d = nuevo(hoy);
   d.tema = f.tema in TEMAS ? f.tema : "golden-wind";
-  guardarSalario(d, f, hoy);
+  const actual = dom.partes(hoy).slice(0, 2), desde = guardarSalario(d, f, hoy);
   for (const [nombre, campo] of GASTOS_INICIALES) if (leerPesos(f[campo] ?? "")) guardarCategoria(d, null, { nombre, valor: f[campo], tipo: "gasto_fijo" });
   if (f.conTarjeta) guardarTarjeta(d, f);
-  crearMes(d, ...dom.partes(hoy).slice(0, 2));
+  if (dom.clave(...desde) < dom.clave(...actual)) crearMes(d, ...desde);
+  crearMes(d, ...actual);
   return d;
 }
 export const GASTOS_INICIALES = [["Arriendo o casa", "g-casa"], ["Servicios", "g-servicios"], ["Transporte", "g-transporte"],
