@@ -212,6 +212,14 @@ function descargarCopia() {
 }
 const CLICS = { // al tocar un botón
   "crear-mes": () => enMes(bd.crearMes),
+  abrir: (e) => { // las cartas del mes abren su sección
+    const x = document.getElementById(e.dataset.id);
+    if (!x) return false;
+    x.open = true;
+    x.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    x.querySelector("summary").focus({ preventScroll: true });
+    return false;
+  },
   "eliminar-categoria": (e) => cambiar((c) => bd.eliminarCategoria(c, e.dataset.id, ...mesVisto())),
   "eliminar-extra": (e) => enMes(bd.eliminarExtra, e.dataset.id),
   "eliminar-cambio": (e) => cambiar((c) => bd.eliminarCambio(c, e.dataset.id)),

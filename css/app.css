@@ -201,6 +201,12 @@ details { margin-top: 1.25rem; }
 #resumen .cupo-mes { margin: 0 0 1.1rem; padding: .6rem 1.25rem; background: var(--violeta); border-radius: 2rem; }
 .cupo-mes small { color: var(--lavanda); }
 @media (max-width: 1000px) { .cartas { grid-template-columns: 1fr 1fr; } .carta.libre { grid-column: 1 / -1; grid-row: 1; } }
+/* las cartas que abren su sección son botones: se ven igual, con un brillo al pasar */
+button.carta { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; box-shadow: none; transition: filter .2s ease, transform .2s ease; }
+button.carta:hover { filter: brightness(1.15); transform: translateY(-2px); }
+button.carta:focus-visible { outline: 2px solid var(--oro); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { button.carta { transition: none; } button.carta:hover { transform: none; } }
+.desplegable { scroll-margin-top: 1rem; }
 
 /* Secciones desplegables: la punta de flecha gira al abrir */
 .desplegable { margin: 0 0 1.1rem; padding: 0 1.25rem; border: 1px solid var(--pico-card-border-color); border-radius: 1.5rem; background: var(--violeta); box-shadow: var(--pico-card-box-shadow); }
@@ -227,6 +233,12 @@ details { margin-top: 1.25rem; }
 .cupo.media { border-color: var(--magenta-texto); }
 .cupo-mes.media strong, .cupo.media .alerta { color: var(--magenta-texto); }
 .cupo.alta { border-color: var(--rojo); }
+.cupo > small { color: var(--lavanda); }
+.cupo .disponible { margin: 0; }
+.cupo .disponible strong { font-size: 2rem; line-height: 1.2; white-space: nowrap; }
+.cupo .uso { margin: 0; color: var(--lavanda); font-size: .9rem; }
+.cupo .uso strong { color: var(--pico-color); }
+.cupo + .nota { margin-top: 0; margin-bottom: 1.1rem; }
 .cupo-mes.alta strong, .cupo.alta .alerta { color: var(--rojo); }
 
 /* La estrella Joestar marca lo que salió bien */
@@ -596,3 +608,13 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 [data-tema^=mascotas] .selector h1 { border: 0; border-radius: 2rem; background: var(--violeta); box-shadow: inset 0 0 0 2px var(--oro-viejo); }
 [data-tema^=mascotas] .selector :is([role=button], [role=button].atras) { width: 2.9rem; height: 2.9rem; display: grid; place-items: center; padding: 0; clip-path: none; border-radius: 50%; }
 @media (max-width: 700px) { html[data-tema^=mascotas] .portada::after { background: linear-gradient(180deg, rgba(var(--velo), .88) 42%, rgba(var(--velo), 0) 62%); } }
+
+/* Inicio en el celular: las puertas pasan a una lista compacta; los arcos grandes quedan para pantallas anchas */
+@media (max-width: 560px) {
+  .puertas, .puertas.cuatro { grid-template-columns: 1fr; gap: .7rem; }
+  .puertas .puerta.puerta:nth-child(n) { grid-column: auto; width: auto; justify-self: stretch; display: grid; grid-template-columns: 4.2rem 1fr; column-gap: 1rem; align-items: center; text-align: left;
+    padding: .55rem 1rem .55rem .55rem; border: 1px solid var(--pico-card-border-color); border-radius: 1.25rem; background: var(--violeta); }
+  .puertas .puerta img { grid-row: 1 / 4; width: 4.2rem; border-radius: 3rem 3rem .8rem .8rem; }
+  .puertas .puerta .nombre { margin-top: 0; font-size: 1rem; }
+  .puertas .puerta:is(:hover, :focus-visible) img { transform: none; }
+}
