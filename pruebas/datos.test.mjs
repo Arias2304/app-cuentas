@@ -51,12 +51,41 @@ test("extras de un solo mes no pasan al siguiente", () => {
 test("cambio de salario rige desde su mes y se puede deshacer", () => {
   const d = listo();
   [1, 2, 3].forEach((m) => b.crearMes(d, 2027, m));
-  b.registrarCambio(d, { cat: 1, fecha: "2027-01-30", valor: "2.500.000" });
+  b.guardarFijo(d, 1, { nombre: "Salario", valor: "2.500.000", desde: "2027-02" });
   const salarios = () => [1, 2, 3].map((m) => d.meses[`2027-0${m}`].mov[1]);
   assert.deepEqual(salarios(), [2000000, 2500000, 2500000]);
   b.guardarMovimiento(d, 2027, 3, 1, "1.000.000");
   b.eliminarCambio(d, d.cambios[0].id);
   assert.deepEqual(salarios(), [2000000, 2000000, 1000000]);
+});
+
+test("un gasto cambia desde el mes elegido, también en la proyección", () => {
+  const d = listo(), casa = () => [1, 2, 3].map((m) => d.meses[`2027-0${m}`]?.mov[2]);
+  [1, 2].forEach((m) => b.crearMes(d, 2027, m));
+  b.guardarFijo(d, 2, { nombre: "Arriendo o casa", valor: "500.000", desde: "2027-02" });
+  assert.deepEqual(casa(), [450000, 500000, undefined]);
+  b.guardarFijo(d, 2, { nombre: "Arriendo o casa", valor: "600.000", desde: "2027-04" });
+  assert.deepEqual(b.proyeccion(d, HOY).meses.slice(0, 5).map((x) => x.gastos), [450000, 450000, 500000, 500000, 600000]);
+  b.crearMes(d, 2027, 3);
+  assert.equal(casa()[2], 500000);
+});
+
+test("cambiar solo el nombre no toca los valores", () => {
+  const d = listo();
+  b.crearMes(d, 2027, 1);
+  b.guardarMovimiento(d, 2027, 1, 2, "9");
+  b.guardarFijo(d, 2, { nombre: "Arriendo", valor: "450.000", desde: "2026-12" });
+  assert.deepEqual([d.categorias[1].nombre, d.meses["2027-01"].mov[2], d.cambios.length], ["Arriendo", 9, 0]);
+});
+
+test("agregar un gasto lo pone desde el mes elegido", () => {
+  const d = listo();
+  [1, 2].forEach((m) => b.crearMes(d, 2027, m));
+  const n = b.guardarFijo(d, null, { tipo: "gasto_fijo", nombre: "Internet", valor: "80.000", desde: "2027-01" });
+  assert.deepEqual(["2026-12", "2027-01", "2027-02"].map((k) => d.meses[k].mov[n]), [undefined, 80000, 80000]);
+  assert.deepEqual(b.fijos(d, "gasto_fijo", HOY).filas.map((x) => [x.nombre, x.valor, x.proximo?.valor]), [["Arriendo o casa", 450000, undefined], ["Internet", 0, 80000]]);
+  for (const malo of [{ desde: "" }, { desde: "2027-13" }, { valor: "" }, { valor: "1,5" }, { nombre: " " }])
+    assert.throws(() => b.guardarFijo(d, n, { nombre: "Internet", valor: "1", desde: "2027-01", ...malo }));
 });
 
 test("ahorros: marcar, reajustar y quitar", () => {
@@ -95,8 +124,8 @@ test("quincenas: cada una con su valor, su día y su mes", () => {
   assert.deepEqual(p.ingresos.map((x) => [x.nombre, x.valor]), [["Primera quincena", 900000], ["Segunda quincena", 1100000]]);
   assert.deepEqual([p.resumen.ingresos, p.fechas], [2000000, ["2026-12-15", "2026-11-30"]]);
   for (const m of [1, 2, 3]) b.crearMes(d, 2027, m);
-  b.registrarCambio(d, { cat: p.ingresos[0].id, fecha: "2027-01-15", valor: "1.000.000" }); // la del 15 es del mismo mes
-  b.registrarCambio(d, { cat: p.ingresos[1].id, fecha: "2027-01-30", valor: "1.200.000" }); // la del 30, del siguiente
+  b.registrarCambio(d, p.ingresos[0].id, 2027, 1, 1000000);
+  b.registrarCambio(d, p.ingresos[1].id, 2027, 2, 1200000);
   assert.deepEqual([1, 2, 3].map((m) => b.panel(d, 2027, m, HOY).resumen.ingresos), [2100000, 2200000, 2200000]);
   assert.throws(() => b.empezar({ ...RESPUESTAS, ...QUINCENAS, "dia-quincenal-0": "31" }, HOY), /primera quincena/);
   assert.throws(() => b.empezar({ ...RESPUESTAS, ...QUINCENAS, "valor-quincenal-1": "" }, HOY), /cada quincena/);

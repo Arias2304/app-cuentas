@@ -41,9 +41,9 @@ const cambiosDe = (d, cat) => d.cambios.filter((x) => x.cat === cat);
 
 function movimientosDe(d, fila) {
   const tipo = Object.fromEntries(d.categorias.map((c) => [c.id, c.tipo]));
-  const r = { ingresos: 0, gastos: 0, ingresosExtra: 0, gastosExtra: 0, detalle: {} };
+  const r = { ingresos: 0, gastos: 0, ingresosExtra: 0, gastosExtra: 0, detalle: {}, detalleGastos: {} };
   for (const [cat, valor] of Object.entries(fila.mov)) {
-    if (tipo[cat] === "ingreso") { r.ingresos += valor; r.detalle[cat] = valor; } else r.gastos += valor;
+    if (tipo[cat] === "ingreso") { r.ingresos += valor; r.detalle[cat] = valor; } else { r.gastos += valor; r.detalleGastos[cat] = valor; }
   }
   for (const x of fila.extras) r[x.tipo === "ingreso" ? "ingresosExtra" : "gastosExtra"] += x.valor;
   return r;
@@ -79,7 +79,8 @@ export function proyeccion(d, hoy) {
   const defecto = movimientosDe(d, { mov: Object.fromEntries(activas.map((c) => [c.id, c.valor])), extras: [] });
   const cambios = {};
   for (const x of d.cambios) if (activas.some((c) => c.id === x.cat)) (cambios[x.cat] ??= []).push(x);
-  const meses = dom.proyectar(...dom.partes(hoy).slice(0, 2), 12, conocidos, defecto, d.ahorros, d.compras, d.conf, hoy, cambios);
+  const tipos = Object.fromEntries(activas.map((c) => [c.id, c.tipo]));
+  const meses = dom.proyectar(...dom.partes(hoy).slice(0, 2), 12, conocidos, defecto, d.ahorros, d.compras, d.conf, hoy, cambios, tipos);
   return { meses, fin: dom.finDeTarjeta(d.compras, d.conf), deuda: dom.deudaTotal(d.compras, d.conf),
     ajustado: meses.reduce((a, b) => (b.libre < a.libre ? b : a)) };
 }
@@ -89,7 +90,7 @@ const elMes = (d, a, m) => exigir(d.meses[dom.clave(a, m)]);
 
 const fechasDe = (d, anio, mes) => d.conf.pagos.map((x) => dom.fechaSalario(anio, mes, x));
 
-/** Usa el valor vigente si hay cambios de salario; si no, copia el mes anterior o el valor por defecto. */
+/** Usa el valor vigente si hay cambios de valor; si no, copia el mes anterior o el valor por defecto. */
 export function crearMes(d, anio, mes) {
   const k = dom.clave(anio, mes);
   if (d.meses[k]) return;
@@ -264,15 +265,66 @@ function mesesQueRige(d, cambio) {
 }
 /** Con qué pago llega un ingreso; los que no son el salario siguen el último del mes. */
 export const pagoDe = (d, c) => d.conf.pagos[c.pago] ?? d.conf.pagos.at(-1);
-export function registrarCambio(d, { cat, fecha, valor }) {
-  const c = buscar(ingresosFijos(d), cat);
-  const [anio, mes] = dom.mesQuePaga(fechaDe(fecha, "Elige la fecha del primer pago con el valor nuevo"), pagoDe(d, c));
-  const pesos = pesosDe(valor, "Escribe cuánto vas a recibir");
+/** Cuánto vale cada categoría ese mes; si no está creado, lo que tendría al crearlo. */
+export function valoresEn(d, anio, mes) {
+  const k = dom.clave(anio, mes), previo = Object.keys(d.meses).filter((x) => x <= k).sort().at(-1);
+  const mov = previo ? d.meses[previo].mov : {}, creado = previo === k;
+  return Object.fromEntries(d.categorias.map((c) => {
+    const vigente = creado ? null : dom.valorVigente(cambiosDe(d, c.id), anio, mes);
+    return [c.id, vigente ?? mov[c.id] ?? (creado ? 0 : c.valor)];
+  }));
+}
+/** El valor rige desde ese mes: se pone en los meses ya creados hasta el siguiente cambio y en los que se creen.
+ *  Si ya había un cambio para ese mes, lo reemplaza. */
+export function registrarCambio(d, cat, anio, mes, valor) {
+  const c = buscar(d.categorias.filter((x) => x.activa), cat);
   let x = d.cambios.find((y) => y.cat === c.id && y.anio === anio && y.mes === mes);
   if (!x) d.cambios.push((x = { id: id(d), cat: c.id, anio, mes, valor: 0 }));
-  x.valor = pesos;
-  for (const m of mesesQueRige(d, x)) m.mov[c.id] = pesos;
+  x.valor = valor;
+  for (const m of mesesQueRige(d, x)) m.mov[c.id] = valor;
 }
+/** Registra el cambio solo si el valor es distinto del que ya tiene ese mes: cambiar el nombre
+ *  no debe pisar lo que se haya corregido a mano en los meses siguientes. */
+export function cambiarValor(d, cat, anio, mes, valor) {
+  if (valoresEn(d, anio, mes)[Number(cat)] !== valor) registrarCambio(d, cat, anio, mes, valor);
+}
+const mesDe = (t) => {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(t ?? ""))) throw new Aviso("Elige desde qué mes rige el valor");
+  return t.split("-").map(Number);
+};
+/** Crea un ingreso o gasto fijo, o le cambia el nombre y el valor, desde el mes elegido (`desde`, AAAA-MM). */
+export function guardarFijo(d, cual, f) {
+  if (!String(f.valor ?? "").trim()) throw new Aviso("Escribe el valor");
+  const valor = leerPesos(f.valor), [anio, mes] = mesDe(f.desde);
+  if (anio < 2000 || anio > 2100) throw new Aviso("Elige desde qué mes rige el valor");
+  const antes = cual ? buscar(d.categorias.filter((c) => c.activa), cual) : null;
+  // una nueva vale 0 antes del mes elegido
+  const c = guardarCategoria(d, cual, { nombre: f.nombre, tipo: f.tipo, valor: String(antes ? antes.valor : 0) });
+  cambiarValor(d, c.id, anio, mes, valor);
+  return c.id;
+}
+/** Desde el primer mes creado hasta un año después de hoy, o hasta el último creado. */
+export function mesesParaElegir(d, hoy) {
+  const [a, m] = dom.partes(hoy), claves = [dom.clave(a, m), ...Object.keys(d.meses)].sort();
+  const fin = [dom.clave(...dom.sumarMeses(a, m, 12)), claves.at(-1)].sort().at(-1);
+  const meses = [];
+  for (let x = claves[0].split("-").map(Number); dom.clave(...x) <= fin; x = dom.sumarMeses(...x, 1)) meses.push(x);
+  return meses;
+}
+/** Los ingresos o gastos fijos con su valor del mes de hoy, sus cambios y el próximo. */
+export function fijos(d, tipo, hoy) {
+  const [a, m] = dom.partes(hoy), valores = valoresEn(d, a, m), ahora = dom.clave(a, m);
+  const filas = d.categorias.filter((c) => c.activa && c.tipo === tipo).map((c) => {
+    const cambios = cambiosDe(d, c.id).sort((x, y) => dom.clave(x.anio, x.mes).localeCompare(dom.clave(y.anio, y.mes)));
+    return { id: c.id, nombre: c.nombre, valor: valores[c.id], cambios, proximo: cambios.find((x) => dom.clave(x.anio, x.mes) > ahora) ?? null, pago: pagoDe(d, c) };
+  });
+  return { filas, total: filas.reduce((s, x) => s + x.valor, 0) };
+}
+/** Los que ya no se usan, con el último valor que tuvieron. */
+export const eliminados = (d) => d.categorias.filter((c) => !c.activa).map((c) => {
+  const k = Object.keys(d.meses).filter((x) => d.meses[x].mov[c.id]).sort().at(-1);
+  return { ...c, ultimo: k ? d.meses[k].mov[c.id] : 0 };
+});
 /** Devuelve los meses al valor anterior, salvo los que se hayan corregido a mano. */
 export function eliminarCambio(d, cual) {
   const x = buscar(d.cambios, cual), c = buscar(d.categorias, x.cat), desde = dom.clave(x.anio, x.mes);

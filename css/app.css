@@ -319,12 +319,37 @@ button.quitar { width: auto; margin: 0; padding: .1rem .5rem; font-size: .8rem; 
 
 /* Formularios en línea */
 .previa { padding: 1rem; font-size: .8rem; max-height: 28rem; overflow: auto; border-radius: 1rem; }
-.categoria { display: grid; grid-template-columns: 6rem 1fr 8rem auto auto; gap: .5rem .75rem; align-items: center; margin-bottom: .5rem; }
-.categoria > * { margin: 0 !important; }
-.categoria input:not([type=checkbox]), .categoria select, .categoria button { height: auto; padding-block: .35rem; }
-@media (max-width: 700px) { .categoria { grid-template-columns: 1fr 1fr; padding-bottom: .75rem; border-bottom: 1px solid var(--pico-muted-border-color); } .categoria > small { grid-column: 1 / -1; } }
-.cambio-salario { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: .75rem; align-items: end; margin: 1rem 0 0; }
-.cambio-salario label, .cambio-salario button, .cambio-salario input, .cambio-salario select { margin-bottom: 0; }
+/* Ajustes: cada ingreso o gasto es una fila que se abre para editarla */
+.pestanas { justify-content: flex-start; margin-top: 0; }
+.compacta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 1rem; align-items: end; }
+.compacta .grid { display: contents; }
+.compacta > p { grid-column: 1 / -1; }
+@media (max-width: 700px) { .compacta { grid-template-columns: 1fr; } }
+.fijos header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 1rem; margin: 0; padding: 0 0 .5rem; background: none; border-bottom: 1px solid var(--pico-muted-border-color); }
+.fijos header h2, .fijos header p { margin: 0; }
+.fijos header small, .fijos summary small { color: var(--lavanda); }
+.fijos header strong { font-size: 1.25rem; white-space: nowrap; }
+.fijos details { margin: 0; padding: 0; border-bottom: 1px solid var(--pico-muted-border-color); }
+.fijos details:last-child { border-bottom: 0; }
+.fijos details[open] { padding-bottom: 1rem; }
+.fijos summary { display: flex; align-items: center; gap: .4rem 1rem; margin: 0; padding: .7rem .25rem; line-height: 1.35; color: var(--pico-color); }
+.fijos summary::after { display: none; }
+.fijos summary:hover { background: var(--violeta-claro); }
+.fijos summary:focus-visible { outline: 2px solid var(--oro); outline-offset: -2px; }
+.fijos summary > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fijos summary small { display: block; }
+.fijos summary strong { white-space: nowrap; }
+.fijos .accion, .fijos .nuevo summary { color: var(--oro); font-size: .9rem; }
+.fijos details[open] .accion { font-size: 0; }
+.fijos details[open] .accion::after { content: "Cerrar"; font-size: .9rem; }
+.fijos details > form { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin: .5rem 0 0; }
+.fijos details > form > * { margin: 0; }
+.fijos details > form > :not(label:nth-of-type(-n+2)) { grid-column: 1 / -1; }
+.fijos label > input, .fijos label > select { margin-bottom: 0; }
+#salario { padding-block: .25rem; }
+#salario details > form { display: block; }
+form.en-linea { display: inline; margin: 0; }
+@media (max-width: 480px) { .fijos details > form { grid-template-columns: 1fr; } }
 .extra { display: grid; grid-template-columns: 1fr 7rem auto; gap: .5rem; margin: .6rem 0 0; }
 .extra input, .extra button { height: auto; padding: .3rem .6rem; margin: 0; width: 100%; font-size: .9rem; }
 

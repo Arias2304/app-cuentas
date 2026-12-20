@@ -155,9 +155,9 @@ ${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos n
   <details class="desplegable" id="d-ingresos">${cabeza("destello", "Ingresos", `${p.ingresos.length + p.ingresosExtra.length} en total`, pesos(r.ingresos))}
     ${tablaMes(p.ingresos, p.ingresosExtra, "ingreso", titulo)}
     ${p.fechas.map((f, i) => h`<label class="salario">${p.fechas.length === 2 ? `${bd.NOMBRES_PAGO.quincenal[i]} recibida` : "Salario recibido"} el <input type="date" id="fecha-salario-${i}" value="${f}" data-cambio="fecha-salario" data-n="${i}"></label>`)}
-    <p class="agregar"><a href="#/ajustes/salario">Me aumentaron o cambié de trabajo</a></p></details>
+    <p class="agregar"><a href="#/ajustes/ingresos">Me aumentaron o cambié de trabajo</a></p></details>
   <details class="desplegable" id="d-gastos">${cabeza("mariquita", "Gastos", `${p.gastos.length + p.gastosExtra.length} en total`, pesos(r.gastos))}
-    ${tablaMes(p.gastos, p.gastosExtra, "gasto", titulo)}<p class="agregar"><a href="#/ajustes/fijos">Cambiar los que se repiten cada mes</a></p></details></div>`}
+    ${tablaMes(p.gastos, p.gastosExtra, "gasto", titulo)}<p class="agregar"><a href="#/ajustes/gastos">Cambiar los que se repiten cada mes</a></p></details></div>`}
   <div>${conTarjeta && h`<details class="desplegable" id="d-cuotas">${cabeza("flecha", "Cuotas de la tarjeta", `${p.cuotas.filter((c) => c.pagada).length} de ${p.cuotas.length} pagadas`, pesos(t.aPagar))}
     ${p.cuotas.length ? h`<table><tbody>${p.cuotas.map(filaCuota)}</tbody>
       <tfoot><tr><td>Cuota de manejo</td><td class="dinero">${pesos(t.manejo)}</td></tr><tr><th>Total a pagar</th><th class="dinero">${pesos(t.aPagar)}</th></tr>
@@ -289,44 +289,65 @@ export function proyeccion(d, p) {
 }
 
 // --- Ajustes -----------------------------------------------------------------
-function filaCategoria(c) {
-  return h`<form class="categoria" id="cat-${c.id}" data-enviar="categoria" data-id="${c.id}" autocomplete="off"><small>${bd.TIPOS[c.tipo]}</small><input name="nombre" value="${c.nombre}" maxlength="50" required aria-label="Nombre">
-    <input class="dinero-form" name="valor" value="${miles(c.valor)}" inputmode="numeric" aria-label="Valor de ${c.nombre}"><button class="outline">${si(c.activa, "Guardar", "Volver a usar")}</button>
-    ${c.activa && h`<button type="button" class="outline peligro" data-clic="eliminar-categoria" data-id="${c.id}" data-confirmar="¿Eliminar «${c.nombre}» desde este mes en adelante? Los meses anteriores no cambian.">Eliminar</button>`}</form>`;
-}
+// Cuatro pestañas. La parte de la ruta elige la pestaña; las anteriores (#/ajustes/salario…) siguen sirviendo.
+const PESTANAS = { fijos: "Ingresos y gastos", tarjeta: "Tarjeta", diseno: "Diseño", datos: "Datos y copias" };
+const PARTES = { salario: "fijos", ingresos: "fijos", gastos: "fijos", copias: "datos", instalar: "datos", borrar: "datos" };
+export const pestanaDe = (parte) => (parte in PESTANAS ? parte : PARTES[parte] ?? "fijos");
+const TEXTOS_FIJOS = { ingreso: { id: "ingresos", titulo: "Ingresos", accion: "Registrar aumento", uno: "ingreso" },
+  gasto_fijo: { id: "gastos", titulo: "Gastos fijos", accion: "Editar", uno: "gasto" } };
+const diasDePago = (conf) => conf.pagos.length === 2 ? `Quincenal: el ${conf.pagos[0].dia} y el ${conf.pagos[1].dia}` : `Mensual: el ${conf.pagos[0].dia}`;
 
-export function ajustes(d, hoy, { imagen = null, instalar, instalada, guia }) {
-  const ingresos = bd.ingresosFijos(d), viejas = d.categorias.filter((c) => !c.activa), conTarjeta = bd.usaTarjeta(d);
-  const activas = [...ingresos, ...d.categorias.filter((c) => c.activa && c.tipo !== "ingreso")];
-  const nombre = Object.fromEntries(d.categorias.map((c) => [c.id, c.nombre]));
-  const cambios = [...d.cambios].sort((a, b) => dom.clave(a.anio, a.mes).localeCompare(dom.clave(b.anio, b.mes)));
+function camposFijo(meses, pago, nombre, valor, desde) {
+  return h`<label>Nombre <input name="nombre" value="${nombre}" maxlength="50" required></label>${campoPesos("valor", "Valor al mes", valor, OBLIGATORIO)}
+  <label>¿Desde qué mes? <select name="desde">${meses.map(([a, m]) => h`<option value="${dom.clave(a, m)}"${elegido(dom.clave(a, m) === desde)}>${nombreMes(a, m)}${pago && ` (pago del ${fecha(dom.fechaSalario(a, m, pago))})`}</option>`)}</select></label>`;
+}
+function grupoFijos(d, tipo, hoy, meses) {
+  const g = bd.fijos(d, tipo, hoy), t = TEXTOS_FIJOS[tipo], actual = hoy.slice(0, 7), ingreso = tipo === "ingreso";
+  const fila = (f) => h`<details name="editar" id="fijo-${f.id}"><summary><span>${f.nombre}${f.proximo && h`<small>${pesos(f.proximo.valor)} desde ${nombreMes(f.proximo.anio, f.proximo.mes)}</small>`}</span>
+      <strong>${pesos(f.valor)}</strong><span class="accion">${t.accion}</span></summary>
+    <form data-enviar="fijo" data-id="${f.id}" autocomplete="off">${camposFijo(meses, ingreso && f.pago, f.nombre, miles(f.valor), actual)}
+      <p><small>El valor se pone en todos los meses desde el que elijas${f.cambios.length > 0 && ", hasta el siguiente cambio"}. Los anteriores no cambian.</small></p>
+      <div class="acciones"><button>Guardar</button><button type="button" class="outline peligro" data-clic="eliminar-categoria" data-id="${f.id}" data-confirmar="¿Eliminar «${f.nombre}» desde este mes en adelante? Los meses anteriores no cambian.">Eliminar ${t.uno}</button></div></form>
+    ${f.cambios.length > 0 && h`<h3 class="sub">Cambios registrados</h3><table><tbody>${f.cambios.map((x) => h`<tr id="cs-${x.id}"><td>Desde ${nombreMes(x.anio, x.mes)}</td>
+      <td class="dinero">${pesos(x.valor)} ${equis("eliminar-cambio", x.id, `el cambio de ${nombreMes(x.anio, x.mes)}`, `¿Eliminar este cambio? Los meses desde ${nombreMes(x.anio, x.mes)} vuelven al valor anterior.`)}</td></tr>`)}</tbody></table>`}</details>`;
+  return h`<article class="fijos" id="${t.id}"><header><h2>${t.titulo}</h2><p><small>${nombreMes(...dom.partes(hoy).slice(0, 2))}</small> <strong>${pesos(g.total)}</strong></p></header>
+  ${g.filas.length ? g.filas.map(fila) : h`<p class="sin-datos">Todavía no hay ninguno.</p>`}
+  <details name="editar" class="nuevo" id="nuevo-${t.uno}"><summary>+ Agregar ${t.uno}</summary><form data-enviar="fijo" autocomplete="off"><input type="hidden" name="tipo" value="${tipo}">
+    ${camposFijo(meses, ingreso && bd.pagoDe(d, { pago: null }), "", "", actual)}<div class="acciones"><button>Agregar</button></div></form></details></article>`;
+}
+function ajustesFijos(d, hoy) {
+  const ingresos = bd.ingresosFijos(d), meses = bd.mesesParaElegir(d, hoy), viejas = bd.eliminados(d);
   // al pasar de mensual a quincenal se propone la mitad; al revés, la suma
   const sueldo = ingresos.filter((c) => c.pago !== null).reduce((s, c) => s + (d.meses[hoy.slice(0, 7)]?.mov[c.id] ?? c.valor), 0);
   const propuesto = (tipo) => (tipo === bd.frecuencia(d.conf) ? null : sueldo ? miles(tipo === "quincenal" ? sueldo / 2 : sueldo) : "");
-  const filaCambio = (x) => h`<tr id="cs-${x.id}"><td>${nombre[x.cat]}<small>desde las cuentas de ${nombreMes(x.anio, x.mes)}</small></td>
-    <td class="dinero">${pesos(x.valor)} ${equis("eliminar-cambio", x.id, "el cambio", `¿Eliminar este cambio? Los meses desde ${nombreMes(x.anio, x.mes)} vuelven al valor anterior.`)}</td></tr>`;
-  return h`<header class="titulo"><h1>${medalla("configuracion")}Ajustes</h1></header>${AVISO}
-<article id="diseno"><h2>Diseño</h2>${opcionesTema(d.tema)}
+  return h`<p><small>Lo que se repite cada mes. Si algo pasa una sola vez, agrégalo en <a href="#/mes">tu mes</a>.</small></p>
+<article class="fijos" id="salario"><details name="editar" id="dias-pago"><summary><span>¿Cada cuánto te pagan?<small>${diasDePago(d.conf)}</small></span><span class="accion">Cambiar</span></summary>
+  <form id="form-salario" data-enviar="salario" autocomplete="off">${camposSalario(d.conf, hoy, propuesto)}<p><small>Si cambias entre mensual y quincenal, se aplica desde los próximos pagos, o desde el mes que elijas si ya pasó. Los meses anteriores no cambian.</small></p><button>Guardar</button></form></details></article>
+<div class="columnas">${grupoFijos(d, "ingreso", hoy, meses)}${grupoFijos(d, "gasto_fijo", hoy, meses)}</div>
+${viejas.length > 0 && h`<details id="viejas"><summary>Eliminados que siguen en meses anteriores (${viejas.length})</summary><table><tbody>${viejas.map((c) => h`<tr><td>${c.nombre}<small>${bd.TIPOS[c.tipo].toLowerCase()}</small></td><td class="dinero">${pesos(c.ultimo)}</td>
+  <td class="dinero"><form data-enviar="fijo" class="en-linea"><input type="hidden" name="tipo" value="${c.tipo}"><input type="hidden" name="nombre" value="${c.nombre}"><input type="hidden" name="valor" value="${c.ultimo}"><input type="hidden" name="desde" value="${hoy.slice(0, 7)}">
+  <button class="outline quitar" aria-label="Volver a usar ${c.nombre} desde este mes">Volver a usar</button></form></td></tr>`)}</tbody></table></details>`}`;
+}
+const ajustesTarjeta = (d) => h`<article id="tarjeta"><form id="form-tarjeta" data-enviar="tarjeta" autocomplete="off">${casillaTarjeta(bd.usaTarjeta(d))}
+  <fieldset id="datos-tarjeta" class="compacta"${!bd.usaTarjeta(d) && h` hidden disabled`}>${camposTarjeta(d.conf)}<p><small>Estos cambios recalculan todas las compras. Los pagos registrados no cambian.</small></p></fieldset><button>Guardar</button></form></article>`;
+const ajustesDiseno = (d, imagen) => h`<article id="diseno"><h2>Diseño</h2>${opcionesTema(d.tema)}
   <h3 class="sub">Tu imagen en el inicio</h3>${imagen && h`<img class="mi-imagen" src="${imagen.datos}" alt="La imagen que elegiste">
   <label>Parte que se ve <select id="lado-imagen" data-cambio="lado-imagen">${Object.entries(LADOS).map(([k, t]) => h`<option value="${k}"${elegido(k === imagen.lado)}>${t}</option>`)}</select></label>`}
   <div class="acciones"><label class="archivo boton">${imagen ? "Cambiar imagen" : "Elegir imagen"}<input type="file" data-cambio="imagen" accept="image/*"></label>
   ${imagen && h`<button type="button" class="outline secondary" data-clic="quitar-imagen">Quitar</button>`}</div>
-  <p><small>Se guarda solo en este dispositivo y sirve con cualquier diseño. No va en las copias.</small></p></article>
-<article id="salario"><h2>Salario</h2><form id="form-salario" data-enviar="salario" autocomplete="off">${camposSalario(d.conf, hoy, propuesto)}<p><small>Si cambias entre mensual y quincenal, se aplica desde los próximos pagos, o desde el mes que elijas si ya pasó. Los meses anteriores no cambian.</small></p><button class="outline">Guardar</button></form>
-  <h3 class="sub">Me aumentaron o cambié de trabajo</h3><p><small>El valor nuevo se pone en todos los meses desde ese pago en adelante; los anteriores no cambian. ${d.conf.pagos.length === 2 && "Registra el cambio en cada quincena. "}</small></p>
-  ${cambios.length > 0 && h`<table><tbody>${cambios.map(filaCambio)}</tbody></table>`}
-  ${ingresos.length ? h`<form class="cambio-salario" id="form-cambio" data-enviar="cambio-salario" autocomplete="off"><label>Ingreso <select name="cat">${ingresos.map((c) => h`<option value="${c.id}">${c.nombre}</option>`)}</select></label>
-    <label>Primer pago con el valor nuevo <input type="date" name="fecha" required></label>${campoPesos("valor", "Cuánto te llegará en ese pago", "", OBLIGATORIO)}<button>Guardar cambio</button></form>` : h`<p>Primero agrega un ingreso abajo.</p>`}</article>
-<article id="fijos"><h2>Ingresos y gastos fijos</h2><p><small>Los que se repiten cada mes. Se usan al crear un mes si el anterior no los tiene. Para cambiar un mes ya creado, edítalo en ese mes.</small></p>${activas.map(filaCategoria)}
-  <h3 class="sub">Agregar</h3><form class="categoria" id="cat-nueva" data-enviar="categoria" autocomplete="off"><select name="tipo" aria-label="Tipo">${Object.entries(bd.TIPOS).map(([k, t]) => h`<option value="${k}"${elegido(k === "gasto_fijo")}>${t}</option>`)}</select>
-  <input name="nombre" maxlength="50" required placeholder="Nombre" aria-label="Nombre nuevo"><input class="dinero-form" name="valor" inputmode="numeric" placeholder="Valor" aria-label="Valor"><button>Agregar</button></form>
-  ${viejas.length > 0 && h`<details id="viejas"><summary>Eliminados que siguen en meses anteriores</summary>${viejas.map(filaCategoria)}</details>`}</article>
-<article id="tarjeta"><h2>Tarjeta de crédito</h2><form id="form-tarjeta" data-enviar="tarjeta" autocomplete="off">${casillaTarjeta(conTarjeta)}
-  <fieldset id="datos-tarjeta"${!conTarjeta && h` hidden disabled`}>${camposTarjeta(d.conf)}<p><small>Estos cambios recalculan todas las compras. Los pagos registrados no cambian.</small></p></fieldset><button>Guardar</button></form></article>
-<article id="copias"><h2>Copias</h2><p>Tus cuentas viven solo en este dispositivo: si lo pierdes o borras los datos del navegador, se pierden. Guarda una copia de vez en cuando: en el celular, toca «Guardar copia» y elige Drive, tu correo o la app que quieras.</p>
+  <p><small>Se guarda solo en este dispositivo y sirve con cualquier diseño. No va en las copias.</small></p></article>`;
+const ajustesDatos = (d, { instalar, instalada, guia }) => h`<div class="columnas"><article id="copias"><h2>Copias</h2><p>Tus cuentas viven solo en este dispositivo: si lo pierdes o borras los datos del navegador, se pierden. En el celular, «Guardar copia» te deja elegir Drive, tu correo o la app que quieras.</p>
   <p><small>${d.ultimaCopia ? `Última copia: ${fecha(d.ultimaCopia)}.` : "Todavía no has guardado ninguna."} El archivo no tiene contraseña: guárdalo donde solo lo veas tú.</small></p>
-  <div class="acciones"><button data-clic="copia">Guardar copia</button><button class="outline" data-clic="descargar-copia">Descargar en este dispositivo</button><label class="archivo boton">Recuperar una copia<input type="file" data-cambio="restaurar" accept=".json,.txt,application/json,text/plain"></label></div></article>
-<article id="instalar"><h2>Instalar</h2>${instalada ? h`<p class="exito">Ya la estás usando como app instalada.</p>` : instalar ? h`<p>Te queda en la pantalla de inicio y funciona sin internet.</p><button data-clic="instalar">Instalar la app</button>` : h`<p>${guia}</p>`}</article>
-<article id="borrar"><h2>Empezar de cero</h2><p>Borra todas las cuentas de este dispositivo.</p><button class="outline peligro" data-clic="borrar-todo" data-confirmar="¿Borrar TODAS tus cuentas de este dispositivo? Solo podrás recuperarlas con una copia.">Borrar todo</button></article>`;
+  <div class="acciones"><button data-clic="copia">Guardar copia</button><button class="outline" data-clic="descargar-copia">Descargar en este dispositivo</button></div>
+  <details><summary>Recuperar una copia</summary><p><small>Reemplaza las cuentas de este dispositivo por las de la copia.</small></p><label class="archivo boton outline">Elegir el archivo<input type="file" data-cambio="restaurar" accept=".json,.txt,application/json,text/plain"></label></details></article>
+<div><article id="instalar"><h2>Instalar</h2>${instalada ? h`<p class="exito">Ya la estás usando como app instalada.</p>` : instalar ? h`<p>Te queda en la pantalla de inicio y funciona sin internet.</p><button data-clic="instalar">Instalar la app</button>` : h`<p>${guia}</p>`}</article>
+<article id="borrar"><h2>Empezar de cero</h2><p>Borra todas las cuentas de este dispositivo.</p><button class="outline peligro" data-clic="borrar-todo" data-confirmar="¿Borrar TODAS tus cuentas de este dispositivo? Solo podrás recuperarlas con una copia.">Borrar todo</button></article></div></div>`;
+
+export function ajustes(d, hoy, { imagen = null, instalar, instalada, guia, parte }) {
+  const pestana = pestanaDe(parte);
+  const cuerpo = { fijos: () => ajustesFijos(d, hoy), tarjeta: () => ajustesTarjeta(d), diseno: () => ajustesDiseno(d, imagen), datos: () => ajustesDatos(d, { instalar, instalada, guia }) }[pestana]();
+  return h`<header class="titulo"><h1>${medalla("configuracion")}Ajustes</h1></header>
+<nav class="filtros pestanas" aria-label="Secciones de ajustes">${Object.entries(PESTANAS).map(([k, t]) => h`<a href="#/ajustes${k === "fijos" ? "" : `/${k}`}"${si(k === pestana, h` aria-current="page"`)}>${t}</a>`)}</nav>
+${AVISO}<div id="pestana-${pestana}">${cuerpo}</div>`;
 }
 export const noExiste = () => h`<article class="vacio"><p>Eso ya no existe.</p><a role="button" href="#/">Ir al inicio</a></article>`;

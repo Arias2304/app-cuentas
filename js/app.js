@@ -61,7 +61,7 @@ function vista() {
     return ["ahorros", !a ? v.noExiste() : y === "editar" ? v.formAhorro(a) : v.detalleAhorro(d, hoy, a)];
   }
   if (seccion === "proyeccion") return ["proyeccion", v.proyeccion(d, bd.proyeccion(d, hoy))];
-  if (seccion === "ajustes") return ["ajustes", v.ajustes(d, hoy, { instalar: !!avisoInstalar, instalada: instalada(), guia: GUIA, imagen: leerImagen() })];
+  if (seccion === "ajustes") return ["ajustes", v.ajustes(d, hoy, { instalar: !!avisoInstalar, instalada: instalada(), guia: GUIA, imagen: leerImagen(), parte: x })];
   const recordar = dias(d.ultimaCopia ?? d.creado) >= (d.ultimaCopia ? 30 : 3);
   return ["inicio", v.inicio(d, hoy, { recordar, instalar: !instalada() && !recordar && innerWidth < 800 })];
 }
@@ -116,7 +116,7 @@ document.addEventListener("toggle", (e) => {
 
 function navegar() {
   pintar();
-  const [seccion, parte] = ruta(), destino = seccion === "ajustes" && parte && document.getElementById(parte);
+  const [seccion, parte] = ruta(), destino = seccion === "ajustes" && parte && v.pestanaDe(parte) !== parte && document.getElementById(parte);
   if (destino) destino.scrollIntoView(); else scrollTo(0, 0);
 }
 const ir = (r) => { if (location.hash === r) navegar(); else location.hash = r; };
@@ -194,8 +194,13 @@ const ENVIOS = { // al enviar un formulario
   ahorro: (f, form) => { ir(`#/ahorros/${cambiar((c) => bd.guardarAhorro(c, form.dataset.id, f))}`); celebrar("Ahorro guardado"); return false; },
   aportar: (f, form) => { cambiar((c) => bd.aportar(c, form.dataset.id, f)); form.reset(); celebrar("Aporte registrado"); },
   salario: (f) => { cambiar((c) => bd.guardarSalario(c, f, hoy)); celebrar("Cambios guardados"); },
-  "cambio-salario": (f, form) => { cambiar((c) => bd.registrarCambio(c, f)); form.reset(); celebrar("Cambio de salario guardado"); },
-  categoria: (f, form) => { cambiar((c) => bd.guardarCategoria(c, form.dataset.id, f)); if (!form.dataset.id) form.reset(); celebrar("Cambios guardados"); },
+  fijo: (f, form) => {
+    cambiar((c) => bd.guardarFijo(c, form.dataset.id, f));
+    const fila = form.closest("details");
+    if (fila) fila.open = false;
+    if (!form.dataset.id) form.reset();
+    celebrar("Cambios guardados");
+  },
   tarjeta: (f) => { cambiar((c) => bd.guardarTarjeta(c, f)); celebrar("Cambios guardados"); },
 };
 function descargarCopia() {

@@ -82,7 +82,7 @@ export function proximoCobro(compras, p, hoy) {
 export const finDeTarjeta = (compras, p) =>
   compras.flatMap((c) => sinPagar(c).map((n) => fechaCuota(c, n, p))).sort().at(-1) ?? null;
 
-// --- Salario -----------------------------------------------------------------
+// --- Salario y cambios de valor -----------------------------------------------------------------
 // `p.pagos` tiene un pago si el salario es mensual y dos si es quincenal. Cada uno es { dia, adelanto }:
 // `adelanto` es cuántos meses después se gasta. Con 1, el que llega el 30 es el de las cuentas del mes siguiente.
 /** Primer día de pago desde hoy. */
@@ -146,24 +146,25 @@ export function resumenMes(anio, mes, ingresos, gastos, ahorros, compras, p, hoy
   return { ...r, libre: r.ingresos - r.gastos - r.ahorros - r.tarjeta };
 }
 
-/** El mismo mes sin lo que fue de una sola vez y con los cambios de salario que ya rijan. */
-function repetir(x, cambios, anio, mes) {
-  const detalle = { ...x.detalle };
-  let ingresos = x.ingresos;
+/** El mismo mes sin lo que fue de una sola vez y con los cambios de valor que ya rijan.
+ *  `tipos` dice qué categorías son gastos; las demás son ingresos. */
+function repetir(x, cambios, anio, mes, tipos) {
+  const r = { ingresos: x.ingresos, gastos: x.gastos, ingresosExtra: 0, gastosExtra: 0, detalle: { ...x.detalle }, detalleGastos: { ...x.detalleGastos } };
   for (const [cat, lista] of Object.entries(cambios)) {
     const v = valorVigente(lista, anio, mes);
     if (v === null) continue;
-    ingresos += v - (detalle[cat] ?? 0);
-    detalle[cat] = v;
+    const [total, detalle] = tipos[cat] === "gasto_fijo" ? ["gastos", "detalleGastos"] : ["ingresos", "detalle"];
+    r[total] += v - (r[detalle][cat] ?? 0);
+    r[detalle][cat] = v;
   }
-  return { ingresos, gastos: x.gastos, ingresosExtra: 0, gastosExtra: 0, detalle };
+  return r;
 }
-export function proyectar(anio, mes, cantidad, conocidos, porDefecto, ahorros, compras, p, hoy, cambios = {}) {
+export function proyectar(anio, mes, cantidad, conocidos, porDefecto, ahorros, compras, p, hoy, cambios = {}, tipos = {}) {
   const previo = Object.keys(conocidos).filter((k) => k < clave(anio, mes)).sort().at(-1);
   let ultimo = previo ? conocidos[previo] : porDefecto;
   return Array.from({ length: cantidad }, (_, i) => {
     const [a, m] = sumarMeses(anio, mes, i), conocido = conocidos[clave(a, m)];
-    ultimo = conocido ?? repetir(ultimo, cambios, a, m);
+    ultimo = conocido ?? repetir(ultimo, cambios, a, m, tipos);
     const r = resumenMes(a, m, ultimo.ingresos + ultimo.ingresosExtra, ultimo.gastos + ultimo.gastosExtra, ahorros, compras, p, hoy);
     return { anio: a, mes: m, ...r, estimado: !conocido, sinGastos: r.ingresos > 0 && r.gastos === 0 };
   });
