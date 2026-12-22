@@ -280,11 +280,6 @@ button.quitar { width: auto; margin: 0; padding: .1rem .5rem; font-size: .8rem; 
 .datos dd { margin: 0; text-align: right; }
 
 /* Ahorros */
-.objetivos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 1.1rem; margin-bottom: 1.5rem; }
-.objetivos article { margin: 0; display: flex; flex-direction: column; }
-.objetivos h3 { margin: 0 0 .25rem; font-size: 1.05rem; }
-.objetivos .acciones { margin-top: auto; padding-top: .75rem; gap: .5rem; }
-.objetivos .acciones [role=button], .objetivos .acciones button { padding-inline: .7rem; }
 .fila-aporte { display: flex; gap: .4rem; justify-content: flex-end; align-items: center; }
 .fila-aporte input.pesos.pesos { width: 6rem; }
 
@@ -553,3 +548,62 @@ fieldset.cuotas input { max-width: 8rem; margin: 0; }
 .simulacion.vacia { color: var(--lavanda); font-size: .9rem; }
 .nota-compra { margin: 0 0 var(--pico-spacing); }
 .nota-compra summary { color: var(--oro); font-size: .92rem; }
+
+/* Ahorros: lista con su avance, aporte rápido y plan */
+.lista.ahorros a { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: .1rem 1rem; }
+.lista.ahorros progress, .lista.ahorros small { grid-column: 1 / -1; }
+.lista.ahorros progress { margin: .35rem 0 .15rem; height: .5rem; }
+.lista.ahorros .pct { color: var(--lavanda); font-size: .9rem; }
+.lista.ahorros a.cumplida small { color: var(--esmeralda); }
+.lista.ahorros a.vencido small { color: var(--magenta-texto); }
+.lista.ahorros a.idea { opacity: .75; border-style: dashed; }
+.aporte-rapido { margin: .9rem 0 0; padding-top: .9rem; border-top: 1px solid var(--linea); }
+.en-linea { display: flex; align-items: flex-end; gap: .6rem; }
+.en-linea > label { flex: 1; margin: 0; }
+.en-linea > label input { margin-bottom: 0; }
+.en-linea > button { width: auto; margin: 0; flex: none; }
+.otra-fecha { margin: .5rem 0 0; }
+.otra-fecha summary { color: var(--oro); font-size: .9rem; }
+.otra-fecha label { margin-top: .5rem; }
+.positivo { color: var(--esmeralda); }
+ul.aportes { margin: 0; padding: 0; }
+ul.aportes li { list-style: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem; margin: 0; padding: .4rem 0; border-bottom: 1px solid var(--linea); }
+ul.aportes li:last-child { border-bottom: 0; }
+ul.aportes input { margin: 0; text-align: right; }
+ul.aportes .quitar { width: auto; margin: 0; padding: .3rem .6rem; }
+
+/* ---- Mascotas: Gatos, Pincher y La manada, dibujados a partir de las fotos de la casa ---- */
+[data-tema^=mascotas] { --titulos: "Arial Rounded MT Bold", ui-rounded, "Varela Round", Nunito, "Trebuchet MS", system-ui, sans-serif; }
+html[data-tema^=mascotas] :is(h1, h2, h3, .marca, .nombre) { text-transform: none; letter-spacing: .01em; }
+[data-tema=mascotas-gatos] main img[src="img/panel.svg"] { content: url("../img/mascotas-gatos-panel.svg"); }
+[data-tema=mascotas-gatos] main img[src="img/tarjeta.svg"] { content: url("../img/mascotas-gatos-tarjeta.svg"); }
+[data-tema=mascotas-gatos] main img[src="img/ahorros.svg"] { content: url("../img/mascotas-gatos-ahorros.svg"); }
+[data-tema=mascotas-gatos] main img[src="img/proyeccion.svg"] { content: url("../img/mascotas-gatos-proyeccion.svg"); }
+[data-tema=mascotas-gatos] main img[src="img/configuracion.svg"] { content: url("../img/mascotas-gatos-configuracion.svg"); }
+html[data-tema=mascotas-gatos] .portada::before { background-image: url("../img/mascotas-gatos-portada.svg"); }
+[data-tema=mascotas-perro] main img[src="img/panel.svg"] { content: url("../img/mascotas-perro-panel.svg"); }
+[data-tema=mascotas-perro] main img[src="img/tarjeta.svg"] { content: url("../img/mascotas-perro-tarjeta.svg"); }
+[data-tema=mascotas-perro] main img[src="img/ahorros.svg"] { content: url("../img/mascotas-perro-ahorros.svg"); }
+[data-tema=mascotas-perro] main img[src="img/proyeccion.svg"] { content: url("../img/mascotas-perro-proyeccion.svg"); }
+[data-tema=mascotas-perro] main img[src="img/configuracion.svg"] { content: url("../img/mascotas-perro-configuracion.svg"); }
+html[data-tema=mascotas-perro] .portada::before { background-image: url("../img/mascotas-perro-portada.svg"); }
+[data-tema^=mascotas] .desplegable > summary::after { background: var(--oro); -webkit-mask: url("../img/i-punta.svg") center / contain no-repeat; mask: url("../img/i-punta.svg") center / contain no-repeat; }
+[data-tema^=mascotas] .marca::before { content: ""; display: inline-block; width: 1.5em; height: 1.5em; margin-right: .35em; vertical-align: -.42em; background: url("../img/i-estrella.svg") center / contain no-repeat; }
+/* huellas de fondo */
+html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06; -webkit-mask: url("../img/mascotas-i-huellas.svg") 0 0 / 220px 220px; mask: url("../img/mascotas-i-huellas.svg") 0 0 / 220px 220px; }
+[data-tema^=mascotas] .portada { border-radius: 2rem; box-shadow: 0 0 0 3px var(--oro-viejo), 0 14px 34px var(--sombra-tarjeta); }
+[data-tema^=mascotas] .puerta, [data-tema^=mascotas] .puerta img { border-radius: 1.6rem; }
+[data-tema^=mascotas] .puerta img { box-shadow: 0 0 0 3px var(--oro-viejo), 0 10px 22px var(--sombra-tarjeta); }
+[data-tema^=mascotas] .puerta:is(:hover, :focus-visible) img { box-shadow: 0 0 0 4px var(--oro), 0 14px 26px var(--sombra-tarjeta); }
+@media (max-width: 700px) { html[data-tema^=mascotas] .portada::after { background: linear-gradient(180deg, rgba(var(--velo), .88) 42%, rgba(var(--velo), 0) 62%); } }
+
+/* Inicio en el celular: las puertas pasan a una lista compacta; los arcos grandes quedan para pantallas anchas */
+@media (max-width: 560px) {
+  .puertas, .puertas.cuatro { grid-template-columns: 1fr; gap: .7rem; }
+  .puertas .puerta.puerta:nth-child(n) { grid-column: auto; width: auto; justify-self: stretch; display: grid; grid-template-columns: 4.2rem 1fr; column-gap: 1rem; align-items: center; text-align: left;
+    padding: .55rem 1rem .55rem .55rem; border: 1px solid var(--pico-card-border-color); border-radius: 1.25rem; background: var(--violeta); }
+  .puertas .puerta img { grid-row: 1 / 4; width: 4.2rem; border-radius: 3rem 3rem .8rem .8rem; }
+  .puertas .puerta .nombre { margin-top: 0; font-size: 1rem; }
+  .puertas .puerta:is(:hover, :focus-visible) img { transform: none; }
+}
+.balance-mes.compra > progress { margin: .6rem 0 0; }

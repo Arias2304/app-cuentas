@@ -222,8 +222,8 @@ const CLICS = { // al tocar un botón
   "eliminar-extra": (e) => enMes(bd.eliminarExtra, e.dataset.id),
   "eliminar-cambio": (e) => cambiar((c) => bd.eliminarCambio(c, e.dataset.id)),
   vencidas: () => cambiar((c) => bd.pagarVencidas(c, hoy)),
-  "cuotas-rapidas": (e) => { // pone el número y recalcula la vista en vivo
-    const campo = e.form.elements.cuotas;
+  rapido: (e) => { // pone el número (cuotas, meses) y recalcula la vista en vivo
+    const campo = e.form.elements[e.dataset.campo];
     campo.value = e.dataset.n;
     campo.dispatchEvent(new Event("input", { bubbles: true }));
     return false;
@@ -307,6 +307,20 @@ document.addEventListener("input", (ev) => {
   aviso.textContent = p.aviso;
   aviso.classList.toggle("pasado", p.pasado);
 });
+// Botones rápidos: queda marcado el que coincide con lo escrito en su campo.
+document.addEventListener("input", (ev) => {
+  const e = ev.target;
+  e.form?.querySelectorAll(`[data-clic=rapido][data-campo="${e.name}"]`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.n === e.value)));
+});
+// Vista en vivo de lo que toca al mes en un ahorro.
+document.addEventListener("input", (ev) => {
+  const form = ev.target.form;
+  if (form?.id !== "form-ahorro") return;
+  const { valor, inicio, meses } = form.elements;
+  let n = 0;
+  try { n = leerPesos(valor.value); } catch { /* aún no es un número */ }
+  document.getElementById("simulacion-ahorro").innerHTML = String(v.simulacionAhorro(n, inicio.value, Number(meses.value)));
+});
 // Vista en vivo de la cuota. Si la persona toca "sin interés", deja de marcarse sola.
 document.addEventListener("input", (ev) => {
   const form = ev.target.form;
@@ -314,7 +328,6 @@ document.addEventListener("input", (ev) => {
   const { sinInteres, nombre, cuotas } = form.elements;
   if (ev.target === sinInteres) form.dataset.manual = "1";
   if (!form.dataset.manual) sinInteres.checked = sugerirSinInteres(nombre.value, Number(cuotas.value));
-  form.querySelectorAll("[data-clic=cuotas-rapidas]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.n === cuotas.value)));
   let c = null;
   try { c = bd.leerCompra({ ...campos(form), nombre: nombre.value || "Compra" }); } catch { /* faltan datos */ }
   document.getElementById("simulacion").innerHTML = String(v.simulacion(d, c));

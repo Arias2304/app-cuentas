@@ -246,7 +246,7 @@ export function formCompra(d, hoy, c) {
 <article class="form-compra"><form id="form-compra" data-enviar="compra" data-id="${c?.id ?? ""}" data-manual="${si(manual, "1")}" autocomplete="off">
   <label>Nombre <input name="nombre" value="${c?.nombre ?? ""}" maxlength="100" required></label>
   ${campoPesos("valor", "Valor total", c ? miles(c.valor) : "", OBLIGATORIO)}
-  <fieldset class="cuotas"><legend>Cuotas</legend><div class="rapidas">${CUOTAS_RAPIDAS.filter((n) => n <= dom.MAX_CUOTAS).map((n) => h`<button type="button" class="outline secondary" data-clic="cuotas-rapidas" data-n="${n}" aria-pressed="${String(n === cuotas)}">${n}</button>`)}</div>
+  <fieldset class="cuotas"><legend>Cuotas</legend>${rapidos("cuotas", CUOTAS_RAPIDAS.filter((n) => n <= dom.MAX_CUOTAS), cuotas)}
     <input type="number" inputmode="numeric" name="cuotas" value="${cuotas}" min="1" max="${dom.MAX_CUOTAS}" required aria-label="Número de cuotas"></fieldset>
   <div id="simulacion" aria-live="polite">${simulacion(d, c)}</div>
   <label>Fecha de compra <input type="date" name="fecha" value="${c?.fecha ?? hoy}" required></label>
@@ -263,53 +263,80 @@ export function simulacion(d, c) {
 }
 
 // --- Ahorros -----------------------------------------------------------------
-function barraAvance(a) {
-  const x = dom.avance(a);
-  return h`<progress class="${si(x >= 1, "cumplida")}" value="${x}" max="1" aria-label="Avance de ${a.objetivo}"></progress>
-<div><strong>${pesos(dom.ahorrado(a))}</strong> de ${pesos(a.valor)} (${porcentaje(x)}) ${x >= 1 && h`<span class="estado pagado">CUMPLIDO</span>`}</div>`;
-}
 const plazoVencido = (a, hoy) => dom.finAhorro(a) !== null && dom.finAhorro(a) < hoy && dom.faltaAhorrar(a) > 0;
+const redondo = (x) => Math.round(x);
+/** Botones que ponen un número en un campo (cuotas, meses) y recalculan la vista en vivo. */
+const rapidos = (campo, valores, actual) => h`<div class="rapidas">${valores.map((n) => h`<button type="button" class="outline secondary" data-clic="rapido" data-campo="${campo}" data-n="${n}" aria-pressed="${String(String(n) === String(actual ?? ""))}">${n}</button>`)}</div>`;
 
 export function ahorros(d, hoy) {
-  const estado = (a) => {
-    const prox = dom.proximoAporte(a, hoy), falta = dom.faltaAhorrar(a), fin = dom.finAhorro(a);
-    if (dom.esIdea(a)) return h`<small>Sin fecha: no afecta ningún mes</small>`;
-    if (plazoVencido(a, hoy)) return h`<small class="alerta">El plazo terminó y faltan ${pesos(falta)}: edítalo y dale más meses</small>`;
-    return prox ? h`<small>En ${nombreMes(prox.anio, prox.mes)} toca ${pesos(prox.planeado)} · termina ${fecha(fin)}</small>`
-      : h`<small>${falta > 0 && `Faltan ${pesos(falta)} · `}termina ${fecha(fin)}</small>`;
-  };
-  const ficha = (a) => h`<article><h3>${a.objetivo}</h3>${barraAvance(a)}${estado(a)}<div class="acciones"><a role="button" href="#/ahorros/${a.id}" aria-label="Aportar a ${a.objetivo}">Aportar</a>
-    <a role="button" class="outline" href="#/ahorros/${a.id}/editar" aria-label="Editar ${a.objetivo}">Editar</a></div></article>`;
+  const [an, me] = dom.partes(hoy);
   const programados = d.ahorros.filter((a) => !dom.esIdea(a)), ideas = d.ahorros.filter(dom.esIdea);
-  return h`<header class="titulo"><h1>${medalla("ahorros")}Ahorros</h1><div class="acciones"><a role="button" href="#/ahorros/nuevo">Nuevo ahorro</a></div></header>
-<h2>Programados</h2>${programados.length ? h`<div class="objetivos">${programados.map(ficha)}</div>` : h`<p class="sin-datos">No tienes ahorros programados.</p>`}
-${ideas.length > 0 && h`<h2>Ideas</h2><div class="objetivos">${ideas.map(ficha)}</div>`}`;
+  const llevas = programados.reduce((s, a) => s + dom.ahorrado(a), 0), meta = programados.reduce((s, a) => s + a.valor, 0);
+  const tocaHoy = dom.ahorrosDelMes(d.ahorros, an, me, hoy);
+  const linea = (a) => {
+    if (dom.esIdea(a)) return "Sin fecha: no afecta ningún mes";
+    if (dom.avance(a) >= 1) return `★ Cumplida · ${pesos(dom.ahorrado(a))}`;
+    if (plazoVencido(a, hoy)) return `El plazo terminó y faltan ${pesos(dom.faltaAhorrar(a))}`;
+    const prox = dom.proximoAporte(a, hoy), base = `${pesos(dom.ahorrado(a))} de ${pesos(a.valor)}`;
+    return prox ? `${base} · en ${MESES[prox.mes - 1]} toca ${pesos(prox.planeado)}` : base;
+  };
+  const ficha = (a) => {
+    const x = dom.avance(a), idea = dom.esIdea(a);
+    return h`<li><a href="#/ahorros/${a.id}" class="${si(idea, "idea", si(x >= 1, "cumplida", si(plazoVencido(a, hoy), "vencido")))}"><strong>${a.objetivo}</strong>${!idea && h`<span class="pct">${porcentaje(x)}</span>`}
+    ${!idea && h`<progress class="${si(x >= 1, "cumplida")}" value="${x}" max="1" aria-label="Avance de ${a.objetivo}"></progress>`}<small>${linea(a)}</small></a></li>`;
+  };
+  return h`<header class="titulo"><h1>${medalla("ahorros")}Ahorros</h1></header>
+${programados.length > 0 && h`<section class="franja"><div><small>Llevas ahorrado</small><strong>${pesos(llevas)}</strong><small>de ${pesos(meta)}</small></div>
+  <div><small>Este mes toca</small><strong>${pesos(tocaHoy)}</strong><small>${nombreMes(an, me)}</small></div></section>`}
+<div class="cabeza-lista"><h2>Programados</h2><a role="button" class="outline" href="#/ahorros/nuevo">+ Nuevo</a></div>
+${programados.length ? h`<ul class="lista ahorros">${programados.map(ficha)}</ul>` : h`<p class="sin-datos">No tienes ahorros programados.</p>`}
+${ideas.length > 0 && h`<h2>Ideas</h2><ul class="lista ahorros">${ideas.map(ficha)}</ul>`}`;
 }
 
 export function detalleAhorro(d, hoy, a) {
-  const prox = dom.proximoAporte(a, hoy), plan = dom.planAhorro(a, hoy), falta = dom.faltaAhorrar(a);
-  const aportes = [...a.aportes].sort((x, y) => y.fecha.localeCompare(x.fecha) || y.id - x.id);
-  const filaPlan = (x) => h`<tr><td>${nombreMes(x.anio, x.mes)}</td><td class="dinero">${pesos(x.planeado)}</td><td class="dinero">${x.aportado || x.cerrado ? pesos(x.aportado) : "—"}</td></tr>`;
-  const fila = (x) => h`<tr id="fap-${x.id}"><td>${fecha(x.fecha)}</td><td class="dinero"><input class="pesos" id="ap-${x.id}" inputmode="numeric" autocomplete="off" value="${miles(x.valor)}" aria-label="Valor del aporte del ${fecha(x.fecha)}" data-cambio="cambiar-aporte" data-id="${a.id}" data-n="${x.id}">
-    <button type="button" class="outline secondary quitar" data-clic="quitar-aporte" data-id="${a.id}" data-n="${x.id}" data-confirmar="¿Quitar el aporte de ${pesos(x.valor)} del ${fecha(x.fecha)}?" aria-label="Quitar el aporte del ${fecha(x.fecha)}">✕</button></td></tr>`;
-  return h`<p><a href="#/ahorros">← Todos los ahorros</a></p><header class="titulo"><h1>${a.objetivo}</h1><div class="acciones"><a role="button" class="outline" href="#/ahorros/${a.id}/editar">Editar</a>
-  <button class="outline peligro" data-clic="borrar-ahorro" data-id="${a.id}" data-confirmar="¿Eliminar «${a.objetivo}» y todos sus aportes? No se puede deshacer.">Eliminar</button></div></header>${AVISO}
-<div class="columnas"><article><h2>Aportes</h2><form id="form-aporte" data-enviar="aportar" data-id="${a.id}" autocomplete="off"><div class="grid">${campoPesos("valor", "Valor", "", OBLIGATORIO)}
-  <label>Fecha <input type="date" name="fecha" value="${hoy}" required></label></div><button>Registrar aporte</button></form>
-  ${aportes.length ? h`<table><tbody>${aportes.map(fila)}</tbody></table>` : h`<p class="sin-datos">Todavía no hay aportes.</p>`}</article>
-<article><h2>Avance</h2>${barraAvance(a)}<dl class="datos"><dt>Falta</dt><dd><strong>${pesos(falta)}</strong></dd>
-  ${dom.esIdea(a) ? h`<dt>Plazo</dt><dd>Sin definir</dd>` : h`${prox && h`<dt>Toca en ${nombreMes(prox.anio, prox.mes)}</dt><dd>${pesos(prox.planeado)}</dd>`}<dt>Empieza</dt><dd>${fecha(a.inicio)}</dd><dt>Termina</dt><dd>${fecha(dom.finAhorro(a))}</dd>`}</dl>
+  const prox = dom.proximoAporte(a, hoy), plan = dom.planAhorro(a, hoy), falta = dom.faltaAhorrar(a), x = dom.avance(a), fin = dom.finAhorro(a);
+  const mesHoy = hoy.slice(0, 7), cumplida = x >= 1;
+  const aportes = [...a.aportes].sort((p, q) => q.fecha.localeCompare(p.fecha) || q.id - p.id);
+  const filaPlan = (m) => {
+    const k = `${m.anio}-${String(m.mes).padStart(2, "0")}`, actual = k === mesHoy;
+    return h`<tr class="${si(m.aportado, "hecho", si(actual, "proxima"))}"><td>${nombreMes(m.anio, m.mes)}${actual && h`<small> · este mes</small>`}</td><td class="dinero">${pesos(m.planeado)}</td>
+      <td class="dinero">${m.aportado ? h`<span class="positivo">★ ${pesos(m.aportado)}</span>` : m.cerrado ? pesos(0) : "—"}</td></tr>`;
+  };
+  const fila = (p) => h`<li id="fap-${p.id}"><span>${fecha(p.fecha)}</span><input class="pesos" id="ap-${p.id}" inputmode="numeric" autocomplete="off" value="${miles(p.valor)}" aria-label="Valor del aporte del ${fecha(p.fecha)}" data-cambio="cambiar-aporte" data-id="${a.id}" data-n="${p.id}">
+    <button type="button" class="outline secondary quitar" data-clic="quitar-aporte" data-id="${a.id}" data-n="${p.id}" data-confirmar="¿Quitar el aporte de ${pesos(p.valor)} del ${fecha(p.fecha)}?" aria-label="Quitar el aporte del ${fecha(p.fecha)}">✕</button></li>`;
+  return h`<p><a href="#/ahorros">← Todos los ahorros</a></p><header class="titulo"><h1>${a.objetivo}</h1><div class="acciones"><a role="button" class="outline" href="#/ahorros/${a.id}/editar">Editar</a></div></header>${AVISO}
+<section class="balance-mes compra"><small>${cumplida ? "Meta" : "Te falta ahorrar"}</small>
+  <p class="cifra ${si(cumplida, "libre positivo")}"><strong>${cumplida ? "Cumplida" : pesos(falta)}</strong></p>
+  <p class="de">${pesos(dom.ahorrado(a))} de ${pesos(a.valor)} (${porcentaje(x)})${fin ? ` · termina el ${fecha(fin)}` : " · sin fecha: no afecta ningún mes"}</p>
+  <progress class="${si(cumplida, "cumplida")}" value="${x}" max="1" aria-label="Avance de ${a.objetivo}"></progress>
   ${plazoVencido(a, hoy) && h`<p class="aviso">El plazo terminó y faltan ${pesos(falta)}. Edita el ahorro y dale más meses.</p>`}
-  ${plan.length > 0 && h`<h3 class="sub">Plan mes a mes</h3><table><thead><tr><th>Mes</th><th class="dinero">Toca</th><th class="dinero">Aportado</th></tr></thead><tbody>${plan.map(filaPlan)}</tbody></table>
-  <p><small>Si un mes aportas menos o más, los siguientes se ajustan solos.</small></p>`}</article></div>`;
+  <form id="form-aporte" class="aporte-rapido" data-enviar="aportar" data-id="${a.id}" autocomplete="off">
+    <div class="en-linea">${campoPesos("valor", "Valor del aporte", prox ? miles(redondo(prox.planeado)) : "", OBLIGATORIO)}<button>Aportar</button></div>
+    <details class="otra-fecha"><summary>Otra fecha</summary><label>Fecha del aporte <input type="date" name="fecha" value="${hoy}" required></label></details></form></section>
+${plan.length > 0 && h`<article><h2>Plan mes a mes</h2><table><thead><tr><th>Mes</th><th class="dinero">Toca</th><th class="dinero">Aportado</th></tr></thead><tbody>${plan.map(filaPlan)}</tbody></table>
+  <p><small>Si un mes aportas menos o más, los siguientes se ajustan solos.</small></p></article>`}
+<article><h2>Aportes hechos</h2>${aportes.length ? h`<ul class="aportes">${aportes.map(fila)}</ul>` : h`<p class="sin-datos">Todavía no hay aportes.</p>`}</article>
+<article id="borrar"><details><summary>Eliminar este ahorro</summary><p>Se borran el ahorro y todos sus aportes. No se puede deshacer.</p>
+  <button class="outline peligro" data-clic="borrar-ahorro" data-id="${a.id}" data-confirmar="¿Eliminar «${a.objetivo}» y todos sus aportes? No se puede deshacer.">Eliminar ahorro</button></details></article>`;
+}
+
+/** El cálculo en vivo del formulario de ahorro. */
+export function simulacionAhorro(valor, inicio, meses) {
+  if (!(valor > 0) || !inicio || !(meses > 0)) return h`<p class="simulacion vacia">${valor > 0 ? "Pon la fecha de inicio y los meses para ver cuánto toca al mes. Sin ellos queda como idea." : "Escribe el valor para ver cuánto toca al mes."}</p>`;
+  const fin = dom.finAhorro({ inicio, meses });
+  const [a, m] = dom.partes(fin);
+  return h`<p class="simulacion"><strong>${pesos(valor / meses)} al mes</strong><small>${meses === 1 ? "1 mes" : `${meses} meses`} · termina en ${nombreMes(a, m)}</small></p>`;
 }
 
 export function formAhorro(a) {
   return h`<p><a href="${a ? `#/ahorros/${a.id}` : "#/ahorros"}">← Volver</a></p><header class="titulo"><h1>${si(a, "Editar ahorro", "Nuevo ahorro")}</h1></header>
-<article><form data-enviar="ahorro" data-id="${a?.id ?? ""}" autocomplete="off"><label>Objetivo <input name="objetivo" value="${a?.objetivo ?? ""}" maxlength="100" required placeholder="Un viaje, un curso…"></label>
+<article class="form-compra"><form id="form-ahorro" data-enviar="ahorro" data-id="${a?.id ?? ""}" autocomplete="off"><label>Objetivo <input name="objetivo" value="${a?.objetivo ?? ""}" maxlength="100" required placeholder="Un viaje, un curso…"></label>
   ${campoPesos("valor", "Valor objetivo", a ? miles(a.valor) : "", OBLIGATORIO)}
-  <div class="grid"><label>Fecha de inicio <input type="date" name="inicio" value="${a?.inicio ?? ""}"></label><label>Cantidad de meses <input type="number" inputmode="numeric" name="meses" value="${a?.meses ?? ""}" min="1" max="600"></label></div>
-  <p><small>Si dejas la fecha o los meses vacíos, queda como idea y no afecta ningún mes.</small></p>${AVISO}<button>Guardar</button></form></article>`;
+  <label>Fecha de inicio <input type="date" name="inicio" value="${a?.inicio ?? ""}"></label>
+  <fieldset class="cuotas"><legend>Cantidad de meses</legend>${rapidos("meses", [3, 6, 12, 24], a?.meses)}
+    <input type="number" inputmode="numeric" name="meses" value="${a?.meses ?? ""}" min="1" max="600" aria-label="Cantidad de meses"></fieldset>
+  <div id="simulacion-ahorro" aria-live="polite">${simulacionAhorro(a?.valor, a?.inicio, a?.meses)}</div>
+  ${AVISO}<button>Guardar</button></form></article>`;
 }
 
 // --- Proyección --------------------------------------------------------------
