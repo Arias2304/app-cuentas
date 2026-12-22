@@ -656,3 +656,10 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .grupo-compras .lista { margin-top: .4rem; }
 .grupo-compras .lista li:last-child { margin-bottom: 0; }
 .pestanas + .grupo-compras { margin-top: 1rem; }
+.pago-total { margin: .9rem 0 0; padding-top: .8rem; border-top: 1px solid var(--linea); }
+.pago-total p { margin: 0; }
+.pago-total p:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.pago-total p:first-child small { color: var(--lavanda); }
+.pago-total p:first-child strong { font-size: 1.25rem; white-space: nowrap; }
+.pago-total p + p { margin-top: .3rem; color: var(--lavanda); line-height: 1.35; }
+.pago-total p + p strong { color: var(--esmeralda); }

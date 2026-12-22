@@ -237,6 +237,8 @@ const sinInteresDe = (c, p) => c.cuotas > 1 && !dom.tasaCompra(c, p);
 
 export function tarjeta(d, hoy, filtro) {
   const p = d.conf, cupo = dom.cupo(d.compras, p, hoy), n = bd.vencidas(d, hoy), cobro = dom.proximoCobro(d.compras, p, hoy);
+  // Pago total: lo que falta de capital, sin los intereses de las cuotas que aún no llegan
+  const capital = Math.round(d.compras.reduce((s, c) => s + dom.saldoCapital(c, p), 0)), deudaTotal = Math.round(dom.deudaTotal(d.compras, p)), ahorro = deudaTotal - capital;
   if (!(filtro in FILTROS)) filtro = "activas";
   const lista = d.compras.filter((c) => filtro === "todas" || (dom.estado(c) === "PAGADO") === (filtro === "pagado"))
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
@@ -254,7 +256,10 @@ export function tarjeta(d, hoy, filtro) {
 <article class="cupo ${cupo.alerta}"><p class="cobro-tarjeta">${cobro.aPagar ? h`El ${fecha(cobro.fecha)} te cobran <strong>${pesos(cobro.aPagar)}</strong>` : h`No tienes cobros el ${fecha(cobro.fecha)}`}</p>
   <small>Puedes gastar</small><p class="disponible"><strong>${pesos(cupo.disponible)}</strong></p>
   <div class="energia"><progress value="${Math.round(cupo.utilizado)}" max="${cupo.total || 1}" aria-label="Cupo utilizado"></progress><span style="left:70%" aria-hidden="true"><small>70 %</small></span><span style="left:90%" aria-hidden="true"><small>90 %</small></span></div>
-  <p class="uso">Usado <strong>${pesos(cupo.utilizado)}</strong> de ${pesos(cupo.total)} (${porcentaje(cupo.porcentaje)}) · Deuda con intereses ${pesos(dom.deudaTotal(d.compras, p))}</p>
+  <p class="uso">Usado <strong>${pesos(cupo.utilizado)}</strong> de ${pesos(cupo.total)} (${porcentaje(cupo.porcentaje)})</p>
+  ${capital > 0 && h`<div class="pago-total"><p><small>Pago total para dejarla en $ 0</small><strong>${pesos(capital)}</strong></p>
+    <p><small>${ahorro >= 1 ? h`Si sigues en cuotas pagarás ${pesos(deudaTotal)}. Pagando todo hoy te ahorras <strong>${pesos(ahorro)}</strong> en intereses.` : "Tus compras pendientes no tienen intereses: pagarlas antes no te ahorra nada."}
+    Es un cálculo aproximado; el valor exacto sale en el extracto o en la app del banco.</small></p></div>`}
   ${cupo.alerta && h`<div class="alerta"><strong>${si(cupo.alerta === "alta", "Cuidado: pasaste del 90 % del cupo", "Ojo: pasaste del 70 % del cupo")}</strong></div>`}</article>
 ${n > 0 && h`<div class="nota"><p>${n === 1 ? "Tienes 1 cuota vencida sin marcar como pagada." : `Tienes ${n} cuotas vencidas sin marcar como pagadas.`}</p><button class="outline" data-clic="vencidas" data-confirmar="¿Registrar como pagadas ${n} cuota(s) vencida(s)?">Marcar como pagadas</button></div>`}
 <div class="cabeza-lista"><h2>Compras</h2><a role="button" class="outline" href="#/tarjeta/nueva">+ Nueva</a></div>
@@ -269,7 +274,7 @@ export function detalleCompra(d, hoy, c) {
   const deuda = dom.deuda(c, p), pagada = c.pagos.length >= c.cuotas, ultimo = fecha(dom.fechaCuota(c, c.cuotas, p));
   const proxima = Array.from({ length: c.cuotas }, (_, i) => i + 1).find((n) => !pagos.has(n) && dom.fechaCuota(c, n, p) >= hoy);
   const mas = [["Valor de la compra", pesos(c.valor)], ["Fecha de compra", fecha(c.fecha)], ["Primer pago", fecha(dom.fechaCuota(c, 1, p))], ["Último pago", ultimo],
-    ["Total que pagarás", pesos(cuota * c.cuotas)], ["Saldo de capital", pesos(dom.saldoCapital(c, p))]];
+    ["Total que pagarás", pesos(cuota * c.cuotas)], ["Para pagarla toda hoy", pesos(dom.saldoCapital(c, p))]];
   const fila = (_, i) => {
     const n = i + 1, f = dom.fechaCuota(c, n, p), pago = pagos.get(n), vencida = !pago && f < hoy;
     return h`<tr class="${si(pago, "hecho", si(vencida, "vencida", si(n === proxima, "proxima")))}"><td><label><input type="checkbox" id="cuota-${n}" autocomplete="off"${marcado(pago)} data-cambio="cuota" data-id="${c.id}" data-n="${n}" data-desmarcar="¿Quitar el pago de la cuota ${n}?"><span class="nombre">Cuota ${n}</span></label><small>${fecha(f)}${si(vencida, " · vencida", si(n === proxima, " · próxima"))}</small></td>
