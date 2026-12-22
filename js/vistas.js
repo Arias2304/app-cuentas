@@ -198,6 +198,11 @@ export function tarjeta(d, hoy, filtro) {
   if (!(filtro in FILTROS)) filtro = "activas";
   const lista = d.compras.filter((c) => filtro === "todas" || (dom.estado(c) === "PAGADO") === (filtro === "pagado"))
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
+  // Las de varias cuotas arriba y abiertas; las de una cuota aparte, cerradas, para que la lista no se alargue
+  const aCuotas = lista.filter((c) => c.cuotas > 1), unaCuota = lista.filter((c) => c.cuotas === 1);
+  const alMes = aCuotas.filter((c) => c.pagos.length < c.cuotas).reduce((s, c) => s + dom.cuotaMensual(c, p), 0);
+  const grupos = [["cuotas", "A cuotas", "flecha", aCuotas, alMes ? `${pesos(alMes)} al mes` : "", true],
+    ["una", "De una cuota", "destello", unaCuota, pesos(unaCuota.reduce((s, c) => s + c.valor, 0)), false]];
   const compra = (c) => {
     const pagada = c.pagos.length >= c.cuotas;
     return h`<li><a href="#/tarjeta/${c.id}"><span class="nombre-compra"><strong>${c.nombre}</strong>${sinInteresDe(c, p) && h`<span class="etiqueta">sin interés</span>`}</span><strong>${pesos(dom.cuotaMensual(c, p))}</strong>
@@ -212,7 +217,9 @@ export function tarjeta(d, hoy, filtro) {
 ${n > 0 && h`<div class="nota"><p>${n === 1 ? "Tienes 1 cuota vencida sin marcar como pagada." : `Tienes ${n} cuotas vencidas sin marcar como pagadas.`}</p><button class="outline" data-clic="vencidas" data-confirmar="¿Registrar como pagadas ${n} cuota(s) vencida(s)?">Marcar como pagadas</button></div>`}
 <div class="cabeza-lista"><h2>Compras</h2><a role="button" class="outline" href="#/tarjeta/nueva">+ Nueva</a></div>
 <nav class="pestanas" aria-label="Qué compras ver">${Object.entries(FILTROS).map(([k, t]) => h`<a href="#/tarjeta/ver/${k}"${si(k === filtro, h` aria-current="true"`)}>${t}</a>`)}</nav>
-${lista.length ? h`<ul class="lista compras">${lista.map(compra)}</ul>` : h`<p class="sin-datos">No hay compras en esta lista.</p>`}`;
+${lista.length ? grupos.map(([k, nombre, icono, cs, total, abierta]) => cs.length > 0 && h`<details class="desplegable grupo-compras" id="g-${k}-${filtro}"${si(abierta, h` data-abierta`)}>
+  ${h`<summary>${emblema(icono)}<h2>${nombre}</h2><small>${cs.length === 1 ? "1 compra" : `${cs.length} compras`}</small><strong>${total}</strong></summary>`}<ul class="lista compras">${cs.map(compra)}</ul></details>`)
+  : h`<p class="sin-datos">No hay compras en esta lista.</p>`}`;
 }
 
 export function detalleCompra(d, hoy, c) {

@@ -607,3 +607,6 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
   .puertas .puerta:is(:hover, :focus-visible) img { transform: none; }
 }
 .balance-mes.compra > progress { margin: .6rem 0 0; }
+.grupo-compras .lista { margin-top: .4rem; }
+.grupo-compras .lista li:last-child { margin-bottom: 0; }
+.pestanas + .grupo-compras { margin-top: 1rem; }

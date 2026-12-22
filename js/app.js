@@ -94,6 +94,8 @@ function actualizar(viejo, nuevo) {
 }
 
 const abiertas = new Set(JSON.parse(sessionStorage.getItem("abiertas") || "[]"));
+// Las que empiezan abiertas (data-abierta) se recuerdan al revés: cuáles cerró la persona
+const cerradas = new Set(JSON.parse(sessionStorage.getItem("cerradas") || "[]"));
 function pintar(entera = true) {
   const [seccion, html] = vista();
   menu.hidden = !d;
@@ -101,15 +103,17 @@ function pintar(entera = true) {
   ponerTema(d?.tema ?? temaBienvenida);
   if (entera) principal.innerHTML = String(html);
   else { const t = document.createElement("main"); t.innerHTML = String(html); actualizar(principal, t); }
-  principal.querySelectorAll("details.desplegable").forEach((x) => { if (abiertas.has(x.id)) x.open = true; });
+  principal.querySelectorAll("details.desplegable").forEach((x) => { x.open = "abierta" in x.dataset ? !cerradas.has(x.id) : abiertas.has(x.id); });
   const titulo = principal.querySelector("h1")?.textContent;
   document.title = titulo && seccion !== "inicio" ? `${titulo} · Cuentas` : "Cuentas";
   if (danado) avisar("No se pudieron leer las cuentas guardadas en este dispositivo. No se ha borrado nada: recupera tu última copia.");
 }
 document.addEventListener("toggle", (e) => {
   if (!e.target.matches?.("details.desplegable") || !e.target.isConnected) return;
-  if (e.target.open) abiertas.add(e.target.id); else abiertas.delete(e.target.id);
+  const x = e.target, [lista, abrir] = "abierta" in x.dataset ? [cerradas, !x.open] : [abiertas, x.open];
+  if (abrir) lista.add(x.id); else lista.delete(x.id);
   sessionStorage.setItem("abiertas", JSON.stringify([...abiertas]));
+  sessionStorage.setItem("cerradas", JSON.stringify([...cerradas]));
 }, true);
 
 function navegar() {
