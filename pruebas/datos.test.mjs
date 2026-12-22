@@ -181,14 +181,26 @@ test("día a día: va en el mes de su fecha, se corrige y se borra", () => {
   assert.equal(b.panel(d, 2027, 1, HOY).gastosExtra.length, 0);
 });
 
-test("las copias de la versión 2 reciben fecha y categoría en los extras", () => {
+test("las copias de la versión 2 y 3 dejan sin día los extras que no lo tenían", () => {
   const d = listo();
   b.agregarExtra(d, 2026, 12, { tipo: "gasto", nombre: "Regalo", valor: "50.000" });
   const vieja = structuredClone(d);
   vieja.version = 2;
   for (const x of vieja.meses["2026-12"].extras) { delete x.fecha; delete x.cat; }
   assert.deepEqual(b.leerCopia(JSON.stringify(vieja)), d);
-  assert.deepEqual(d.meses["2026-12"].extras[0], { id: d.meses["2026-12"].extras[0].id, tipo: "gasto", nombre: "Regalo", valor: 50000, fecha: "2026-12-01", cat: "otro" });
+  assert.deepEqual(d.meses["2026-12"].extras[0], { id: d.meses["2026-12"].extras[0].id, tipo: "gasto", nombre: "Regalo", valor: 50000, fecha: null, cat: "otro" });
+  // en la versión 3 se les había puesto el día 1; los anotados con su día y categoría se conservan
+  b.anotar(d, null, { tipo: "gasto", valor: "9.000", cat: "comida", fecha: "2026-12-01" });
+  const v3 = structuredClone(d);
+  v3.version = 3;
+  v3.meses["2026-12"].extras[0].fecha = "2026-12-01";
+  assert.deepEqual(b.leerCopia(JSON.stringify(v3)), d);
+  // corregir uno sin día sin tocar la fecha lo deja sin día; cambiarla le pone su día
+  const n = d.meses["2026-12"].extras[0].id;
+  b.anotar(d, n, { tipo: "gasto", valor: "60.000", cat: "otro", nota: "Regalo", fecha: "2026-12-01", sinDia: "2026-12" });
+  assert.equal(d.meses["2026-12"].extras.find((x) => x.id === n).fecha, null);
+  b.anotar(d, n, { tipo: "gasto", valor: "60.000", cat: "otro", nota: "Regalo", fecha: "2026-12-03", sinDia: "2026-12" });
+  assert.equal(d.meses["2026-12"].extras.find((x) => x.id === n).fecha, "2026-12-03");
 });
 
 test("las copias de la versión 1 se convierten", () => {
@@ -209,7 +221,7 @@ test("la copia se restaura igual y rechaza archivos dañados", () => {
   b.guardarAhorro(d, null, { objetivo: "Viaje", valor: "100" });
   assert.deepEqual(b.leerCopia(JSON.stringify(d)), d);
   const malas = [(x) => { x.compras[0].valor = "<b>"; }, (x) => { x.compras[0].pagos.push(x.compras[0].pagos[0]); }, (x) => { x.meses["2026-13"] = {}; },
-    (x) => { x.meses["2026-12"].mov[99] = 1; }, (x) => { x.categorias = null; }, (x) => { delete x.conf; }, (x) => { x.ahorros = [null]; }, (x) => { x.version = 4; }, (x) => { x.meses["2026-12"].extras = [{ id: 50, tipo: "gasto", nombre: "", valor: 1, fecha: "2026-12-01", cat: "joyas" }]; }];
+    (x) => { x.meses["2026-12"].mov[99] = 1; }, (x) => { x.categorias = null; }, (x) => { delete x.conf; }, (x) => { x.ahorros = [null]; }, (x) => { x.version = 5; }, (x) => { x.meses["2026-12"].extras = [{ id: 50, tipo: "gasto", nombre: "", valor: 1, fecha: "2026-12-01", cat: "joyas" }]; }];
   for (const romper of malas) { const x = structuredClone(d); romper(x); assert.throws(() => b.leerCopia(JSON.stringify(x)), (e) => e.constructor.name === "Aviso"); }
   for (const t of ["", "null", "[]", "{}"]) assert.throws(() => b.leerCopia(t));
 });

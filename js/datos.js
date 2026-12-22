@@ -3,7 +3,7 @@
 import * as dom from "./dominio.js";
 import { Aviso, fecha, leerFecha, leerPesos, nombreMes, redondear } from "./formato.js";
 
-export const VERSION = 3; // 2: conf.pagos en lugar de diaSalario y usoSalario; fechas en cada mes; pago en cada categoría. 3: fecha y categoría en los extras
+export const VERSION = 4; // 2: conf.pagos en lugar de diaSalario y usoSalario; fechas en cada mes; pago en cada categoría. 3: fecha y categoría en los extras. 4: fecha null si no se sabe el día
 export const TIPOS = { ingreso: "Ingreso", gasto_fijo: "Gasto fijo" };
 export const TEMAS = { "mascotas-todos": "La manada", "mascotas-gatos": "Gatos", "mascotas-perro": "Pincher", dulce: "Dulce", "dulce-noche": "Dulce noche", neon: "Costa Neón" };
 const CONF = { tasa: 0.02, cuotaManejo: 0, cupo: 0, diaCorte: 15, diaPago: 30, conTarjeta: false };
@@ -105,7 +105,7 @@ export function guardarMovimiento(d, anio, mes, cat, valor) {
 }
 export function agregarExtra(d, anio, mes, { tipo, nombre, valor }) {
   elMes(d, anio, mes).extras.push({ id: id(d), tipo: tipo === "ingreso" ? "ingreso" : "gasto",
-    nombre: texto(nombre, "Escribe un nombre", 50), valor: pesosDe(valor, "Escribe el valor"), fecha: `${dom.clave(anio, mes)}-01`, cat: "otro" });
+    nombre: texto(nombre, "Escribe un nombre", 50), valor: pesosDe(valor, "Escribe el valor"), fecha: null, cat: "otro" });
 }
 
 // --- Día a día: lo que se gasta o llega una sola vez, con su fecha y categoría ---
@@ -119,10 +119,12 @@ function buscarAnotado(d, cual) {
   return exigir(null);
 }
 /** Anota (o corrige) un gasto o ingreso del día a día. Va en el mes de su fecha, que se crea si no existe. */
-export function anotar(d, cual, { tipo, valor, cat, nota, fecha }) {
+export function anotar(d, cual, { tipo, valor, cat, nota, fecha, sinDia }) {
   tipo = tipo === "ingreso" ? "ingreso" : "gasto";
   const f = fechaDe(fecha, "Escribe una fecha válida"), [anio, mes] = dom.partes(f);
-  const datos = { tipo, nombre: String(nota ?? "").trim().slice(0, 50), valor: pesosDe(valor, "Escribe el valor"), fecha: f,
+  // uno sin día que se corrige sin tocar la fecha (la hoja muestra el día 1 de su mes) sigue sin día
+  const queda = cual && sinDia && f === `${sinDia}-01` ? null : f;
+  const datos = { tipo, nombre: String(nota ?? "").trim().slice(0, 50), valor: pesosDe(valor, "Escribe el valor"), fecha: queda,
     cat: Object.hasOwn(CATEGORIAS_DIA[tipo], cat) ? cat : "otro" };
   let x = { id: 0 };
   if (cual) { const [fila, viejo] = buscarAnotado(d, cual); quitar(fila.extras, viejo); x = viejo; } else x.id = id(d);
@@ -395,7 +397,7 @@ export function leerCopia(contenido) {
   const fo = (v) => (v ? f(v) : null);
   const b = (v) => (typeof v === "boolean" ? v : mal());
   const de = (v, opciones) => (opciones.includes(v) ? v : mal());
-  if (![1, 2, VERSION].includes(x?.version) || !x.conf || !x.meses || typeof x.meses !== "object") mal();
+  if (![1, 2, 3, VERSION].includes(x?.version) || !x.conf || !x.meses || typeof x.meses !== "object") mal();
   if (x.version === 1) x = deVersion1(x, mal);
   const c = x.conf;
   if (!(typeof c.tasa === "number" && c.tasa >= 0 && c.tasa < 1)) mal();
@@ -408,8 +410,10 @@ export function leerCopia(contenido) {
     meses: Object.fromEntries(Object.entries(x.meses).map(([k, y]) => [/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && y ? k : mal(), {
       fechas: Array.isArray(y.fechas) ? y.fechas.map((z) => fo(z) ?? "") : mal(), mov: Object.fromEntries(Object.entries(y.mov ?? mal()).map(([cat, v]) => [n(Number(cat), 1), n(v)])),
       extras: lista(y.extras, (z) => {
-        const tipo = de(z.tipo, ["ingreso", "gasto"]); // antes de la versión 3 no tenían fecha ni categoría
-        return { id: n(z.id, 1), tipo, nombre: t(z.nombre), valor: n(z.valor), fecha: z.fecha === undefined ? `${k}-01` : f(z.fecha), cat: de(z.cat ?? "otro", Object.keys(CATEGORIAS_DIA[tipo])) };
+        const tipo = de(z.tipo, ["ingreso", "gasto"]), cat = de(z.cat ?? "otro", Object.keys(CATEGORIAS_DIA[tipo]));
+        // antes de la versión 3 no tenían fecha; en la 3 se les puso el día 1 de su mes (con «otro»): no se sabe el día
+        const sinDia = z.fecha == null || (x.version === 3 && cat === "otro" && z.fecha === `${k}-01`);
+        return { id: n(z.id, 1), tipo, nombre: t(z.nombre), valor: n(z.valor), fecha: sinDia ? null : f(z.fecha), cat };
       }) }])),
     compras: lista(x.compras, (y) => ({ id: n(y.id, 1), nombre: t(y.nombre), valor: n(y.valor), cuotas: n(y.cuotas, 1, dom.MAX_CUOTAS), fecha: f(y.fecha), sinInteres: b(y.sinInteres), notas: t(y.notas, 5000),
       pagos: lista(y.pagos, (z) => ({ n: n(z.n, 1, y.cuotas), fecha: f(z.fecha), valor: n(z.valor) })) })),

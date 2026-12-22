@@ -99,7 +99,6 @@ const cerradas = new Set(JSON.parse(sessionStorage.getItem("cerradas") || "[]"))
 function pintar(entera = true) {
   const [seccion, html] = vista();
   menu.hidden = !d;
-  botonAnotar.hidden = !d;
   menu.innerHTML = d ? String(v.menu(d, seccion)) : "";
   ponerTema(d?.tema ?? temaBienvenida);
   if (entera) principal.innerHTML = String(html);
@@ -150,14 +149,18 @@ const enMes = (f, ...x) => cambiar((c) => f(c, ...mesVisto(), ...x));
 const campos = (form, boton) => Object.fromEntries(boton?.name ? new FormData(form, boton) : new FormData(form));
 
 // --- Hoja para anotar gastos e ingresos del día a día ------------------------
-const hoja = document.getElementById("hoja"), botonAnotar = document.getElementById("boton-anotar");
+const hoja = document.getElementById("hoja");
 function abrirHoja(fecha, x = null, cat = null) {
   hoja.innerHTML = String(v.hojaAnotar(fecha, hoy, x, cat));
   if (!hoja.open) hoja.showModal();
   hoja.querySelector("[name=valor]").focus();
 }
 hoja.addEventListener("click", (e) => { if (e.target === hoja) hoja.close(); }); // tocar fuera la cierra
-const anotado = (n) => Object.values(d.meses).flatMap((x) => x.extras).find((x) => x.id === Number(n));
+/** Lo anotado con ese id y su mes: si no tiene día, la hoja muestra el día 1 de su mes. */
+function anotado(n) {
+  for (const [k, fila] of Object.entries(d.meses)) { const x = fila.extras.find((y) => y.id === Number(n)); if (x) return [x, x.fecha ?? `${k}-01`]; }
+  return [];
+}
 
 const CAMBIOS = { // al modificar un campo
   movimiento: (e) => enMes(bd.guardarMovimiento, e.dataset.id, e.value),
@@ -249,7 +252,7 @@ const CLICS = { // al tocar un botón
   "eliminar-cambio": (e) => cambiar((c) => bd.eliminarCambio(c, e.dataset.id)),
   vencidas: () => cambiar((c) => bd.pagarVencidas(c, hoy)),
   anotar: (e) => { abrirHoja(e.dataset.fecha || v.fechaParaAnotar(hoy, ...mesVisto()), null, e.dataset.cat); return false; },
-  "editar-anotado": (e) => { const x = anotado(e.dataset.id); if (x) abrirHoja(x.fecha, x); return false; },
+  "editar-anotado": (e) => { const [x, f] = anotado(e.dataset.id); if (x) abrirHoja(f, x); return false; },
   "cerrar-hoja": () => { hoja.close(); return false; },
   "eliminar-anotado": (e) => { cambiar((c) => bd.eliminarAnotado(c, e.dataset.id)); hoja.close(); },
   rapido: (e) => { // pone el número (cuotas, meses) y recalcula la vista en vivo
