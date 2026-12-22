@@ -188,59 +188,78 @@ ${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos n
 
 // --- Tarjeta -----------------------------------------------------------------
 const FILTROS = { activas: "Activas", todas: "Todas", pagado: "Pagadas" };
-const insignia = (c) => h`<span class="estado ${dom.estado(c).toLowerCase().replace(" ", "-")}">${dom.estado(c)}</span>`;
+const mesCorto = (f) => { const [a, m] = dom.partes(f); return `${MESES[m - 1].slice(0, 3)} ${a}`; };
+/** Una casilla por cuota; llenas las pagadas. */
+const barraCuotas = (c) => h`<span class="barra-cuotas${si(c.cuotas > 12, " muchas")}" aria-hidden="true">${Array.from({ length: c.cuotas }, (_, i) => h`<i class="${si(i < c.pagos.length, "hecha")}"></i>`)}</span>`;
+const sinInteresDe = (c, p) => c.cuotas > 1 && !dom.tasaCompra(c, p);
 
 export function tarjeta(d, hoy, filtro) {
-  const p = d.conf, cupo = dom.cupo(d.compras, p, hoy), n = bd.vencidas(d, hoy);
+  const p = d.conf, cupo = dom.cupo(d.compras, p, hoy), n = bd.vencidas(d, hoy), cobro = dom.proximoCobro(d.compras, p, hoy);
   if (!(filtro in FILTROS)) filtro = "activas";
   const lista = d.compras.filter((c) => filtro === "todas" || (dom.estado(c) === "PAGADO") === (filtro === "pagado"))
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
-  return h`<header class="titulo"><h1>${medalla("tarjeta")}Tarjeta de crédito</h1><div class="acciones">
-  <a role="button" href="#/tarjeta/nueva">Nueva compra</a></div></header>${AVISO}
-<article class="cupo ${cupo.alerta}"><small>Puedes gastar</small><p class="disponible"><strong>${pesos(cupo.disponible)}</strong></p>
-  <div class="energia"><progress value="${Math.round(cupo.utilizado)}" max="${cupo.total || 1}" aria-label="Cupo utilizado"></progress><span style="left:70%" aria-hidden="true"><small>70</small></span><span style="left:90%" aria-hidden="true"><small>90</small></span></div>
-  <p class="uso">Usado <strong>${pesos(cupo.utilizado)}</strong> de ${pesos(cupo.total)} (${porcentaje(cupo.porcentaje)})<br>Deuda con intereses: ${pesos(dom.deudaTotal(d.compras, p))}</p>
+  const compra = (c) => {
+    const pagada = c.pagos.length >= c.cuotas;
+    return h`<li><a href="#/tarjeta/${c.id}"><span class="nombre-compra"><strong>${c.nombre}</strong>${sinInteresDe(c, p) && h`<span class="etiqueta">sin interés</span>`}</span><strong>${pesos(dom.cuotaMensual(c, p))}</strong>
+    <span class="avance">${barraCuotas(c)}<small>${pagada ? "★ Pagada" : `${c.pagos.length} de ${c.cuotas} · termina ${mesCorto(dom.fechaCuota(c, c.cuotas, p))}`}</small></span></a></li>`;
+  };
+  return h`<header class="titulo"><h1>${medalla("tarjeta")}Tarjeta de crédito</h1></header>${AVISO}
+<article class="cupo ${cupo.alerta}"><p class="cobro-tarjeta">${cobro.aPagar ? h`El ${fecha(cobro.fecha)} te cobran <strong>${pesos(cobro.aPagar)}</strong>` : h`No tienes cobros el ${fecha(cobro.fecha)}`}</p>
+  <small>Puedes gastar</small><p class="disponible"><strong>${pesos(cupo.disponible)}</strong></p>
+  <div class="energia"><progress value="${Math.round(cupo.utilizado)}" max="${cupo.total || 1}" aria-label="Cupo utilizado"></progress><span style="left:70%" aria-hidden="true"><small>70 %</small></span><span style="left:90%" aria-hidden="true"><small>90 %</small></span></div>
+  <p class="uso">Usado <strong>${pesos(cupo.utilizado)}</strong> de ${pesos(cupo.total)} (${porcentaje(cupo.porcentaje)}) · Deuda con intereses ${pesos(dom.deudaTotal(d.compras, p))}</p>
   ${cupo.alerta && h`<div class="alerta"><strong>${si(cupo.alerta === "alta", "Cuidado: pasaste del 90 % del cupo", "Ojo: pasaste del 70 % del cupo")}</strong></div>`}</article>
 ${n > 0 && h`<div class="nota"><p>${n === 1 ? "Tienes 1 cuota vencida sin marcar como pagada." : `Tienes ${n} cuotas vencidas sin marcar como pagadas.`}</p><button class="outline" data-clic="vencidas" data-confirmar="¿Registrar como pagadas ${n} cuota(s) vencida(s)?">Marcar como pagadas</button></div>`}
-<h2 class="aparte">Compras</h2><div class="filtros">${Object.entries(FILTROS).map(([k, t]) => h`<a href="#/tarjeta/ver/${k}"${si(k === filtro, h` aria-current="true"`)}>${t}</a>`)}</div>
-${lista.length ? h`<ul class="lista">${lista.map((c) => h`<li><a href="#/tarjeta/${c.id}"><span><strong>${c.nombre}</strong><small>${fecha(c.fecha)} · ${pesos(c.valor)}</small><small>termina el ${fecha(dom.fechaCuota(c, c.cuotas, p))}</small></span>
-  <span class="derecha"><strong>${pesos(dom.cuotaMensual(c, p))}</strong><small>${c.pagos.length} de ${c.cuotas} cuotas</small>${insignia(c)}</span></a></li>`)}</ul>` : h`<p class="sin-datos">No hay compras en esta lista.</p>`}`;
+<div class="cabeza-lista"><h2>Compras</h2><a role="button" class="outline" href="#/tarjeta/nueva">+ Nueva</a></div>
+<nav class="pestanas" aria-label="Qué compras ver">${Object.entries(FILTROS).map(([k, t]) => h`<a href="#/tarjeta/ver/${k}"${si(k === filtro, h` aria-current="true"`)}>${t}</a>`)}</nav>
+${lista.length ? h`<ul class="lista compras">${lista.map(compra)}</ul>` : h`<p class="sin-datos">No hay compras en esta lista.</p>`}`;
 }
 
 export function detalleCompra(d, hoy, c) {
-  const p = d.conf, tasa = dom.tasaCompra(c, p), pagos = new Map(c.pagos.map((x) => [x.n, x]));
-  const datos = [["Valor de la compra", pesos(c.valor)], ["Fecha de compra", fecha(c.fecha)], ["Cuota mensual", pesos(dom.cuotaMensual(c, p))],
-    ["Interés mensual", tasa ? porcentaje(tasa, 2) : "Sin interés"], ["Costo en intereses", pesos(dom.costoIntereses(c, p))],
-    ["Primer pago", fecha(dom.fechaCuota(c, 1, p))], ["Último pago", fecha(dom.fechaCuota(c, c.cuotas, p))], ["Cuotas pagadas", `${c.pagos.length} de ${c.cuotas}`],
-    ["Deuda pendiente", pesos(dom.deuda(c, p))], ["Saldo de capital", pesos(dom.saldoCapital(c, p))]];
+  const p = d.conf, tasa = dom.tasaCompra(c, p), pagos = new Map(c.pagos.map((x) => [x.n, x])), cuota = dom.cuotaMensual(c, p);
+  const deuda = dom.deuda(c, p), pagada = c.pagos.length >= c.cuotas, ultimo = fecha(dom.fechaCuota(c, c.cuotas, p));
+  const proxima = Array.from({ length: c.cuotas }, (_, i) => i + 1).find((n) => !pagos.has(n) && dom.fechaCuota(c, n, p) >= hoy);
+  const mas = [["Valor de la compra", pesos(c.valor)], ["Fecha de compra", fecha(c.fecha)], ["Primer pago", fecha(dom.fechaCuota(c, 1, p))], ["Último pago", ultimo],
+    ["Total que pagarás", pesos(cuota * c.cuotas)], ["Saldo de capital", pesos(dom.saldoCapital(c, p))]];
   const fila = (_, i) => {
     const n = i + 1, f = dom.fechaCuota(c, n, p), pago = pagos.get(n), vencida = !pago && f < hoy;
-    return h`<tr class="${si(pago, "hecho", si(vencida, "vencida"))}"><td><label><input type="checkbox" id="cuota-${n}" autocomplete="off"${marcado(pago)} data-cambio="cuota" data-id="${c.id}" data-n="${n}" data-desmarcar="¿Quitar el pago de la cuota ${n}?"><span class="nombre">Cuota ${n}</span></label><small>${fecha(f)}${si(vencida, " · vencida")}</small></td>
-      <td class="dinero">${pago ? h`<input class="pesos" id="valor-${n}" inputmode="numeric" autocomplete="off" aria-label="Valor pagado de la cuota ${n}" value="${miles(pago.valor)}" data-cambio="valor-pagado" data-id="${c.id}" data-n="${n}">` : pesos(dom.cuotaMensual(c, p))}</td></tr>`;
+    return h`<tr class="${si(pago, "hecho", si(vencida, "vencida", si(n === proxima, "proxima")))}"><td><label><input type="checkbox" id="cuota-${n}" autocomplete="off"${marcado(pago)} data-cambio="cuota" data-id="${c.id}" data-n="${n}" data-desmarcar="¿Quitar el pago de la cuota ${n}?"><span class="nombre">Cuota ${n}</span></label><small>${fecha(f)}${si(vencida, " · vencida", si(n === proxima, " · próxima"))}</small></td>
+      <td class="dinero">${pago ? h`<input class="pesos" id="valor-${n}" inputmode="numeric" autocomplete="off" aria-label="Valor pagado de la cuota ${n}" value="${miles(pago.valor)}" data-cambio="valor-pagado" data-id="${c.id}" data-n="${n}">` : pesos(cuota)}</td></tr>`;
   };
-  return h`<p><a href="#/tarjeta">← Todas las compras</a></p><header class="titulo"><h1>${c.nombre}</h1><div class="acciones"><a role="button" class="outline" href="#/tarjeta/${c.id}/editar">Editar</a>
-  <button class="outline peligro" data-clic="borrar-compra" data-id="${c.id}" data-confirmar="¿Borrar «${c.nombre}» y todos sus pagos? No se puede deshacer.">Borrar</button></div></header>${AVISO}
-<div class="columnas"><article><h2>Resumen ${insignia(c)}</h2><dl class="datos">${datos.map(([k, v]) => h`<dt>${k}</dt><dd>${v}</dd>`)}</dl>${c.notas && h`<p><small>${c.notas}</small></p>`}</article>
-<article><h2>Plan de cuotas</h2><table><tbody>${Array.from({ length: c.cuotas }, fila)}</tbody></table></article></div>`;
+  return h`<p><a href="#/tarjeta">← Todas las compras</a></p><header class="titulo"><h1>${c.nombre}</h1><div class="acciones"><a role="button" class="outline" href="#/tarjeta/${c.id}/editar">Editar</a></div></header>${AVISO}
+<section class="balance-mes compra"><small>${pagada ? "Esta compra ya está" : "Te falta pagar"}</small>
+  <p class="cifra ${si(pagada, "libre positivo")}"><strong>${pagada ? "Pagada" : pesos(deuda)}</strong></p>
+  <p class="de">${pagada ? `La última cuota fue el ${ultimo}` : `Termina el ${ultimo}`}</p>
+  <div class="avance">${barraCuotas(c)}<small>${c.pagos.length} de ${c.cuotas} cuotas pagadas</small></div>
+  <div class="partes"><div class="parte"><small>Cuota mensual</small><strong>${pesos(cuota)}</strong></div><div class="parte"><small>Interés</small><strong>${tasa ? `${porcentaje(tasa, 2)} al mes` : "Sin interés"}</strong></div>
+  <div class="parte"><small>Intereses en total</small><strong>${pesos(dom.costoIntereses(c, p))}</strong></div></div>
+  <details class="mas-datos"><summary>Más datos</summary><dl class="datos">${mas.map(([k, v]) => h`<dt>${k}</dt><dd>${v}</dd>`)}</dl>${c.notas && h`<p><small>${c.notas}</small></p>`}</details></section>
+<article><h2>Plan de cuotas</h2><table><tbody>${Array.from({ length: c.cuotas }, fila)}</tbody></table></article>
+<article id="borrar"><details><summary>Borrar esta compra</summary><p>Se borran la compra y todos sus pagos. No se puede deshacer.</p>
+  <button class="outline peligro" data-clic="borrar-compra" data-id="${c.id}" data-confirmar="¿Borrar «${c.nombre}» y todos sus pagos? No se puede deshacer.">Borrar compra</button></details></article>`;
 }
 
+const CUOTAS_RAPIDAS = [1, 3, 6, 12, 24, 36];
 export function formCompra(d, hoy, c) {
-  const manual = c && c.sinInteres !== dom.sugerirSinInteres(c.nombre, c.cuotas);
+  const manual = c && c.sinInteres !== dom.sugerirSinInteres(c.nombre, c.cuotas), cuotas = c?.cuotas ?? 1;
   return h`<p><a href="${c ? `#/tarjeta/${c.id}` : "#/tarjeta"}">← Volver</a></p><header class="titulo"><h1>${si(c, "Editar compra", "Nueva compra")}</h1></header>
-<div class="columnas"><article><form id="form-compra" data-enviar="compra" data-id="${c?.id ?? ""}" data-manual="${si(manual, "1")}" autocomplete="off">
+<article class="form-compra"><form id="form-compra" data-enviar="compra" data-id="${c?.id ?? ""}" data-manual="${si(manual, "1")}" autocomplete="off">
   <label>Nombre <input name="nombre" value="${c?.nombre ?? ""}" maxlength="100" required></label>
   ${campoPesos("valor", "Valor total", c ? miles(c.valor) : "", OBLIGATORIO)}
-  <div class="grid"><label>Cuotas <input type="number" inputmode="numeric" name="cuotas" value="${c?.cuotas ?? 1}" min="1" max="${dom.MAX_CUOTAS}" required></label>
-  <label>Fecha de compra <input type="date" name="fecha" value="${c?.fecha ?? hoy}" required></label></div>
+  <fieldset class="cuotas"><legend>Cuotas</legend><div class="rapidas">${CUOTAS_RAPIDAS.filter((n) => n <= dom.MAX_CUOTAS).map((n) => h`<button type="button" class="outline secondary" data-clic="cuotas-rapidas" data-n="${n}" aria-pressed="${String(n === cuotas)}">${n}</button>`)}</div>
+    <input type="number" inputmode="numeric" name="cuotas" value="${cuotas}" min="1" max="${dom.MAX_CUOTAS}" required aria-label="Número de cuotas"></fieldset>
+  <div id="simulacion" aria-live="polite">${simulacion(d, c)}</div>
+  <label>Fecha de compra <input type="date" name="fecha" value="${c?.fecha ?? hoy}" required></label>
   <label><input type="checkbox" name="sinInteres"${marcado(c ? c.sinInteres : true)}> Sin interés</label>
-  <label>Notas <textarea name="notas" rows="2" maxlength="500">${c?.notas ?? ""}</textarea></label>${AVISO}<button>Guardar</button></form></article>
-<article><h2>Así quedaría</h2><div id="simulacion">${simulacion(d, c)}</div></article></div>`;
+  <details class="nota-compra"${si(c?.notas, h` open`)}><summary>+ Agregar nota</summary><label>Nota <textarea name="notas" rows="2" maxlength="500">${c?.notas ?? ""}</textarea></label></details>
+  ${AVISO}<button>Guardar</button></form></article>`;
 }
+/** El cálculo en vivo, en una línea bajo las cuotas. */
 export function simulacion(d, c) {
-  if (!c) return h`<p class="sin-datos">Escribe el valor, las cuotas y la fecha para ver la cuota.</p>`;
-  const p = d.conf, tasa = dom.tasaCompra(c, p), cuota = dom.cuotaMensual(c, p);
-  return h`<dl class="datos"><dt>Cuota mensual</dt><dd><strong>${pesos(cuota)}</strong></dd><dt>Interés mensual</dt><dd>${tasa ? porcentaje(tasa, 2) : "Sin interés"}</dd><dt>Costo en intereses</dt><dd>${pesos(dom.costoIntereses(c, p))}</dd>
-  <dt>Total que pagarás</dt><dd>${pesos(cuota * c.cuotas)}</dd><dt>Primer pago</dt><dd>${fecha(dom.fechaCuota(c, 1, p))}</dd><dt>Último pago</dt><dd>${fecha(dom.fechaCuota(c, c.cuotas, p))}</dd></dl>`;
+  if (!c) return h`<p class="simulacion vacia">Escribe el valor para ver la cuota.</p>`;
+  const p = d.conf, cuota = dom.cuotaMensual(c, p), intereses = dom.costoIntereses(c, p);
+  return h`<p class="simulacion"><strong>${c.cuotas === 1 ? "1 cuota" : `${c.cuotas} cuotas`} de ${pesos(cuota)}</strong>
+  <small>primer pago ${fecha(dom.fechaCuota(c, 1, p))} · ${intereses ? `intereses ${pesos(intereses)}` : "sin intereses"}</small></p>`;
 }
 
 // --- Ahorros -----------------------------------------------------------------

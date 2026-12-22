@@ -222,6 +222,12 @@ const CLICS = { // al tocar un botón
   "eliminar-extra": (e) => enMes(bd.eliminarExtra, e.dataset.id),
   "eliminar-cambio": (e) => cambiar((c) => bd.eliminarCambio(c, e.dataset.id)),
   vencidas: () => cambiar((c) => bd.pagarVencidas(c, hoy)),
+  "cuotas-rapidas": (e) => { // pone el número y recalcula la vista en vivo
+    const campo = e.form.elements.cuotas;
+    campo.value = e.dataset.n;
+    campo.dispatchEvent(new Event("input", { bubbles: true }));
+    return false;
+  },
   "borrar-compra": (e) => { cambiar((c) => bd.borrarCompra(c, e.dataset.id)); ir("#/tarjeta"); return false; },
   "borrar-ahorro": (e) => { cambiar((c) => bd.borrarAhorro(c, e.dataset.id)); ir("#/ahorros"); return false; },
   "quitar-aporte": (e) => cambiar((c) => bd.quitarAporte(c, e.dataset.id, e.dataset.n)),
@@ -308,6 +314,7 @@ document.addEventListener("input", (ev) => {
   const { sinInteres, nombre, cuotas } = form.elements;
   if (ev.target === sinInteres) form.dataset.manual = "1";
   if (!form.dataset.manual) sinInteres.checked = sugerirSinInteres(nombre.value, Number(cuotas.value));
+  form.querySelectorAll("[data-clic=cuotas-rapidas]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.n === cuotas.value)));
   let c = null;
   try { c = bd.leerCompra({ ...campos(form), nombre: nombre.value || "Compra" }); } catch { /* faltan datos */ }
   document.getElementById("simulacion").innerHTML = String(v.simulacion(d, c));

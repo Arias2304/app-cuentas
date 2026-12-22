@@ -86,7 +86,7 @@ html[data-tema][data-theme] {
   --pico-accordion-border-color: var(--linea);
   --pico-accordion-close-summary-color: var(--marfil);
   --pico-accordion-open-summary-color: var(--lavanda);
-  --pico-progress-background-color: var(--noche);
+  --pico-progress-background-color: var(--linea);
   --pico-progress-color: var(--oro);
   --pico-icon-checkbox: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23110e1b' stroke-width='4' stroke-linecap='square'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
 }
@@ -247,16 +247,16 @@ button.peligro.peligro { --pico-color: var(--magenta-texto); --pico-border-color
 .sin-datos { margin: 0; padding: 1.25rem 0; color: var(--lavanda); }
 
 /* Barras de energía */
-progress { height: .9rem; margin: .5rem 0; border: 1px solid var(--oro-viejo); }
+progress { height: .75rem; margin: .5rem 0; border: 0; }
 progress, progress::-webkit-progress-bar { border-radius: 1rem; overflow: hidden; }
-progress::-webkit-progress-value { border-radius: 0; background-image: repeating-linear-gradient(115deg, transparent 0 .6rem, rgba(9, 7, 16, .35) .6rem .75rem); transition: inline-size .4s ease, background-color .4s ease; }
-progress::-moz-progress-bar { border-radius: 0; transition: background-color .4s ease; }
+progress::-webkit-progress-value { border-radius: 1rem; transition: inline-size .4s ease, background-color .4s ease; }
+progress::-moz-progress-bar { border-radius: 1rem; transition: background-color .4s ease; }
 progress.cumplida { --pico-progress-color: var(--esmeralda); }
-.cupo.media progress { --pico-progress-color: var(--magenta); border-color: var(--magenta); }
-.cupo.alta progress { --pico-progress-color: var(--rojo); border-color: var(--rojo); }
+.cupo.media progress { --pico-progress-color: var(--magenta); }
+.cupo.alta progress { --pico-progress-color: var(--rojo); }
 .energia { position: relative; margin: .5rem 0 1.4rem; }
 .energia progress { display: block; width: 100%; margin: 0; }
-.energia span { position: absolute; top: 0; height: 1.15rem; border-left: 2px solid var(--marfil); }
+.energia span { position: absolute; top: 0; height: 1rem; border-left: 1px solid var(--lavanda); opacity: .7; }
 .energia span small { position: absolute; top: 1.05rem; left: 0; transform: translateX(-50%); color: var(--lavanda); font-size: .7rem; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { progress::-webkit-progress-value, progress::-moz-progress-bar { transition: none; } }
 
@@ -313,7 +313,7 @@ button.quitar { width: auto; margin: 0; padding: .1rem .5rem; font-size: .8rem; 
 /* Formularios en línea */
 .previa { padding: 1rem; font-size: .8rem; max-height: 28rem; overflow: auto; border-radius: 1rem; }
 /* Ajustes: cada ingreso o gasto es una fila que se abre para editarla */
-.pestanas { display: grid; grid-template-columns: repeat(4, 1fr); gap: .25rem; margin: 0 0 1.1rem; padding: .25rem; background: var(--violeta); border: 1px solid var(--pico-card-border-color); border-radius: 2rem; }
+.pestanas { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .25rem; margin: 0 0 1.1rem; padding: .25rem; background: var(--violeta); border: 1px solid var(--pico-card-border-color); border-radius: 2rem; }
 .pestanas a { padding: .45rem .25rem; border-radius: 2rem; color: var(--lavanda); font-size: .92rem; text-align: center; text-decoration: none; white-space: nowrap; }
 .pestanas a:hover { color: var(--marfil); background: var(--violeta-claro); }
 .pestanas a[aria-current] { background: var(--oro); color: var(--pico-primary-inverse); font-weight: 700; }
@@ -514,3 +514,42 @@ main img.mi-imagen { filter: none; }
 button.como-enlace { width: auto; margin: 0; padding: .2rem 0; border: 0; background: none; box-shadow: none; color: var(--oro); font-weight: 400; text-decoration: underline; border-radius: 0; }
 #borrar details { margin: 0; }
 #borrar summary { color: var(--lavanda); }
+
+/* Tarjeta: próximo cobro, compras con su avance por cuotas, detalle y formulario */
+.cobro-tarjeta { margin: 0 0 .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--linea); }
+.cobro-tarjeta strong { font-size: 1.15rem; }
+.cupo .uso { margin-top: .25rem; }
+.cabeza-lista { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 1.5rem 0 .6rem; }
+.cabeza-lista h2 { margin: 0; }
+.cabeza-lista [role=button] { width: auto; margin: 0; padding: .35rem .9rem; }
+.lista.compras a { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: .45rem 1rem; }
+.lista.compras .avance { grid-column: 1 / -1; }
+.nombre-compra { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; min-width: 0; }
+.etiqueta { padding: 0 .45rem; border-radius: 1rem; background: var(--violeta-claro); color: var(--lavanda); font-size: .72rem; white-space: nowrap; }
+.avance { display: flex; align-items: center; gap: .75rem; }
+.avance small { flex: none; color: var(--lavanda); font-size: .82rem; }
+.barra-cuotas { display: flex; flex: 1; gap: 3px; min-width: 4rem; }
+.barra-cuotas i { flex: 1; height: .5rem; border-radius: 1rem; background: var(--linea); }
+.barra-cuotas i.hecha { background: var(--esmeralda); }
+.barra-cuotas.muchas { gap: 1px; }
+.barra-cuotas.muchas i { border-radius: 1px; }
+.balance-mes.compra .avance { margin-bottom: .25rem; }
+.mas-datos { margin: .8rem 0 0; padding-top: .6rem; border-top: 1px solid var(--linea); }
+.mas-datos summary { color: var(--oro); font-size: .92rem; }
+.mas-datos .datos { margin-top: .6rem; }
+tr.proxima td:first-child { box-shadow: inset 3px 0 0 var(--oro); padding-left: .6rem; }
+tr.proxima small { color: var(--oro); }
+.form-compra { max-width: 34rem; }
+fieldset.cuotas { margin: 0 0 var(--pico-spacing); padding: 0; border: 0; }
+fieldset.cuotas legend { margin-bottom: .4rem; }
+.rapidas { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .5rem; }
+.rapidas button { width: auto; min-width: 2.75rem; margin: 0; padding: .35rem .7rem; border-radius: 2rem; }
+.form-compra label:has([name=sinInteres]) { margin-bottom: .9rem; }
+.rapidas button[aria-pressed=true] { background: var(--oro); border-color: var(--oro); color: var(--pico-primary-inverse); }
+fieldset.cuotas input { max-width: 8rem; margin: 0; }
+.simulacion { margin: 0 0 var(--pico-spacing); padding: .7rem .9rem; border-radius: 1rem; background: var(--violeta-claro); }
+.simulacion strong { display: block; font-size: 1.1rem; }
+.simulacion small { color: var(--lavanda); }
+.simulacion.vacia { color: var(--lavanda); font-size: .9rem; }
+.nota-compra { margin: 0 0 var(--pico-spacing); }
+.nota-compra summary { color: var(--oro); font-size: .92rem; }
