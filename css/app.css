@@ -313,7 +313,11 @@ button.quitar { width: auto; margin: 0; padding: .1rem .5rem; font-size: .8rem; 
 /* Formularios en línea */
 .previa { padding: 1rem; font-size: .8rem; max-height: 28rem; overflow: auto; border-radius: 1rem; }
 /* Ajustes: cada ingreso o gasto es una fila que se abre para editarla */
-.pestanas { justify-content: flex-start; margin-top: 0; }
+.pestanas { display: grid; grid-template-columns: repeat(4, 1fr); gap: .25rem; margin: 0 0 1.1rem; padding: .25rem; background: var(--violeta); border: 1px solid var(--pico-card-border-color); border-radius: 2rem; }
+.pestanas a { padding: .45rem .25rem; border-radius: 2rem; color: var(--lavanda); font-size: .92rem; text-align: center; text-decoration: none; white-space: nowrap; }
+.pestanas a:hover { color: var(--marfil); background: var(--violeta-claro); }
+.pestanas a[aria-current] { background: var(--oro); color: var(--pico-primary-inverse); font-weight: 700; }
+.pestanas a:focus-visible { outline: 2px solid var(--oro); outline-offset: 2px; }
 .compacta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 1rem; align-items: end; }
 .compacta .grid { display: contents; }
 .compacta > p { grid-column: 1 / -1; }
@@ -382,14 +386,13 @@ fieldset { margin: 0; }
 
 /* Selector de diseño */
 .temas { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .75rem; }
-.tema.tema { width: 100%; display: flex; flex-direction: column; align-items: center; gap: .5rem; margin: 0; padding: .8rem; border: 2px solid var(--borde); border-radius: 1rem; background: var(--violeta); color: var(--marfil); cursor: pointer; }
+.tema.tema { width: 100%; display: flex; flex-direction: column; align-items: center; gap: .5rem; margin: 0; padding: .45rem .45rem .6rem; border: 2px solid var(--borde); border-radius: 1rem; background: var(--violeta); color: var(--marfil); cursor: pointer; }
 .tema input { position: absolute; opacity: 0; pointer-events: none; }
 .tema:has(:checked) { border-color: var(--oro); box-shadow: 0 0 0 2px var(--oro); font-weight: 700; }
 .tema:has(:focus-visible) { outline: 3px solid var(--oro-claro); outline-offset: 3px; }
-.muestra { display: flex; gap: .4rem; padding: .5rem .7rem; border-radius: 1rem; background: var(--noche); }
-.muestra i { width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--oro); }
-.muestra i:nth-child(2) { background: var(--esmeralda); }
-.muestra i:nth-child(3) { background: var(--magenta); }
+/* cada diseño se elige por su portada; dulce no tiene fondo propio y usa su --cielo */
+.muestra { display: block; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border-radius: .7rem; background: var(--cielo, var(--noche)); }
+.muestra img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
 
 /* Elegir cada cuánto pagan */
 .opciones { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-bottom: 1.1rem; }
@@ -497,3 +500,17 @@ html[data-imagen] .portada::after { background: linear-gradient(90deg, rgb(var(-
 .mi-imagen { display: block; width: 100%; max-width: 18rem; max-height: 12rem; object-fit: contain; border-radius: 1rem; margin-bottom: .75rem; }
 main img.mi-imagen { filter: none; }
 
+
+/* Ajustes: tarjeta como filas que se abren y estado de la copia */
+.fijos details > form.una { grid-template-columns: 1fr; }
+#tarjeta > p { margin: .75rem 0 0; }
+.estado-copia { margin: 0 0 .5rem; padding: .55rem .9rem; border-radius: 1rem; font-weight: 600; }
+.estado-copia.mal { color: var(--magenta-texto); background: rgba(var(--brillo), .08); box-shadow: inset 0 0 0 1px var(--magenta-texto); }
+.estado-copia.mal::before { content: "⚠ "; content: "⚠ " / ""; }
+.estado-copia.bien { color: var(--esmeralda); background: rgba(var(--brillo), .06); }
+.estado-copia.bien::before { content: "★ "; content: "★ " / ""; }
+#copias > button { width: auto; margin: 0; }
+.otra-forma { margin: .4rem 0 0; }
+button.como-enlace { width: auto; margin: 0; padding: .2rem 0; border: 0; background: none; box-shadow: none; color: var(--oro); font-weight: 400; text-decoration: underline; border-radius: 0; }
+#borrar details { margin: 0; }
+#borrar summary { color: var(--lavanda); }

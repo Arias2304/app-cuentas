@@ -32,8 +32,10 @@ export function menu(d, seccion) {
 // --- Piezas de formulario ----------------------------------------------------
 const OBLIGATORIO = h`required`;
 const campoPesos = (nombre, texto, valor = "", extra = "") => h`<label>${texto} <input class="dinero-form" name="${nombre}" value="${valor}" inputmode="numeric" autocomplete="off" placeholder="0" ${extra}></label>`;
+// el dibujo de la portada de cada diseño (La manada usa los de nombre base)
+const PORTADAS = { "mascotas-todos": "portada", "mascotas-gatos": "mascotas-gatos-portada", "mascotas-perro": "mascotas-perro-portada", dulce: "dulce-portada", "dulce-noche": "dulce-portada", neon: "neon-portada" };
 const opcionesTema = (actual) => h`<div class="temas">${Object.entries(bd.TEMAS).map(([k, t]) => h`
-  <label class="tema" data-tema="${k}"><input type="radio" name="tema" value="${k}"${marcado(k === actual)} data-cambio="tema"><span class="muestra" aria-hidden="true"><i></i><i></i><i></i></span>${t}</label>`)}</div>`;
+  <label class="tema" data-tema="${k}"><input type="radio" name="tema" value="${k}"${marcado(k === actual)} data-cambio="tema"><span class="muestra"><img src="img/${PORTADAS[k] ?? "portada"}.svg" alt="" loading="lazy"></span>${t}</label>`)}</div>`;
 /** Mes para el que es el próximo pago, con una nota si ya pasó y un aviso si no puede ser. */
 export function mesDelPago(dia, adelanto, hoy) {
   const f = dom.proximoSalario(dia, hoy), [anio, mes] = dom.sumarMeses(...dom.partes(f).slice(0, 2), adelanto), es = nombreMes(anio, mes);
@@ -316,7 +318,7 @@ export function proyeccion(d, p) {
 
 // --- Ajustes -----------------------------------------------------------------
 // Cuatro pestañas. La parte de la ruta elige la pestaña; las anteriores (#/ajustes/salario…) siguen sirviendo.
-const PESTANAS = { fijos: "Ingresos y gastos", tarjeta: "Tarjeta", diseno: "Diseño", datos: "Datos y copias" };
+const PESTANAS = { fijos: "Fijos", tarjeta: "Tarjeta", diseno: "Diseño", datos: "Copias" };
 const PARTES = { salario: "fijos", ingresos: "fijos", gastos: "fijos", copias: "datos", instalar: "datos", borrar: "datos" };
 export const pestanaDe = (parte) => (parte in PESTANAS ? parte : PARTES[parte] ?? "fijos");
 const TEXTOS_FIJOS = { ingreso: { id: "ingresos", titulo: "Ingresos", accion: "Registrar aumento", uno: "ingreso" },
@@ -354,26 +356,50 @@ ${viejas.length > 0 && h`<details id="viejas"><summary>Eliminados que siguen en 
   <td class="dinero"><form data-enviar="fijo" class="en-linea"><input type="hidden" name="tipo" value="${c.tipo}"><input type="hidden" name="nombre" value="${c.nombre}"><input type="hidden" name="valor" value="${c.ultimo}"><input type="hidden" name="desde" value="${hoy.slice(0, 7)}">
   <button class="outline quitar" aria-label="Volver a usar ${c.nombre} desde este mes">Volver a usar</button></form></td></tr>`)}</tbody></table></details>`}`;
 }
-const ajustesTarjeta = (d) => h`<article id="tarjeta"><form id="form-tarjeta" data-enviar="tarjeta" autocomplete="off">${casillaTarjeta(bd.usaTarjeta(d))}
-  <fieldset id="datos-tarjeta" class="compacta"${!bd.usaTarjeta(d) && h` hidden disabled`}>${camposTarjeta(d.conf)}<p><small>Estos cambios recalculan todas las compras. Los pagos registrados no cambian.</small></p></fieldset><button>Guardar</button></form></article>`;
+/** Cada dato de la tarjeta es una fila que se abre. El formulario lleva los demás datos ocultos para guardarlos igual. */
+function ajustesTarjeta(d) {
+  if (!bd.usaTarjeta(d)) return h`<article id="tarjeta"><form id="form-tarjeta" data-enviar="tarjeta" autocomplete="off">${casillaTarjeta(false)}
+  <fieldset id="datos-tarjeta" class="compacta" hidden disabled>${camposTarjeta(d.conf)}</fieldset><button>Guardar</button></form></article>`;
+  const c = d.conf, valores = { cupo: miles(c.cupo), tasa: tasaTexto(c.tasa), cuotaManejo: miles(c.cuotaManejo), diaCorte: c.diaCorte, diaPago: c.diaPago };
+  const ocultos = (visibles) => Object.entries(valores).filter(([k]) => !visibles.includes(k)).map(([k, v]) => h`<input type="hidden" name="${k}" value="${v}">`);
+  const dia = (nombre, texto) => h`<label>${texto} <input type="number" inputmode="numeric" name="${nombre}" value="${valores[nombre]}" min="1" max="31" required></label>`;
+  const fila = (id, nombre, valor, campos, visibles, ayuda = "") => h`<details name="editar" id="tj-${id}"><summary><span>${nombre}${ayuda && h`<small>${ayuda}</small>`}</span><strong>${valor}</strong><span class="accion">Cambiar</span></summary>
+    <form data-enviar="tarjeta" class="${si(visibles.length === 1, "una")}" autocomplete="off"><input type="hidden" name="conTarjeta" value="on">${ocultos(visibles)}${campos}<div class="acciones"><button>Guardar</button></div></form></details>`;
+  return h`<article class="fijos" id="tarjeta"><header><h2>Tarjeta de crédito</h2><p><small>Los datos están en el extracto de tu tarjeta</small></p></header>
+  ${fila("cupo", "Cupo total", pesos(c.cupo), campoPesos("cupo", "Cupo total", valores.cupo, OBLIGATORIO), ["cupo"])}
+  ${fila("tasa", "Interés", `${valores.tasa} % al mes`, h`<label>Interés mensual (%) <input name="tasa" value="${valores.tasa}" inputmode="decimal" autocomplete="off" required></label>`, ["tasa"], "a 1 cuota no hay interés")}
+  ${fila("manejo", "Cuota de manejo", pesos(c.cuotaManejo), campoPesos("cuotaManejo", "Cuota de manejo al mes", valores.cuotaManejo), ["cuotaManejo"], "al mes, si debes algo")}
+  ${fila("dias", "Corte y pago", `el ${c.diaCorte} y el ${c.diaPago}`, h`${dia("diaCorte", "Día de corte")}${dia("diaPago", "Día de pago")}`, ["diaCorte", "diaPago"])}
+  <p><small>Los cambios recalculan todas las compras. Los pagos registrados no cambian.</small></p>
+  <details name="editar" class="nuevo" id="tj-quitar"><summary>Ya no uso tarjeta</summary><form data-enviar="tarjeta" autocomplete="off">
+    <p><small>${d.compras.length ? "Primero borra las compras registradas en la pantalla Tarjeta." : "La tarjeta deja de aparecer en tus meses y en el inicio."}</small></p><div class="acciones"><button class="outline peligro">Dejar de usar la tarjeta</button></div></form></details></article>`;
+}
 const ajustesDiseno = (d, imagen) => h`<article id="diseno"><h2>Diseño</h2>${opcionesTema(d.tema)}
   <h3 class="sub">Tu imagen en el inicio</h3>${imagen && h`<img class="mi-imagen" src="${imagen.datos}" alt="La imagen que elegiste">
   <label>Parte que se ve <select id="lado-imagen" data-cambio="lado-imagen">${Object.entries(LADOS).map(([k, t]) => h`<option value="${k}"${elegido(k === imagen.lado)}>${t}</option>`)}</select></label>`}
   <div class="acciones"><label class="archivo boton">${imagen ? "Cambiar imagen" : "Elegir imagen"}<input type="file" data-cambio="imagen" accept="image/*"></label>
   ${imagen && h`<button type="button" class="outline secondary" data-clic="quitar-imagen">Quitar</button>`}</div>
   <p><small>Se guarda solo en este dispositivo y sirve con cualquier diseño. No va en las copias.</small></p></article>`;
-const ajustesDatos = (d, { instalar, instalada, guia }) => h`<div class="columnas"><article id="copias"><h2>Copias</h2><p>Tus cuentas viven solo en este dispositivo: si lo pierdes o borras los datos del navegador, se pierden. En el celular, «Guardar copia» te deja elegir Drive, tu correo o la app que quieras.</p>
-  <p><small>${d.ultimaCopia ? `Última copia: ${fecha(d.ultimaCopia)}.` : "Todavía no has guardado ninguna."} El archivo no tiene contraseña: guárdalo donde solo lo veas tú.</small></p>
-  <div class="acciones"><button data-clic="copia">Guardar copia</button><button class="outline" data-clic="descargar-copia">Descargar en este dispositivo</button></div>
+/** Estado de la última copia: sin copia o de hace más de un mes es una alerta. */
+function estadoCopia(d, hoy) {
+  if (!d.ultimaCopia) return h`<p class="estado-copia mal">Aún no tienes copia de tus cuentas</p>`;
+  const dias = Math.round((Date.parse(hoy) - Date.parse(d.ultimaCopia)) / 864e5);
+  return dias > 31 ? h`<p class="estado-copia mal">Tu última copia es del ${fecha(d.ultimaCopia)}: guarda una nueva</p>`
+    : h`<p class="estado-copia bien">Última copia: ${fecha(d.ultimaCopia)}</p>`;
+}
+const ajustesDatos = (d, hoy, { instalar, instalada, guia }) => h`<div class="columnas"><article id="copias"><h2>Copias</h2>${estadoCopia(d, hoy)}
+  <p><small>Tus cuentas viven solo en este dispositivo. El archivo no tiene contraseña: guárdalo donde solo lo veas tú.</small></p>
+  <button data-clic="copia">Guardar copia</button><p class="otra-forma"><button type="button" class="como-enlace" data-clic="descargar-copia">o descargarla en este dispositivo</button></p>
   <details><summary>Recuperar una copia</summary><p><small>Reemplaza las cuentas de este dispositivo por las de la copia.</small></p><label class="archivo boton outline">Elegir el archivo<input type="file" data-cambio="restaurar" accept=".json,.txt,application/json,text/plain"></label></details></article>
-<div><article id="instalar"><h2>Instalar</h2>${instalada ? h`<p class="exito">Ya la estás usando como app instalada.</p>` : instalar ? h`<p>Te queda en la pantalla de inicio y funciona sin internet.</p><button data-clic="instalar">Instalar la app</button>` : h`<p>${guia}</p>`}</article>
-<article id="borrar"><h2>Empezar de cero</h2><p>Borra todas las cuentas de este dispositivo.</p><button class="outline peligro" data-clic="borrar-todo" data-confirmar="¿Borrar TODAS tus cuentas de este dispositivo? Solo podrás recuperarlas con una copia.">Borrar todo</button></article></div></div>`;
+<div>${!instalada && h`<article id="instalar"><h2>Instalar</h2>${instalar ? h`<p>Te queda en la pantalla de inicio y funciona sin internet.</p><button data-clic="instalar">Instalar la app</button>` : h`<p>${guia}</p>`}</article>`}
+<article id="borrar"><details><summary>Empezar de cero</summary><p>Borra todas las cuentas de este dispositivo. Solo podrás recuperarlas con una copia.</p>
+  <button class="outline peligro" data-clic="borrar-todo" data-confirmar="¿Borrar TODAS tus cuentas de este dispositivo? Solo podrás recuperarlas con una copia.">Borrar todo</button></details></article></div></div>`;
 
 export function ajustes(d, hoy, { imagen = null, instalar, instalada, guia, parte }) {
   const pestana = pestanaDe(parte);
-  const cuerpo = { fijos: () => ajustesFijos(d, hoy), tarjeta: () => ajustesTarjeta(d), diseno: () => ajustesDiseno(d, imagen), datos: () => ajustesDatos(d, { instalar, instalada, guia }) }[pestana]();
+  const cuerpo = { fijos: () => ajustesFijos(d, hoy), tarjeta: () => ajustesTarjeta(d), diseno: () => ajustesDiseno(d, imagen), datos: () => ajustesDatos(d, hoy, { instalar, instalada, guia }) }[pestana]();
   return h`<header class="titulo"><h1>${medalla("configuracion")}Ajustes</h1></header>
-<nav class="filtros pestanas" aria-label="Secciones de ajustes">${Object.entries(PESTANAS).map(([k, t]) => h`<a href="#/ajustes${k === "fijos" ? "" : `/${k}`}"${si(k === pestana, h` aria-current="page"`)}>${t}</a>`)}</nav>
+<nav class="pestanas" aria-label="Secciones de ajustes">${Object.entries(PESTANAS).map(([k, t]) => h`<a href="#/ajustes${k === "fijos" ? "" : `/${k}`}"${si(k === pestana, h` aria-current="page"`)}>${t}</a>`)}</nav>
 ${AVISO}<div id="pestana-${pestana}">${cuerpo}</div>`;
 }
 export const noExiste = () => h`<article class="vacio"><p>Eso ya no existe.</p><a role="button" href="#/">Ir al inicio</a></article>`;
