@@ -4,7 +4,7 @@ App gratis para saber cuánto te queda libre cada mes. Lleva tus ingresos, gasto
 
 - Funciona en celular y computador, y sin internet una vez abierta.
 - Tus datos se guardan solo en tu dispositivo. No hay que crear cuenta.
-- Puedes elegir entre cinco diseños.
+- Puedes elegir entre seis diseños.
 
 ## Instalarla
 - **Android:** ábrela en Chrome, toca el menú ⋮ y elige «Agregar a pantalla de inicio» o «Instalar app».

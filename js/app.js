@@ -13,7 +13,7 @@ let hoy = ahora();
 
 // --- Guardado en el dispositivo ----------------------------------------------
 let d = null, danado = false; // d es null hasta terminar la bienvenida
-let temaBienvenida = "golden-wind";
+let temaBienvenida = "mascotas-todos";
 function cargar() {
   const t = localStorage.getItem(LLAVE);
   danado = false;
@@ -212,7 +212,7 @@ function descargarCopia() {
 }
 const CLICS = { // al tocar un botón
   "crear-mes": () => enMes(bd.crearMes),
-  abrir: (e) => { // las cartas del mes abren su sección
+  abrir: (e) => { // las partes del reparto del mes abren su sección
     const x = document.getElementById(e.dataset.id);
     if (!x) return false;
     x.open = true;

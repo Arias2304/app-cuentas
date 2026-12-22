@@ -5,14 +5,14 @@ import { Aviso, fecha, leerFecha, leerPesos, nombreMes, redondear } from "./form
 
 export const VERSION = 2; // 2: conf.pagos en lugar de diaSalario y usoSalario; fechas en cada mes; pago en cada categoría
 export const TIPOS = { ingreso: "Ingreso", gasto_fijo: "Gasto fijo" };
-export const TEMAS = { "golden-wind": "Golden Wind", dulce: "Dulce", "dulce-noche": "Dulce noche", neon: "Costa Neón", farol: "Guardianes del Farol", "mascotas-gatos": "Gatos", "mascotas-perro": "Pincher", "mascotas-todos": "La manada" };
+export const TEMAS = { "mascotas-todos": "La manada", "mascotas-gatos": "Gatos", "mascotas-perro": "Pincher", dulce: "Dulce", "dulce-noche": "Dulce noche", neon: "Costa Neón" };
 const CONF = { tasa: 0.02, cuotaManejo: 0, cupo: 0, diaCorte: 15, diaPago: 30, conTarjeta: false };
 export const PAGOS = { mensual: [{ dia: 30, adelanto: 1 }], quincenal: [{ dia: 15, adelanto: 0 }, { dia: 30, adelanto: 1 }] }; // lo que se propone
 export const NOMBRES_PAGO = { mensual: ["Salario"], quincenal: ["Primera quincena", "Segunda quincena"] };
 export const frecuencia = (conf) => (conf.pagos.length === 2 ? "quincenal" : "mensual");
 
 export const nuevo = (hoy) => ({
-  version: VERSION, tema: "golden-wind", conf: { ...CONF, pagos: structuredClone(PAGOS.mensual) }, pagosHasta: hoy, ultimaCopia: null, creado: hoy, sig: 1,
+  version: VERSION, tema: "mascotas-todos", conf: { ...CONF, pagos: structuredClone(PAGOS.mensual) }, pagosHasta: hoy, ultimaCopia: null, creado: hoy, sig: 1,
   categorias: [], cambios: [], meses: {}, compras: [], ahorros: [],
 });
 const id = (d) => d.sig++;
@@ -338,7 +338,7 @@ export function eliminarCambio(d, cual) {
 /** Cuentas nuevas a partir de las respuestas de la bienvenida. */
 export function empezar(f, hoy) {
   const d = nuevo(hoy);
-  d.tema = f.tema in TEMAS ? f.tema : "golden-wind";
+  d.tema = f.tema in TEMAS ? f.tema : "mascotas-todos";
   const actual = dom.partes(hoy).slice(0, 2), desde = guardarSalario(d, f, hoy);
   for (const [nombre, campo] of GASTOS_INICIALES) if (leerPesos(f[campo] ?? "")) guardarCategoria(d, null, { nombre, valor: f[campo], tipo: "gasto_fijo" });
   if (f.conTarjeta) guardarTarjeta(d, f);
@@ -376,7 +376,7 @@ export function leerCopia(contenido) {
   const c = x.conf;
   if (!(typeof c.tasa === "number" && c.tasa >= 0 && c.tasa < 1)) mal();
   const d = {
-    version: VERSION, tema: x.tema in TEMAS ? x.tema : "golden-wind", creado: f(x.creado), pagosHasta: fo(x.pagosHasta), ultimaCopia: fo(x.ultimaCopia), sig: 1,
+    version: VERSION, tema: x.tema in TEMAS ? x.tema : "mascotas-todos", creado: f(x.creado), pagosHasta: fo(x.pagosHasta), ultimaCopia: fo(x.ultimaCopia), sig: 1,
     conf: { tasa: c.tasa, cuotaManejo: n(c.cuotaManejo), cupo: n(c.cupo), diaCorte: n(c.diaCorte, 1, 31), diaPago: n(c.diaPago, 1, 31),
       pagos: lista(c.pagos, (y) => ({ dia: n(y.dia, 1, 31), adelanto: n(y.adelanto, 0, 11) })), conTarjeta: b(c.conTarjeta) },
     categorias: lista(x.categorias, (y) => ({ id: n(y.id, 1), nombre: t(y.nombre), tipo: de(y.tipo, Object.keys(TIPOS)), pago: de(y.pago, [null, 0, 1]), valor: n(y.valor), activa: b(y.activa) })),

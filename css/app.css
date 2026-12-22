@@ -2,63 +2,43 @@
 [data-tema] {
   --titulos: Bahnschrift, "Avenir Next", "Century Gothic", Futura, system-ui, sans-serif;
 }
-[data-tema=golden-wind] {
-  --noche: #110e1b; --violeta: #1b162b; --violeta-claro: #2a2240; --sombra: #090710; --linea: #3a3054; --borde: #5b4f7a;
-  --oro: #e5b84b; --oro-claro: #f5d47a; --oro-viejo: #c89b3c; --marfil: #f4f1ea; --lavanda: #a99ec4; --lavanda-carta: #ddd6ee;
-  --esmeralda: #2ecc71; --magenta: #e91e63; --magenta-texto: #ff2a6d; --rojo: #ff3b30; --negativo-carta: #ff8fb3;
-  --brillo: 229, 184, 75; --velo: 17, 14, 27; --trama: #6a3fa0; --sombra-tarjeta: rgba(9, 7, 16, .5); --reja: rgba(169, 158, 196, .15);
-  --t-ingresos: #3a2a63; --t-gastos: #7a1f5c; --t-tarjeta: #8c1636; --t-ahorros: #17606f; --t-libre: #14683f; --t-negativo: #7d0f3a;
-}
 [data-tema=dulce] {
   --noche: #fff0f4; --violeta: #ffffff; --violeta-claro: #ffe0e8; --sombra: #f0c6d1; --linea: #f7d0da; --borde: #b07f8c;
-  --oro: #bf1540; --oro-claro: #8f0c2d; --oro-viejo: #f07a98; --marfil: #3a1822; --lavanda: #7d5260; --lavanda-carta: #603744;
-  --esmeralda: #15734a; --magenta: #7b3fe0; --magenta-texto: #6425cc; --rojo: #a8320a; --negativo-carta: #5b1fb8;
+  --oro: #bf1540; --oro-claro: #8f0c2d; --oro-viejo: #f07a98; --marfil: #3a1822; --lavanda: #7d5260;
+  --esmeralda: #15734a; --magenta: #7b3fe0; --magenta-texto: #6425cc; --rojo: #a8320a;
   --brillo: 240, 122, 152; --velo: 255, 240, 244; --trama: #f58ba6; --sombra-tarjeta: rgba(170, 50, 85, .13); --reja: rgba(125, 82, 96, .18);
-  --t-ingresos: #ffdce5; --t-gastos: #ffe6d2; --t-tarjeta: #eadffd; --t-ahorros: #d8eef5; --t-libre: #d3f1e0; --t-negativo: #e5d7fd;
   --cielo: linear-gradient(#ffc2d3, #ffeaf0);
 }
 [data-tema=dulce-noche] {
   --noche: #1e0e16; --violeta: #2b1520; --violeta-claro: #44202f; --sombra: #10060b; --linea: #56303f; --borde: #8a5467;
-  --oro: #ff8fae; --oro-claro: #ffc0d0; --oro-viejo: #d94a6f; --marfil: #fff1f4; --lavanda: #d3a5b3; --lavanda-carta: #f3d5dd;
-  --esmeralda: #62dca4; --magenta: #a678ff; --magenta-texto: #c3a3ff; --rojo: #ff7a45; --negativo-carta: #d5c0ff;
+  --oro: #ff8fae; --oro-claro: #ffc0d0; --oro-viejo: #d94a6f; --marfil: #fff1f4; --lavanda: #d3a5b3;
+  --esmeralda: #62dca4; --magenta: #a678ff; --magenta-texto: #c3a3ff; --rojo: #ff7a45;
   --brillo: 255, 143, 174; --velo: 30, 14, 22; --trama: #8c3350; --sombra-tarjeta: rgba(12, 4, 8, .5); --reja: rgba(211, 165, 179, .15);
-  --t-ingresos: #6b2540; --t-gastos: #6a3a22; --t-tarjeta: #4b2f80; --t-ahorros: #1f5566; --t-libre: #1a6346; --t-negativo: #46287c;
   --cielo: linear-gradient(#4a1d3a, #8f3a5d);
 }
 [data-tema=neon] {
   --noche: #160a24; --violeta: #22113a; --violeta-claro: #3b1d5e; --sombra: #0a0412; --linea: #4a2a6e; --borde: #7d52a8;
-  --oro: #ff7ab8; --oro-claro: #ffb3d4; --oro-viejo: #e0559b; --marfil: #fff1f7; --lavanda: #c4a6dc; --lavanda-carta: #ecdcf7;
-  --esmeralda: #3fe3cb; --magenta: #ff9a3d; --magenta-texto: #ffb066; --rojo: #ff5a5a; --negativo-carta: #ffd0a0;
+  --oro: #ff7ab8; --oro-claro: #ffb3d4; --oro-viejo: #e0559b; --marfil: #fff1f7; --lavanda: #c4a6dc;
+  --esmeralda: #3fe3cb; --magenta: #ff9a3d; --magenta-texto: #ffb066; --rojo: #ff5a5a;
   --brillo: 255, 122, 184; --velo: 22, 10, 36; --trama: #a02c8f; --sombra-tarjeta: rgba(8, 2, 16, .55); --reja: rgba(196, 166, 220, .15);
-  --t-ingresos: #56247f; --t-gastos: #8a2260; --t-tarjeta: #8a3d1c; --t-ahorros: #17607a; --t-libre: #0f6460; --t-negativo: #7a2f14;
-}
-[data-tema=farol] {
-  --noche: #0d1233; --violeta: #182050; --violeta-claro: #27316d; --sombra: #060922; --linea: #323d80; --borde: #6573bd;
-  --oro: #ffc15e; --oro-claro: #ffdd9e; --oro-viejo: #5b72d8; --marfil: #f5f3ff; --lavanda: #b3bce6; --lavanda-carta: #dfe4ff;
-  --esmeralda: #5ce6ac; --magenta: #ff6b8e; --magenta-texto: #ff8fa8; --rojo: #ff5d4f; --negativo-carta: #ffc2cf;
-  --brillo: 255, 193, 94; --velo: 13, 18, 51; --trama: #8fa4ff; --sombra-tarjeta: rgba(4, 7, 28, .5); --reja: rgba(179, 188, 230, .15);
-  --t-ingresos: #8f4a35; --t-gastos: #8c2f52; --t-tarjeta: #1f62a3; --t-ahorros: #17705f; --t-libre: #4b3fa8; --t-negativo: #7c2148;
 }
 [data-tema=mascotas-gatos] {
   --noche: #0c1a29; --violeta: #14293d; --violeta-claro: #20405c; --sombra: #060f19; --linea: #2b4a66; --borde: #5f86a5;
-  --oro: #a9e07a; --oro-claro: #cdf0ad; --oro-viejo: #4d83ab; --marfil: #f7f3ea; --lavanda: #a9c0d2; --lavanda-carta: #dce8f0;
-  --esmeralda: #58d8a6; --magenta: #f08060; --magenta-texto: #ff9c80; --rojo: #ff5d4f; --negativo-carta: #ffc4b3;
+  --oro: #a9e07a; --oro-claro: #cdf0ad; --oro-viejo: #4d83ab; --marfil: #f7f3ea; --lavanda: #a9c0d2;
+  --esmeralda: #58d8a6; --magenta: #f08060; --magenta-texto: #ff9c80; --rojo: #ff5d4f;
   --brillo: 169, 224, 122; --velo: 12, 26, 41; --trama: #7fb0d4; --sombra-tarjeta: rgba(3, 10, 18, .5); --reja: rgba(169, 192, 210, .15);
-  --t-ingresos: #3f6a34; --t-gastos: #8a4030; --t-tarjeta: #1c6577; --t-ahorros: #5a4a86; --t-libre: #1d5a86; --t-negativo: #7a2f2a;
 }
 [data-tema=mascotas-perro] {
   --noche: #fbf2ea; --violeta: #ffffff; --violeta-claro: #f8e2d0; --sombra: #e6cfbd; --linea: #eedccd; --borde: #a08270;
-  --oro: #96470f; --oro-claro: #6f3207; --oro-viejo: #cf8a45; --marfil: #2b1d18; --lavanda: #735a4d; --lavanda-carta: #584237;
-  --esmeralda: #20713f; --magenta: #c9436a; --magenta-texto: #a8234c; --rojo: #a8150f; --negativo-carta: #8c1a3e;
+  --oro: #96470f; --oro-claro: #6f3207; --oro-viejo: #cf8a45; --marfil: #2b1d18; --lavanda: #735a4d;
+  --esmeralda: #20713f; --magenta: #c9436a; --magenta-texto: #a8234c; --rojo: #a8150f;
   --brillo: 207, 138, 69; --velo: 253, 245, 238; --trama: #cf8a45; --sombra-tarjeta: rgba(90, 50, 25, .14); --reja: rgba(115, 90, 77, .18);
-  --t-ingresos: #fbe3b4; --t-gastos: #f9d3d3; --t-tarjeta: #e9d8ee; --t-ahorros: #cfe8ec; --t-libre: #dcefc8; --t-negativo: #f8cdd6;
 }
 [data-tema=mascotas-todos] {
   --noche: #1f1731; --violeta: #2e2346; --violeta-claro: #463562; --sombra: #120c1f; --linea: #523f70; --borde: #8c74ad;
-  --oro: #fbb877; --oro-claro: #ffd6ab; --oro-viejo: #b8668e; --marfil: #fff5ee; --lavanda: #cbb8dc; --lavanda-carta: #f0e3f4;
-  --esmeralda: #7fdc9c; --magenta: #ff7a9c; --magenta-texto: #ff9bb4; --rojo: #ff604f; --negativo-carta: #ffc9d5;
+  --oro: #fbb877; --oro-claro: #ffd6ab; --oro-viejo: #b8668e; --marfil: #fff5ee; --lavanda: #cbb8dc;
+  --esmeralda: #7fdc9c; --magenta: #ff7a9c; --magenta-texto: #ff9bb4; --rojo: #ff604f;
   --brillo: 251, 184, 119; --velo: 31, 23, 49; --trama: #cbb8dc; --sombra-tarjeta: rgba(12, 6, 22, .5); --reja: rgba(203, 184, 220, .15);
-  --t-ingresos: #8a5324; --t-gastos: #8f3540; --t-tarjeta: #26647c; --t-ahorros: #3d6b3c; --t-libre: #6a3d86; --t-negativo: #842a48;
 }
 html[data-tema][data-theme] {
   --pico-font-size: 100%;
@@ -115,7 +95,7 @@ html[data-tema][data-theme=light] { --pico-icon-checkbox: url("data:image/svg+xm
 body, input, select, textarea, button { font-variant-numeric: tabular-nums; }
 h1, h2, h3, .menu .marca { font-family: var(--titulos); text-transform: uppercase; letter-spacing: .06em; }
 main.container { padding-block: 1.25rem; }
-/* trama de manga que se desvanece desde la esquina */
+/* trama de puntos que se desvanece desde la esquina */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(circle, var(--trama) 1.4px, transparent 1.6px) 0 0 / 12px 12px; -webkit-mask-image: radial-gradient(circle at 100% 0, rgba(0, 0, 0, .55), transparent 55%); mask-image: radial-gradient(circle at 100% 0, rgba(0, 0, 0, .55), transparent 55%); }
 h2 { font-size: 1.15rem; margin-bottom: .5rem; }
 h3.sub { font-size: 1rem; margin: 1.25rem 0 .5rem; }
@@ -132,24 +112,47 @@ details { margin-top: 1.25rem; }
 .menu a:not([aria-current]):hover { color: var(--oro-claro); }
 .menu a[aria-current] { font-weight: 700; border-color: var(--oro); }
 
-/* Selector de mes: dos flechas */
-.selector { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
-.selector h1 { position: relative; margin: 0; padding: .45rem 1.5rem; font-size: 1.5rem; min-width: 17rem; text-align: center; border-block: 2px solid var(--oro-viejo); background: linear-gradient(90deg, transparent, rgba(var(--brillo), .16), transparent); }
-.selector h1::before, .selector h1::after { content: "◆"; content: "◆" / ""; position: absolute; left: 50%; font-size: .7rem; line-height: 1; transform: translateX(-50%); color: var(--oro); background: var(--noche); padding-inline: .4rem; }
-.selector h1::before { top: -.42rem; }
-.selector h1::after { bottom: -.42rem; }
-.selector [role=button] { border-radius: 0; padding: .4rem 1.3rem .4rem .8rem; clip-path: polygon(0 0, 62% 0, 100% 50%, 62% 100%, 0 100%); }
-.selector [role=button].atras { padding: .4rem .8rem .4rem 1.3rem; clip-path: polygon(100% 0, 38% 0, 0 50%, 38% 100%, 100% 100%); }
-/* el recorte se come el anillo de foco: se marca con el relleno */
-.selector [role=button]:focus-visible { --pico-background-color: var(--marfil); }
-.ir-hoy { margin-left: auto; }
+/* Selector de mes */
+.selector { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .5rem .75rem; max-width: 30rem; margin: 0 auto 1rem; }
+.selector h1 { margin: 0; font-size: 1.35rem; text-align: center; }
+.selector .flecha { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; }
+.selector .flecha svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.selector .ir-hoy { grid-column: 1 / -1; justify-self: center; font-size: .9rem; }
 
-@media (max-width: 480px) { .selector { gap: .5rem 0; } .selector h1 { flex: 1; min-width: 0; font-size: 1.1rem; padding-inline: .25rem; margin-inline: .5rem; } .ir-hoy { width: 100%; text-align: right; } }
+/* Panel del mes: una sola cifra grande y el reparto de lo que entra. Lo vacío de la barra es lo libre */
+.balance-mes { position: relative; margin: 0 0 1.1rem; padding: 1.25rem 1.4rem 1.1rem; background: var(--violeta); border: 1px solid var(--pico-card-border-color); border-radius: 1.5rem; box-shadow: var(--pico-card-box-shadow); }
+.balance-mes > img { position: absolute; top: 1rem; right: 1rem; width: 2.6rem; height: 2.6rem; }
+.balance-mes > small { color: var(--lavanda); }
+.balance-mes .cifra { margin: 0; }
+.balance-mes .cifra.libre strong::before { content: none; } /* la estrella ya está en la esquina */
+.balance-mes .cifra strong { font-size: clamp(2rem, 9vw, 2.8rem); line-height: 1.15; white-space: nowrap; }
+.balance-mes .de { margin: .15rem 0 1rem; color: var(--lavanda); font-size: .95rem; }
+.balance-mes .libre.negativo + .de { color: var(--magenta-texto); }
+.reparto { display: flex; gap: 2px; height: .75rem; border-radius: 1rem; overflow: hidden; background: var(--linea); }
+.reparto span { min-width: 4px; }
+.reparto.pasado { box-shadow: 0 0 0 2px var(--magenta-texto); }
+.r-gastos, .p-gastos i { background: var(--oro); }
+.r-tarjeta, .p-tarjeta i { background: var(--magenta); }
+.r-ahorros, .p-ahorros i { background: var(--esmeralda); }
+.p-ingresos i { box-shadow: inset 0 0 0 2px var(--marfil); }
+.partes { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .25rem; margin: .8rem -.6rem 0; }
+.parte { width: 100%; margin: 0; padding: .5rem .6rem; border: 0; border-radius: .9rem; background: none; color: inherit; font: inherit; text-align: left; box-shadow: none; }
+button.parte { cursor: pointer; transition: background-color .15s ease; }
+button.parte:hover { background: var(--violeta-claro); }
+button.parte:focus-visible { outline: 2px solid var(--oro); outline-offset: -2px; }
+.parte small { display: flex; align-items: center; gap: .4rem; color: var(--lavanda); font-size: .85rem; }
+.parte i { flex: none; width: .6rem; height: .6rem; border-radius: 50%; }
+.parte strong { display: block; font-size: 1.1rem; white-space: nowrap; }
+.parte.cero strong { color: var(--lavanda); font-weight: 400; }
+.balance-mes .cupo-mes { margin: .8rem 0 0; padding-top: .8rem; border-top: 1px solid var(--linea); font-size: .95rem; }
+.cupo-mes small { color: var(--lavanda); }
+@media (max-width: 480px) { .partes { grid-template-columns: 1fr 1fr; } .balance-mes { padding-inline: 1.1rem; } }
+@media (prefers-reduced-motion: reduce) { button.parte { transition: none; } }
+
 
 /* Inicio: portada y cinco puertas con arco veneciano */
 .portada { padding: clamp(1.5rem, 5vw, 3rem); min-height: 19rem; display: flex; flex-direction: column; justify-content: center; border-radius: 2rem 2rem 2rem 6rem; background: linear-gradient(90deg, rgba(var(--velo), .92) 20%, rgba(var(--velo), 0) 70%), url("../img/portada.svg") right center / cover; }
 .portada { position: relative; overflow: hidden; }
-.menacing { position: absolute; right: 37.5%; top: 1rem; writing-mode: vertical-rl; font: 900 2.6rem/1 "Yu Gothic", "Hiragino Sans", "Noto Sans CJK JP", sans-serif; letter-spacing: .1em; color: #b06be0; text-shadow: 2px 2px 0 var(--sombra), -1px -1px 0 var(--sombra); transform: skewY(-8deg); opacity: .85; }
 .portada h1 { font-size: 1.15rem; margin-bottom: 1rem; }
 .portada p { margin: 0; }
 .portada .libre strong::before { color: var(--oro-claro); }
@@ -175,37 +178,9 @@ details { margin-top: 1.25rem; }
   .puertas { grid-template-columns: 1fr 1fr; }
   .puerta:nth-child(5) { grid-column: 1 / -1; width: calc(50% - .5rem); justify-self: center; }
 }
-@media (max-width: 800px) { .menacing { right: 1rem; font-size: 2rem; } }
 @media (prefers-reduced-motion: reduce) { .puerta img { transition: none; } }
 .medalla { width: 3.2rem; height: 3.2rem; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 2px var(--oro-viejo); margin-right: .9rem; }
 
-/* Cartas del mes: marco dorado doble y un emblema en la esquina */
-.cartas { display: grid; grid-template-columns: repeat(4, 1fr) 1.35fr; gap: .9rem; margin-bottom: .9rem; }
-.carta { --tono: var(--t-ingresos); position: relative; isolation: isolate; overflow: hidden; margin: 0; padding: 1rem 1.1rem; min-height: 6.4rem; border: 2px solid var(--oro-viejo); border-radius: 1rem; background: linear-gradient(135deg, var(--violeta) 10%, var(--tono)); }
-.carta::before { content: ""; position: absolute; inset: 4px; border: 1px solid rgba(var(--brillo), .35); border-radius: .7rem; z-index: -1; }
-.carta::after { content: ""; position: absolute; top: 0; right: 0; width: 3.9rem; height: 3.9rem; background: linear-gradient(to top right, transparent 49%, var(--oro-viejo) 49% 52%, rgba(var(--velo), .45) 52%); z-index: -1; }
-.carta img { position: absolute; top: .35rem; right: .35rem; width: 2.1rem; height: 2.1rem; }
-.carta small { display: block; color: var(--lavanda-carta); }
-.carta strong { font-size: 1.25rem; white-space: nowrap; }
-.c-gastos { --tono: var(--t-gastos); }
-.c-tarjeta { --tono: var(--t-tarjeta); }
-.c-ahorros { --tono: var(--t-ahorros); }
-.c-ingresos { box-shadow: 0 0 14px rgba(var(--brillo), .35); }
-.carta.libre { --tono: var(--t-libre); border-color: var(--oro); }
-.carta.libre.positivo { box-shadow: 0 0 20px rgba(46, 204, 113, .45); }
-.carta.libre.negativo { --tono: var(--t-negativo); box-shadow: 0 0 20px rgba(255, 42, 109, .45); }
-.carta.libre.negativo strong { color: var(--negativo-carta); }
-.carta.libre img { width: 2.9rem; height: 2.9rem; }
-.carta.libre strong { font-size: 1.5rem; }
-.carta em { display: block; color: var(--oro-claro); font-family: var(--titulos); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
-#resumen .cupo-mes { margin: 0 0 1.1rem; padding: .6rem 1.25rem; background: var(--violeta); border-radius: 2rem; }
-.cupo-mes small { color: var(--lavanda); }
-@media (max-width: 1000px) { .cartas { grid-template-columns: 1fr 1fr; } .carta.libre { grid-column: 1 / -1; grid-row: 1; } }
-/* las cartas que abren su sección son botones: se ven igual, con un brillo al pasar */
-button.carta { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; box-shadow: none; transition: filter .2s ease, transform .2s ease; }
-button.carta:hover { filter: brightness(1.15); transform: translateY(-2px); }
-button.carta:focus-visible { outline: 2px solid var(--oro); outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { button.carta { transition: none; } button.carta:hover { transform: none; } }
 .desplegable { scroll-margin-top: 1rem; }
 
 /* Secciones desplegables: la punta de flecha gira al abrir */
@@ -241,7 +216,7 @@ button.carta:focus-visible { outline: 2px solid var(--oro); outline-offset: 3px;
 .cupo + .nota { margin-top: 0; margin-bottom: 1.1rem; }
 .cupo-mes.alta strong, .cupo.alta .alerta { color: var(--rojo); }
 
-/* La estrella Joestar marca lo que salió bien */
+/* La estrella marca lo que salió bien */
 .libre.positivo strong::before, .estado.pagado::before, .meta::before { content: "★ "; content: "★ " / ""; }
 .meta.meta { color: var(--esmeralda); }
 
@@ -273,16 +248,8 @@ tr.hecho .nombre { text-decoration: line-through; color: var(--lavanda); }
 .exito { color: var(--esmeralda); font-weight: 600; }
 button.peligro.peligro { --pico-color: var(--magenta-texto); --pico-border-color: var(--magenta-texto); }
 
-/* Marca de agua ゴゴゴゴ (Menacing): cupo por encima del 70 % y estados vacíos */
-.cupo.media, .cupo.alta, .vacio, .sin-datos { position: relative; overflow: hidden; }
-.cupo.media::after, .cupo.alta::after, .vacio::after, .sin-datos::after {
-  content: "ゴゴゴゴ"; content: "ゴゴゴゴ" / ""; position: absolute; right: .5rem; top: 50%; transform: translateY(-50%) skewX(-12deg);
-  font: 900 5.5rem/1 "Yu Gothic", "Hiragino Sans", "Noto Sans CJK JP", sans-serif; white-space: nowrap;
-  color: var(--marfil); opacity: .05; pointer-events: none;
-}
 .vacio { text-align: center; }
 .sin-datos { margin: 0; padding: 1.25rem 0; color: var(--lavanda); }
-.sin-datos::after { font-size: 3.5rem; }
 
 /* Barras de energía */
 progress { height: .9rem; margin: .5rem 0; border: 1px solid var(--oro-viejo); }
@@ -368,15 +335,12 @@ form.en-linea { display: inline; margin: 0; }
 /* ---- Propio de la versión para celular ---- */
 [hidden][hidden] { display: none; }
 html { scroll-padding-top: 1rem; }
-html:not([data-tema=golden-wind]) :is(.golden, .cupo, .vacio, .sin-datos)::after, html:not([data-tema=golden-wind]) .golden { display: none; }
 .portada { isolation: isolate; background: none; }
 .portada::before { content: ""; position: absolute; inset: 0; z-index: -2; background: url("../img/portada.svg") right center / cover; }
 .portada::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(var(--velo), .94) 20%, rgba(var(--velo), 0) 70%); }
 .portada.corta { min-height: 12rem; margin-bottom: 1.25rem; }
 .portada .lema { font-size: 1.35rem; max-width: 22rem; line-height: 1.3; }
 .puertas.cuatro { grid-template-columns: repeat(4, 1fr); }
-.cartas.sin-tarjeta { grid-template-columns: repeat(3, 1fr) 1.35fr; }
-.cupo-mes.cupo-mes { border: 1px solid var(--pico-card-border-color); }
 .columnas > div > .desplegable:last-child { margin-bottom: 0; }
 h2.aparte { margin: 1.5rem 0 0; }
 .centro { text-align: center; }
@@ -433,7 +397,6 @@ fieldset { margin: 0; }
 .archivo.boton { padding: .4rem .9rem; border: 1px solid var(--oro); border-radius: 2rem; color: var(--oro); font-weight: 600; }
 .archivo.enlace-archivo { display: inline-block; padding: .5rem; color: var(--oro); text-decoration: underline; }
 
-@media (max-width: 1000px) { .cartas.sin-tarjeta { grid-template-columns: 1fr 1fr 1fr; } }
 @media (max-width: 800px) { .puertas.cuatro { grid-template-columns: 1fr 1fr; } .puertas.cuatro .puerta.puerta { grid-column: auto; width: auto; justify-self: stretch; } }
 
 /* Celular: menú abajo, al alcance del pulgar, y controles más grandes */
@@ -450,10 +413,6 @@ fieldset { margin: 0; }
   .portada::after { background: linear-gradient(180deg, rgba(var(--velo), .92) 45%, rgba(var(--velo), .05) 85%); }
   .portada.corta { min-height: 15rem; }
   article { padding: 1.1rem; }
-  .carta { padding: .85rem .9rem; min-height: 5.6rem; }
-  .carta strong { font-size: 1.12rem; }
-  .cartas.sin-tarjeta .c-ahorros { grid-column: 1 / -1; }
-  .cartas.sin-tarjeta { grid-template-columns: 1fr 1fr; }
   input.pesos.pesos { width: 7.4rem; min-height: 2.5rem; }
   button.quitar { min-width: 2.5rem; min-height: 2.5rem; font-size: .9rem; }
   .desplegable { padding-inline: 1rem; }
@@ -495,7 +454,6 @@ html[data-tema^=dulce] .portada::before { background-image: url("../img/dulce-po
 html[data-tema=neon] body::before { background: radial-gradient(60rem 34rem at 100% 0, rgba(255, 95, 143, .34), rgba(160, 44, 143, .18) 45%, transparent 72%); -webkit-mask-image: none; mask-image: none; }
 html[data-tema=neon] h1 { color: transparent; background: linear-gradient(90deg, var(--oro), var(--magenta)) left / min(100%, 22rem) 100%; -webkit-background-clip: text; background-clip: text; }
 html[data-tema=neon] .portada h1 { color: var(--oro); background: none; }
-html[data-tema=neon] .selector h1::before, html[data-tema=neon] .selector h1::after { background: none; -webkit-text-fill-color: var(--oro-claro); }
 [data-tema=neon] main img[src="img/panel.svg"] { content: url("../img/neon-panel.svg"); }
 [data-tema=neon] main img[src="img/tarjeta.svg"] { content: url("../img/neon-tarjeta.svg"); }
 [data-tema=neon] main img[src="img/ahorros.svg"] { content: url("../img/neon-ahorros.svg"); }
@@ -517,7 +475,6 @@ html[data-tema=neon] .portada::before { background-image: url("../img/neon-porta
 html[data-imagen] .portada { background: rgb(var(--velo)); box-shadow: inset 0 0 0 1px rgba(var(--brillo), .35); }
 html[data-imagen] .portada::before { inset: 0 0 0 42%; background: var(--mi-imagen) center var(--mi-lado) / cover no-repeat, var(--cielo, none); filter: none; }
 html[data-imagen] .portada::after { background: linear-gradient(90deg, rgb(var(--velo)) 42%, rgba(var(--velo), 0) 62%); }
-html[data-imagen] .portada .menacing { display: none; }
 @media (max-width: 800px) {
   html[data-imagen] .portada { min-height: 27rem; }
   html[data-imagen] .portada::before { inset: 42% 0 0; }
@@ -526,95 +483,3 @@ html[data-imagen] .portada .menacing { display: none; }
 .mi-imagen { display: block; width: 100%; max-width: 18rem; max-height: 12rem; object-fit: contain; border-radius: 1rem; margin-bottom: .75rem; }
 main img.mi-imagen { filter: none; }
 
-/* ---- Guardianes del Farol: criaturas de luz propias y cartas coleccionables ---- */
-[data-tema=farol] { --titulos: "Avenir Next", "Segoe UI Variable Display", "Segoe UI", ui-rounded, system-ui, sans-serif; }
-html[data-tema=farol] :is(h1, h2, h3, .marca, .nombre) { text-transform: none; letter-spacing: 0; font-weight: 700; }
-[data-tema=farol] main img[src="img/panel.svg"] { content: url("../img/farol-panel.svg"); }
-[data-tema=farol] main img[src="img/tarjeta.svg"] { content: url("../img/farol-tarjeta.svg"); }
-[data-tema=farol] main img[src="img/ahorros.svg"] { content: url("../img/farol-ahorros.svg"); }
-[data-tema=farol] main img[src="img/proyeccion.svg"] { content: url("../img/farol-proyeccion.svg"); }
-[data-tema=farol] main img[src="img/configuracion.svg"] { content: url("../img/farol-configuracion.svg"); }
-[data-tema=farol] main img[src="img/i-estrella.svg"] { content: url("../img/farol-i-estrella.svg"); }
-[data-tema=farol] main img[src="img/i-estrella-azul.svg"] { content: url("../img/farol-i-estrella-azul.svg"); }
-[data-tema=farol] main img[src="img/i-destello.svg"] { content: url("../img/farol-i-destello.svg"); }
-[data-tema=farol] main img[src="img/i-mariquita.svg"] { content: url("../img/farol-i-mariquita.svg"); }
-[data-tema=farol] main img[src="img/i-flecha.svg"] { content: url("../img/farol-i-flecha.svg"); }
-html[data-tema=farol] .portada::before { background-image: url("../img/farol-portada.svg"); }
-[data-tema=farol] .desplegable > summary::after { background-image: url("../img/farol-i-punta.svg"); }
-[data-tema=farol] .marca::before { content: ""; display: inline-block; width: 1.7em; height: 1.7em; margin-right: .35em; vertical-align: -.5em; background: url("../img/farol-i-estrella.svg") center / contain no-repeat; }
-html[data-tema=farol] body::before { background: radial-gradient(circle, var(--trama) 1px, transparent 1.6px) 0 0 / 90px 90px, radial-gradient(circle, var(--trama) 1px, transparent 1.4px) 40px 55px / 130px 110px, radial-gradient(60rem 30rem at 85% 0, rgba(101, 92, 210, .45), transparent 70%), radial-gradient(40rem 26rem at 0 100%, rgba(40, 130, 170, .25), transparent 70%); -webkit-mask-image: none; mask-image: none; }
-[data-tema=farol] .portada { border-radius: 2rem; box-shadow: 0 0 0 2px var(--oro-viejo), 0 18px 50px var(--sombra-tarjeta); }
-[data-tema=farol] :is(main article:not(.carta), .desplegable) { background: linear-gradient(160deg, var(--violeta-claro), var(--violeta) 45%); }
-[data-tema=farol] .desplegable > summary:hover { background: rgba(var(--brillo), .08); }
-/* cartas coleccionables: cada puerta con marco de luz de su color */
-[data-tema=farol] .puerta { --luz: var(--trama); padding: .45rem .45rem .9rem; border-radius: 1.6rem; background: linear-gradient(170deg, var(--violeta-claro), var(--violeta)); box-shadow: 0 0 0 2px var(--luz), 0 10px 24px var(--sombra-tarjeta); transition: transform .25s ease, box-shadow .25s ease; }
-[data-tema=farol] .puerta:has([src$="tarjeta.svg"]) { --luz: #55cfe0; }
-[data-tema=farol] .puerta:has([src$="ahorros.svg"]) { --luz: #ff9d5c; }
-[data-tema=farol] .puerta:has([src$="proyeccion.svg"]) { --luz: #e58ab0; }
-[data-tema=farol] .puerta:has([src$="configuracion.svg"]) { --luz: #6fd6a8; }
-[data-tema=farol] .puerta img { border-radius: 1.25rem; box-shadow: none; }
-[data-tema=farol] .puerta:is(:hover, :focus-visible) { transform: translateY(-6px); box-shadow: 0 0 0 3px var(--luz), 0 0 34px -4px var(--luz); }
-[data-tema=farol] .puerta:is(:hover, :focus-visible) img { transform: none; box-shadow: none; }
-[data-tema=farol] .puerta .nombre { color: var(--luz); }
-/* cartas del mes: color pleno y el emblema sobre un halo, sin la esquina cortada */
-[data-tema=farol] .carta { border: 0; border-radius: 1.4rem; background: linear-gradient(140deg, var(--tono), color-mix(in srgb, var(--tono) 55%, var(--noche))); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 8px 20px var(--sombra-tarjeta); }
-[data-tema=farol] .carta::before { inset: auto -1.6rem -2.6rem auto; width: 7rem; height: 7rem; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .07); }
-[data-tema=farol] .carta::after { top: -1.1rem; right: -1.1rem; width: 5.4rem; height: 5.4rem; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .28), transparent 70%); }
-[data-tema=farol] .carta.libre { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 0 0 2px var(--oro), 0 0 26px rgba(var(--brillo), .3); }
-[data-tema=farol] .medalla { box-shadow: 0 0 0 2px var(--oro), 0 0 18px rgba(var(--brillo), .35); }
-[data-tema=farol] .selector h1 { border: 0; border-radius: 2rem; background: var(--violeta); box-shadow: inset 0 0 0 2px var(--oro-viejo); }
-[data-tema=farol] .selector h1::before, [data-tema=farol] .selector h1::after { content: none; }
-[data-tema=farol] .selector :is([role=button], [role=button].atras) { width: 2.9rem; height: 2.9rem; display: grid; place-items: center; padding: 0; clip-path: none; border-radius: 50%; }
-[data-tema=farol] progress { border-color: var(--oro-viejo); }
-@media (prefers-reduced-motion: reduce) { [data-tema=farol] .puerta { transition: none; } }
-@media (max-width: 700px) { html[data-tema=farol] .portada::after { background: linear-gradient(180deg, rgba(var(--velo), .85) 40%, rgba(var(--velo), 0) 66%); } }
-
-/* ---- Mascotas: Gatos, Pincher y La manada, dibujados a partir de las fotos de la casa ---- */
-[data-tema^=mascotas] { --titulos: "Arial Rounded MT Bold", ui-rounded, "Varela Round", Nunito, "Trebuchet MS", system-ui, sans-serif; }
-html[data-tema^=mascotas] :is(h1, h2, h3, .marca, .nombre) { text-transform: none; letter-spacing: .01em; }
-[data-tema=mascotas-gatos] main img[src="img/panel.svg"] { content: url("../img/mascotas-gatos-panel.svg"); }
-[data-tema=mascotas-gatos] main img[src="img/tarjeta.svg"] { content: url("../img/mascotas-gatos-tarjeta.svg"); }
-[data-tema=mascotas-gatos] main img[src="img/ahorros.svg"] { content: url("../img/mascotas-gatos-ahorros.svg"); }
-[data-tema=mascotas-gatos] main img[src="img/proyeccion.svg"] { content: url("../img/mascotas-gatos-proyeccion.svg"); }
-[data-tema=mascotas-gatos] main img[src="img/configuracion.svg"] { content: url("../img/mascotas-gatos-configuracion.svg"); }
-html[data-tema=mascotas-gatos] .portada::before { background-image: url("../img/mascotas-gatos-portada.svg"); }
-[data-tema=mascotas-perro] main img[src="img/panel.svg"] { content: url("../img/mascotas-perro-panel.svg"); }
-[data-tema=mascotas-perro] main img[src="img/tarjeta.svg"] { content: url("../img/mascotas-perro-tarjeta.svg"); }
-[data-tema=mascotas-perro] main img[src="img/ahorros.svg"] { content: url("../img/mascotas-perro-ahorros.svg"); }
-[data-tema=mascotas-perro] main img[src="img/proyeccion.svg"] { content: url("../img/mascotas-perro-proyeccion.svg"); }
-[data-tema=mascotas-perro] main img[src="img/configuracion.svg"] { content: url("../img/mascotas-perro-configuracion.svg"); }
-html[data-tema=mascotas-perro] .portada::before { background-image: url("../img/mascotas-perro-portada.svg"); }
-[data-tema=mascotas-todos] main img[src="img/panel.svg"] { content: url("../img/mascotas-todos-panel.svg"); }
-[data-tema=mascotas-todos] main img[src="img/tarjeta.svg"] { content: url("../img/mascotas-todos-tarjeta.svg"); }
-[data-tema=mascotas-todos] main img[src="img/ahorros.svg"] { content: url("../img/mascotas-todos-ahorros.svg"); }
-[data-tema=mascotas-todos] main img[src="img/proyeccion.svg"] { content: url("../img/mascotas-todos-proyeccion.svg"); }
-[data-tema=mascotas-todos] main img[src="img/configuracion.svg"] { content: url("../img/mascotas-todos-configuracion.svg"); }
-html[data-tema=mascotas-todos] .portada::before { background-image: url("../img/mascotas-todos-portada.svg"); }
-[data-tema^=mascotas] main img[src="img/i-estrella.svg"] { content: url("../img/mascotas-i-estrella.svg"); }
-[data-tema^=mascotas] main img[src="img/i-estrella-azul.svg"] { content: url("../img/mascotas-i-estrella-azul.svg"); }
-[data-tema^=mascotas] main img[src="img/i-destello.svg"] { content: url("../img/mascotas-i-destello.svg"); }
-[data-tema^=mascotas] main img[src="img/i-mariquita.svg"] { content: url("../img/mascotas-i-mariquita.svg"); }
-[data-tema^=mascotas] main img[src="img/i-flecha.svg"] { content: url("../img/mascotas-i-flecha.svg"); }
-[data-tema^=mascotas] .desplegable > summary::after { background: var(--oro); -webkit-mask: url("../img/mascotas-i-punta.svg") center / contain no-repeat; mask: url("../img/mascotas-i-punta.svg") center / contain no-repeat; }
-[data-tema^=mascotas] .marca::before { content: ""; display: inline-block; width: 1.5em; height: 1.5em; margin-right: .35em; vertical-align: -.42em; background: url("../img/mascotas-i-estrella.svg") center / contain no-repeat; }
-/* huellas de fondo */
-html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06; -webkit-mask: url("../img/mascotas-i-huellas.svg") 0 0 / 220px 220px; mask: url("../img/mascotas-i-huellas.svg") 0 0 / 220px 220px; }
-[data-tema^=mascotas] .portada { border-radius: 2rem; box-shadow: 0 0 0 3px var(--oro-viejo), 0 14px 34px var(--sombra-tarjeta); }
-[data-tema^=mascotas] .puerta, [data-tema^=mascotas] .puerta img { border-radius: 1.6rem; }
-[data-tema^=mascotas] .puerta img { box-shadow: 0 0 0 3px var(--oro-viejo), 0 10px 22px var(--sombra-tarjeta); }
-[data-tema^=mascotas] .puerta:is(:hover, :focus-visible) img { box-shadow: 0 0 0 4px var(--oro), 0 14px 26px var(--sombra-tarjeta); }
-[data-tema^=mascotas] .carta { border-radius: 1.4rem; }
-[data-tema^=mascotas] .carta::before, [data-tema^=mascotas] .carta::after, [data-tema^=mascotas] .selector h1::before, [data-tema^=mascotas] .selector h1::after { content: none; }
-[data-tema^=mascotas] .selector h1 { border: 0; border-radius: 2rem; background: var(--violeta); box-shadow: inset 0 0 0 2px var(--oro-viejo); }
-[data-tema^=mascotas] .selector :is([role=button], [role=button].atras) { width: 2.9rem; height: 2.9rem; display: grid; place-items: center; padding: 0; clip-path: none; border-radius: 50%; }
-@media (max-width: 700px) { html[data-tema^=mascotas] .portada::after { background: linear-gradient(180deg, rgba(var(--velo), .88) 42%, rgba(var(--velo), 0) 62%); } }
-
-/* Inicio en el celular: las puertas pasan a una lista compacta; los arcos grandes quedan para pantallas anchas */
-@media (max-width: 560px) {
-  .puertas, .puertas.cuatro { grid-template-columns: 1fr; gap: .7rem; }
-  .puertas .puerta.puerta:nth-child(n) { grid-column: auto; width: auto; justify-self: stretch; display: grid; grid-template-columns: 4.2rem 1fr; column-gap: 1rem; align-items: center; text-align: left;
-    padding: .55rem 1rem .55rem .55rem; border: 1px solid var(--pico-card-border-color); border-radius: 1.25rem; background: var(--violeta); }
-  .puertas .puerta img { grid-row: 1 / 4; width: 4.2rem; border-radius: 3rem 3rem .8rem .8rem; }
-  .puertas .puerta .nombre { margin-top: 0; font-size: 1rem; }
-  .puertas .puerta:is(:hover, :focus-visible) img { transform: none; }
-}

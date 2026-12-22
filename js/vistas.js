@@ -94,7 +94,7 @@ export function inicio(d, hoy, { recordar, instalar }) {
   const cobro = dom.proximoCobro(d.compras, d.conf, hoy), fin = dom.finDeTarjeta(d.compras, d.conf);
   const ahorrado = d.ahorros.reduce((s, a) => s + dom.ahorrado(a), 0), metas = d.ahorros.filter((a) => !dom.esIdea(a)).length;
   const conTarjeta = bd.usaTarjeta(d);
-  return h`<header class="portada"><span class="menacing golden" aria-hidden="true">ゴゴゴゴ</span><h1>${nombreMes(anio, mes)}</h1>
+  return h`<header class="portada"><h1>${nombreMes(anio, mes)}</h1>
   ${p.existe ? h`<p>Te quedan libres</p><p class="cifra libre ${si(libre < 0, "negativo", "positivo")}"><strong>${pesos(libre)}</strong></p>`
     : h`<p>Este mes todavía no está creado.</p><p class="cobro"><a role="button" href="#/mes">Empezar ${nombreMes(anio, mes)}</a></p>`}
   ${conTarjeta && h`<p class="cobro">${cobro.aPagar ? h`El ${fecha(cobro.fecha)} pagas <strong>${pesos(cobro.aPagar)}</strong> de la tarjeta` : h`No tienes cobros de la tarjeta el ${fecha(cobro.fecha)}`}</p>`}</header>
@@ -112,12 +112,21 @@ ${recordar && h`<div class="nota"><p>${d.ultimaCopia ? `Tu última copia es del 
 }
 
 // --- Mes ---------------------------------------------------------------------
-// el total de cada sección ya está en su carta: aquí no se repite
+// el total de cada sección ya está en el reparto de arriba: aquí no se repite
 const cabeza = (icono, nombre, detalle) => h`<summary>${emblema(icono)}<h2>${nombre}</h2><small>${detalle}</small></summary>`;
-/** Con `abre`, la carta es un botón que abre esa sección del mes. */
-const carta = (clase, icono, nombre, valor, abre) => abre
-  ? h`<button type="button" class="carta ${clase}" data-clic="abrir" data-id="${abre}" aria-controls="${abre}">${emblema(icono)}<small>${nombre}</small><strong>${pesos(valor)}</strong></button>`
-  : h`<article class="carta ${clase}">${emblema(icono)}<small>${nombre}</small><strong>${pesos(valor)}</strong></article>`;
+/** Una parte del reparto del mes. Con `abre`, es un botón que abre esa sección. */
+const parte = (clase, nombre, valor, abre) => {
+  const dentro = h`<small><i aria-hidden="true"></i>${nombre}</small><strong>${pesos(valor)}</strong>`, c = `parte ${clase}${valor ? "" : " cero"}`;
+  return abre ? h`<button type="button" class="${c}" data-clic="abrir" data-id="${abre}" aria-controls="${abre}">${dentro}</button>` : h`<div class="${c}">${dentro}</div>`;
+};
+/** Barra de lo que entra: cada gasto ocupa su parte y lo que queda vacío es el dinero libre. */
+function reparto(r, conTarjeta) {
+  const partes = [["r-gastos", r.gastos], conTarjeta && ["r-tarjeta", r.tarjeta], ["r-ahorros", r.ahorros]].filter(Boolean);
+  const base = Math.max(r.ingresos, partes.reduce((s, [, v]) => s + v, 0)) || 1;
+  return h`<div class="reparto${si(r.libre < 0, " pasado")}" aria-hidden="true">${partes.filter(([, v]) => v > 0).map(([c, v]) => h`<span class="${c}" style="width:${(v / base * 100).toFixed(2)}%"></span>`)}</div>`;
+}
+const CHEVRON = { atras: "M15 5l-7 7 7 7", adelante: "M9 5l7 7-7 7" };
+const flecha = (lado, url, texto) => h`<a role="button" class="outline secondary flecha" href="${url}" aria-label="${texto}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${CHEVRON[lado]}"/></svg></a>`;
 const campoFila = (ident, nombre, valor, cambio, n) => h`<input id="${ident}" class="pesos" aria-label="${nombre}" inputmode="numeric" autocomplete="off" value="${miles(valor)}" data-cambio="${cambio}" data-id="${n}">`;
 const equis = (clic, n, nombre, pregunta) => h`<button type="button" class="outline secondary quitar" data-clic="${clic}" data-id="${n}" data-confirmar="${pregunta}" aria-label="Eliminar ${nombre}">✕</button>`;
 
@@ -145,12 +154,15 @@ function filaAporte(a) {
 export function mes(d, hoy, anio, m) {
   const p = bd.panel(d, anio, m, hoy), r = p.resumen, titulo = nombreMes(anio, m), conTarjeta = bd.usaTarjeta(d), t = p.tarjeta;
   const actual = hoy.slice(0, 7) === dom.clave(anio, m);
-  return h`<header class="selector"><a role="button" class="atras" href="${deMes(...dom.sumarMeses(anio, m, -1))}" aria-label="Mes anterior">◀&#xFE0E;</a><h1>${titulo}</h1>
-  <a role="button" href="${deMes(...dom.sumarMeses(anio, m, 1))}" aria-label="Mes siguiente">▶&#xFE0E;</a>${!actual && h`<a href="#/mes" class="ir-hoy">Ir al mes actual</a>`}</header>
-<section id="resumen"><div class="cartas${si(!conTarjeta, " sin-tarjeta")}">
-  ${carta("c-ingresos", "destello", "Ingresos", r.ingresos, p.existe && "d-ingresos")}${carta("c-gastos", "mariquita", "Gastos", r.gastos, p.existe && "d-gastos")}
-  ${conTarjeta && carta("c-tarjeta", "flecha", "Tarjeta", r.tarjeta, "d-cuotas")}${carta("c-ahorros", "estrella-azul", "Ahorros", r.ahorros, "d-ahorros")}
-  <article class="carta libre ${si(r.libre < 0, "negativo", "positivo")}">${emblema("estrella")}<small>Dinero libre</small><strong>${pesos(r.libre)}</strong><em class="golden" lang="it">${si(r.libre < 0, "¡Arrivederci!", "¡Vento Aureo!")}</em></article></div>
+  return h`<header class="selector">${flecha("atras", deMes(...dom.sumarMeses(anio, m, -1)), "Mes anterior")}<h1>${titulo}</h1>${flecha("adelante", deMes(...dom.sumarMeses(anio, m, 1)), "Mes siguiente")}
+  ${!actual && h`<a href="#/mes" class="ir-hoy">Volver al mes actual</a>`}</header>
+<section id="resumen" class="balance-mes">
+  ${emblema("estrella")}<small>Dinero libre</small>
+  <p class="cifra libre ${si(r.libre < 0, "negativo", "positivo")}"><strong>${pesos(r.libre)}</strong></p>
+  <p class="de">${r.libre < 0 ? h`Gastas ${pesos(-r.libre)} más de lo que entra` : r.ingresos ? h`de ${pesos(r.ingresos)} que entran este mes` : "Este mes no tiene ingresos"}</p>
+  ${reparto(r, conTarjeta)}
+  <div class="partes">${parte("p-ingresos", "Ingresos", r.ingresos, p.existe && "d-ingresos")}${parte("p-gastos", "Gastos", r.gastos, p.existe && "d-gastos")}
+  ${conTarjeta && parte("p-tarjeta", "Tarjeta", r.tarjeta, "d-cuotas")}${parte("p-ahorros", "Ahorros", r.ahorros, "d-ahorros")}</div>
   ${conTarjeta && h`<p class="cupo-mes ${p.cupo.alerta}">${si(p.proyectado, "Podrás gastar con la tarjeta", "Puedes gastar con la tarjeta")} <strong>${pesos(p.cupo.disponible)}</strong> <small>${si(p.proyectado, "al empezar el mes, si no compras más", `hoy, de un cupo de ${pesos(p.cupo.total)}`)}</small></p>`}</section>
 ${AVISO}
 ${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos ni gastos.</p><button data-clic="crear-mes">Crear mes copiando el anterior</button></article>`}

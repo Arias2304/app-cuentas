@@ -23,7 +23,7 @@ def main() -> None:
     pagos, aportes = filas("pagos_tarjeta"), filas("aportes_ahorro")
     hoy = date.today().isoformat()
     copia = {
-        "version": 1, "tema": "golden-wind", "creado": hoy, "ultimaCopia": None, "pagosHasta": conf["pagos_automaticos_hasta"],
+        "version": 1, "tema": "mascotas-todos", "creado": hoy, "ultimaCopia": None, "pagosHasta": conf["pagos_automaticos_hasta"],
         "conf": {"tasa": float(conf["tasa_interes_mensual"]), "cuotaManejo": conf["cuota_manejo_mensual"],
                  "cupo": conf["cupo_total_tarjeta"], "diaCorte": conf["dia_corte_compras"], "diaPago": conf["dia_pago_tarjeta"],
                  "diaSalario": 30, "usoSalario": "siguiente", "conTarjeta": True},
