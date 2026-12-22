@@ -150,7 +150,7 @@ button.parte:focus-visible { outline: 2px solid var(--oro); outline-offset: -2px
 @media (prefers-reduced-motion: reduce) { button.parte { transition: none; } }
 
 
-/* Inicio: portada y cinco puertas con arco veneciano */
+/* Inicio: portada y lo de hoy */
 .portada { padding: clamp(1.5rem, 5vw, 3rem); min-height: 19rem; display: flex; flex-direction: column; justify-content: center; border-radius: 2rem 2rem 2rem 6rem; background: linear-gradient(90deg, rgba(var(--velo), .92) 20%, rgba(var(--velo), 0) 70%), url("../img/portada.svg") right center / cover; }
 .portada { position: relative; overflow: hidden; }
 .portada h1 { font-size: 1.15rem; margin-bottom: 1rem; }
@@ -158,27 +158,9 @@ button.parte:focus-visible { outline: 2px solid var(--oro); outline-offset: -2px
 .portada .libre strong::before { color: var(--oro-claro); }
 .portada .cifra strong { font-size: clamp(2.2rem, 7vw, 3.4rem); line-height: 1.2; white-space: nowrap; }
 .portada .cobro { margin-top: 1rem; max-width: 22rem; color: var(--marfil); }
-.pregunta { text-align: center; margin: 1.75rem 0 1rem; }
-.puertas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.5rem 1.1rem; align-items: start; }
-.puerta { display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--marfil); text-decoration: none; border-radius: 10rem 10rem 1.25rem 1.25rem; }
-.puerta img { width: 100%; height: auto; aspect-ratio: 240 / 260; object-fit: cover; border-radius: 10rem 10rem 1.25rem 1.25rem; box-shadow: 0 0 0 2px var(--oro-viejo); transition: transform .2s ease, box-shadow .2s ease; }
-.puerta:hover img, .puerta:focus-visible img { transform: translateY(-6px); box-shadow: 0 0 0 3px var(--oro-claro), 0 12px 24px var(--sombra); }
-.puerta .nombre { margin-top: .8rem; font-family: var(--titulos); font-weight: 700; font-size: 1.15rem; text-transform: uppercase; letter-spacing: .06em; color: var(--oro); }
-.puerta strong.media { color: var(--magenta-texto); }
-.puerta strong.alta { color: var(--rojo); }
-.puerta small { color: var(--lavanda); line-height: 1.35; }
-@media (max-width: 800px) {
-  .puertas { grid-template-columns: repeat(6, 1fr); }
-  .puerta { grid-column: span 2; }
-  .puerta:nth-child(4) { grid-column: 2 / span 2; }
-}
 @media (max-width: 560px) {
   .portada { min-height: 22rem; justify-content: flex-start; border-radius: 1.5rem 1.5rem 1.5rem 4rem; background: linear-gradient(180deg, rgba(var(--velo), .88) 45%, rgba(var(--velo), .05) 80%), url("../img/portada.svg") 72% bottom / auto 100%; }
-  .puertas, .puerta:nth-child(n) { grid-column: auto; }
-  .puertas { grid-template-columns: 1fr 1fr; }
-  .puerta:nth-child(5) { grid-column: 1 / -1; width: calc(50% - .5rem); justify-self: center; }
 }
-@media (prefers-reduced-motion: reduce) { .puerta img { transition: none; } }
 .medalla { width: 3.2rem; height: 3.2rem; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 2px var(--oro-viejo); margin-right: .9rem; }
 
 .desplegable { scroll-margin-top: 1rem; }
@@ -353,7 +335,6 @@ html { scroll-padding-top: 1rem; }
 .portada::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(var(--velo), .94) 20%, rgba(var(--velo), 0) 70%); }
 .portada.corta { min-height: 12rem; margin-bottom: 1.25rem; }
 .portada .lema { font-size: 1.35rem; max-width: 22rem; line-height: 1.3; }
-.puertas.cuatro { grid-template-columns: repeat(4, 1fr); }
 .columnas > div > .desplegable:last-child { margin-bottom: 0; }
 h2.aparte { margin: 1.5rem 0 0; }
 .centro { text-align: center; }
@@ -409,7 +390,6 @@ fieldset { margin: 0; }
 .archivo.boton { padding: .4rem .9rem; border: 1px solid var(--oro); border-radius: 2rem; color: var(--oro); font-weight: 600; }
 .archivo.enlace-archivo { display: inline-block; padding: .5rem; color: var(--oro); text-decoration: underline; }
 
-@media (max-width: 800px) { .puertas.cuatro { grid-template-columns: 1fr 1fr; } .puertas.cuatro .puerta.puerta { grid-column: auto; width: auto; justify-self: stretch; } }
 
 /* Celular: menú abajo, al alcance del pulgar, y controles más grandes */
 @media (max-width: 700px) {
@@ -454,7 +434,7 @@ html[data-tema^=dulce] :is(h1, h2, h3, .marca, .nombre) { text-transform: none; 
 [data-tema^=dulce] main img[src="img/i-destello.svg"] { content: url("../img/dulce-i-destello.svg"); }
 [data-tema^=dulce] main img[src="img/i-mariquita.svg"] { content: url("../img/dulce-i-mariquita.svg"); }
 [data-tema^=dulce] main img[src="img/i-flecha.svg"] { content: url("../img/dulce-i-flecha.svg"); }
-[data-tema^=dulce] :is(.puerta img, .medalla) { background: var(--cielo); }
+[data-tema^=dulce] .medalla { background: var(--cielo); }
 html[data-tema^=dulce] .portada::before { background-image: url("../img/dulce-portada.svg"), var(--cielo); background-size: cover; }
 [data-tema^=dulce] .desplegable > summary::after { background-image: url("../img/dulce-i-punta.svg"); }
 [data-tema^=dulce] .marca::before { content: ""; display: inline-block; width: 1.5em; height: 1.5em; margin-right: .35em; vertical-align: -.42em; background: url("../img/dulce-i-estrella.svg") center / contain no-repeat; }
@@ -618,6 +598,23 @@ h3.dia { margin: .9rem 0 .3rem; font-size: .85rem; color: var(--lavanda); text-t
   #hoja > article.hoja { border-radius: 1.5rem 1.5rem 0 0; border-bottom: 0; max-height: 92vh; }
 }
 
+/* Inicio: Hoy, lo que viene y lo último anotado */
+.columnas.hoy { margin-top: 1.1rem; }
+.columnas.hoy article { margin: 0 0 1.1rem; }
+.tarjeta-hoy header { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: 0; border: 0; background: none; }
+.tarjeta-hoy h2, .lo-que-viene h2, .lo-ultimo h2 { margin: 0; font-size: 1.05rem; }
+.tarjeta-hoy header strong { font-size: 1.5rem; white-space: nowrap; }
+.tarjeta-hoy > p { margin: 0 0 .75rem; color: var(--lavanda); }
+.tarjeta-hoy .cats { margin: 0; }
+.tarjeta-hoy .cats .otra { background: none; color: var(--oro); border-color: var(--oro-viejo); }
+.lo-que-viene ul { margin: .6rem 0 0; padding: 0; }
+.lo-que-viene li { list-style: none; display: grid; grid-template-columns: 3.6rem 1fr auto; align-items: baseline; gap: .6rem; margin: 0; padding: .45rem 0; border-bottom: 1px solid var(--linea); }
+.lo-que-viene li:last-child { border-bottom: 0; padding-bottom: 0; }
+.lo-que-viene .cuando { color: var(--oro); font-size: .85rem; font-weight: 700; }
+.lo-que-viene strong { white-space: nowrap; }
+.lo-ultimo .anotados { margin-top: .5rem; }
+.lo-ultimo .agregar { margin: .6rem 0 0; }
+
 /* ---- Mascotas: Gatos, Pincher y La manada, dibujados a partir de las fotos de la casa ---- */
 [data-tema^=mascotas] { --titulos: "Arial Rounded MT Bold", ui-rounded, "Varela Round", Nunito, "Trebuchet MS", system-ui, sans-serif; }
 html[data-tema^=mascotas] :is(h1, h2, h3, .marca, .nombre) { text-transform: none; letter-spacing: .01em; }
@@ -638,20 +635,8 @@ html[data-tema=mascotas-perro] .portada::before { background-image: url("../img/
 /* huellas de fondo */
 html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06; -webkit-mask: url("../img/mascotas-i-huellas.svg") 0 0 / 220px 220px; mask: url("../img/mascotas-i-huellas.svg") 0 0 / 220px 220px; }
 [data-tema^=mascotas] .portada { border-radius: 2rem; box-shadow: 0 0 0 3px var(--oro-viejo), 0 14px 34px var(--sombra-tarjeta); }
-[data-tema^=mascotas] .puerta, [data-tema^=mascotas] .puerta img { border-radius: 1.6rem; }
-[data-tema^=mascotas] .puerta img { box-shadow: 0 0 0 3px var(--oro-viejo), 0 10px 22px var(--sombra-tarjeta); }
-[data-tema^=mascotas] .puerta:is(:hover, :focus-visible) img { box-shadow: 0 0 0 4px var(--oro), 0 14px 26px var(--sombra-tarjeta); }
 @media (max-width: 700px) { html[data-tema^=mascotas] .portada::after { background: linear-gradient(180deg, rgba(var(--velo), .88) 42%, rgba(var(--velo), 0) 62%); } }
 
-/* Inicio en el celular: las puertas pasan a una lista compacta; los arcos grandes quedan para pantallas anchas */
-@media (max-width: 560px) {
-  .puertas, .puertas.cuatro { grid-template-columns: 1fr; gap: .7rem; }
-  .puertas .puerta.puerta:nth-child(n) { grid-column: auto; width: auto; justify-self: stretch; display: grid; grid-template-columns: 4.2rem 1fr; column-gap: 1rem; align-items: center; text-align: left;
-    padding: .55rem 1rem .55rem .55rem; border: 1px solid var(--pico-card-border-color); border-radius: 1.25rem; background: var(--violeta); }
-  .puertas .puerta img { grid-row: 1 / 4; width: 4.2rem; border-radius: 3rem 3rem .8rem .8rem; }
-  .puertas .puerta .nombre { margin-top: 0; font-size: 1rem; }
-  .puertas .puerta:is(:hover, :focus-visible) img { transform: none; }
-}
 .balance-mes.compra > progress { margin: .6rem 0 0; }
 .grupo-compras .lista { margin-top: .4rem; }
 .grupo-compras .lista li:last-child { margin-bottom: 0; }

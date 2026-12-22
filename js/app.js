@@ -151,13 +151,13 @@ const campos = (form, boton) => Object.fromEntries(boton?.name ? new FormData(fo
 
 // --- Hoja para anotar gastos e ingresos del día a día ------------------------
 const hoja = document.getElementById("hoja"), botonAnotar = document.getElementById("boton-anotar");
-function abrirHoja(fecha, x = null) {
-  hoja.innerHTML = String(v.hojaAnotar(fecha, hoy, x));
+function abrirHoja(fecha, x = null, cat = null) {
+  hoja.innerHTML = String(v.hojaAnotar(fecha, hoy, x, cat));
   if (!hoja.open) hoja.showModal();
   hoja.querySelector("[name=valor]").focus();
 }
 hoja.addEventListener("click", (e) => { if (e.target === hoja) hoja.close(); }); // tocar fuera la cierra
-const anotadoDelMes = (n) => d.meses[clave(...mesVisto())]?.extras.find((x) => x.id === Number(n));
+const anotado = (n) => Object.values(d.meses).flatMap((x) => x.extras).find((x) => x.id === Number(n));
 
 const CAMBIOS = { // al modificar un campo
   movimiento: (e) => enMes(bd.guardarMovimiento, e.dataset.id, e.value),
@@ -248,8 +248,8 @@ const CLICS = { // al tocar un botón
   "eliminar-extra": (e) => enMes(bd.eliminarExtra, e.dataset.id),
   "eliminar-cambio": (e) => cambiar((c) => bd.eliminarCambio(c, e.dataset.id)),
   vencidas: () => cambiar((c) => bd.pagarVencidas(c, hoy)),
-  anotar: (e) => { abrirHoja(e.dataset.fecha || v.fechaParaAnotar(hoy, ...mesVisto())); return false; },
-  "editar-anotado": (e) => { const x = anotadoDelMes(e.dataset.id); if (x) abrirHoja(x.fecha, x); return false; },
+  anotar: (e) => { abrirHoja(e.dataset.fecha || v.fechaParaAnotar(hoy, ...mesVisto()), null, e.dataset.cat); return false; },
+  "editar-anotado": (e) => { const x = anotado(e.dataset.id); if (x) abrirHoja(x.fecha, x); return false; },
   "cerrar-hoja": () => { hoja.close(); return false; },
   "eliminar-anotado": (e) => { cambiar((c) => bd.eliminarAnotado(c, e.dataset.id)); hoja.close(); },
   rapido: (e) => { // pone el número (cuotas, meses) y recalcula la vista en vivo

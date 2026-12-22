@@ -88,14 +88,42 @@ export function bienvenida(conf, tema, hoy) {
 }
 
 // --- Inicio ------------------------------------------------------------------
-const puerta = (url, img, nombre, dato, detalle, clase = "") => h`<a class="puerta" href="${url}"><img src="img/${img}.svg" alt="" width="240" height="260">
-  <span class="nombre">${nombre}</span><strong class="${clase}">${dato}</strong><small>${detalle}</small></a>`;
+// --- Inicio: lo de hoy --------------------------------------------------------
+const diaCorto = (f) => `${Number(f.slice(8))} ${MESES[Number(f.slice(5, 7)) - 1].slice(0, 3)}`;
+/** Las próximas fechas que mueven la plata: cobro de la tarjeta, salario, aportes y compras que terminan. */
+function proximasFechas(d, hoy) {
+  const p = d.conf, conTarjeta = bd.usaTarjeta(d), r = [];
+  if (conTarjeta) { const c = dom.proximoCobro(d.compras, p, hoy); if (c.aPagar) r.push({ f: c.fecha, texto: "Cobro de la tarjeta", valor: c.aPagar }); }
+  p.pagos.forEach((pago, i) => {
+    const f = dom.proximoSalario(pago.dia, hoy), [a, m] = dom.mesQuePaga(f, pago), fila = d.meses[dom.clave(a, m)];
+    const valor = d.categorias.filter((c) => c.activa && c.tipo === "ingreso" && c.pago === i)
+      .reduce((s, c) => s + (fila?.mov[c.id] ?? dom.valorVigente(d.cambios.filter((x) => x.cat === c.id), a, m) ?? c.valor), 0);
+    r.push({ f, texto: p.pagos.length === 2 ? `Llega la ${bd.NOMBRES_PAGO.quincenal[i].toLowerCase()}` : "Llega el salario", valor, ingreso: true });
+  });
+  for (const a of d.ahorros) { const x = dom.proximoAporte(a, hoy); if (x) r.push({ f: `${dom.clave(x.anio, x.mes)}-01`, mes: true, texto: `Aporte a ${a.objetivo}`, valor: x.planeado }); }
+  if (conTarjeta) for (const c of d.compras) {
+    const f = dom.fechaCuota(c, c.cuotas, p);
+    if (c.cuotas > 1 && c.pagos.length < c.cuotas && f >= hoy) r.push({ f, texto: `Última cuota de ${c.nombre}`, valor: dom.cuotaMensual(c, p) });
+  }
+  return r.sort((a, b) => a.f.localeCompare(b.f)).slice(0, 4);
+}
+/** Las categorías de gasto que más se usan (sin «otro»), para anotar con un toque. */
+function masUsadas(d) {
+  const veces = {};
+  for (const fila of Object.values(d.meses)) for (const x of fila.extras) if (x.tipo === "gasto" && x.cat !== "otro") veces[x.cat] = (veces[x.cat] ?? 0) + 1;
+  const orden = Object.keys(veces).sort((a, b) => veces[b] - veces[a]);
+  return [...new Set([...orden, "comida", "transporte", "mercado"])].slice(0, 3);
+}
 
 export function inicio(d, hoy, { recordar, instalar }) {
   const [anio, mes] = dom.partes(hoy), p = bd.panel(d, anio, mes, hoy), libre = p.resumen.libre;
-  const cobro = dom.proximoCobro(d.compras, d.conf, hoy), fin = dom.finDeTarjeta(d.compras, d.conf);
-  const ahorrado = d.ahorros.reduce((s, a) => s + dom.ahorrado(a), 0), metas = d.ahorros.filter((a) => !dom.esIdea(a)).length;
-  const conTarjeta = bd.usaTarjeta(d);
+  const cobro = dom.proximoCobro(d.compras, d.conf, hoy), conTarjeta = bd.usaTarjeta(d);
+  const todos = Object.values(d.meses).flatMap((x) => x.extras).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
+  const deHoy = todos.filter((x) => x.fecha === hoy), gastoHoy = deHoy.filter((x) => x.tipo === "gasto").reduce((s, x) => s + x.valor, 0);
+  const entroHoy = deHoy.filter((x) => x.tipo === "ingreso").reduce((s, x) => s + x.valor, 0);
+  const fechas = proximasFechas(d, hoy);
+  const ultimo = (x) => h`<li><button type="button" class="anotado" data-clic="editar-anotado" data-id="${x.id}"><span>${bd.nombreAnotado(x)}<small>${nombreDia(x.fecha, hoy)}${x.nombre && ` · ${bd.CATEGORIAS_DIA[x.tipo][x.cat]}`}</small></span>
+    <strong class="${si(x.tipo === "ingreso", "positivo")}">${x.tipo === "ingreso" ? `+ ${pesos(x.valor)}` : pesos(x.valor)}</strong></button></li>`;
   return h`<header class="portada"><h1>${nombreMes(anio, mes)}</h1>
   ${p.existe ? h`<p>Te quedan libres</p><p class="cifra libre ${si(libre < 0, "negativo", "positivo")}"><strong>${pesos(libre)}</strong></p>`
     : h`<p>Este mes todavía no está creado.</p><p class="cobro"><a role="button" href="#/mes">Empezar ${nombreMes(anio, mes)}</a></p>`}
@@ -103,14 +131,16 @@ export function inicio(d, hoy, { recordar, instalar }) {
 ${AVISO}
 ${instalar && h`<div class="nota"><p>Instala la app para abrirla desde tu pantalla de inicio y usarla sin internet.</p><a role="button" class="outline" href="#/ajustes/instalar">Instalar</a></div>`}
 ${recordar && h`<div class="nota"><p>${d.ultimaCopia ? `Tu última copia es del ${fecha(d.ultimaCopia)}.` : "Aún no tienes una copia de tus cuentas."} Si pierdes este dispositivo, se pierden con él.</p><button class="outline" data-clic="copia">Guardar copia</button></div>`}
-<h2 class="pregunta">¿A dónde quieres ir?</h2>
-<nav class="puertas${si(!conTarjeta, " cuatro")}" aria-label="Pantallas">
-  ${puerta("#/mes", "panel", "Mi mes", "Ingresos y gastos", "Lo que entra y lo que sale")}
-  ${conTarjeta && puerta("#/tarjeta", "tarjeta", "Tarjeta", pesos(p.cupo.disponible), "es lo que aún puedes gastar", p.cupo.alerta)}
-  ${puerta("#/ahorros", "ahorros", "Ahorros", pesos(ahorrado), `ahorrados · ${metas} ${metas === 1 ? "objetivo" : "objetivos"} en marcha`)}
-  ${puerta("#/proyeccion", "proyeccion", "Futuro", "12 meses", !conTarjeta ? "cuánto te quedará libre" : fin ? `terminas la tarjeta el ${fecha(fin)}` : "no debes nada en la tarjeta")}
-  ${puerta("#/ajustes", "configuracion", "Ajustes", "Ingresos y gastos", "También diseño y copias")}
-</nav>`;
+<div class="columnas hoy">
+  <div>
+    <article class="tarjeta-hoy"><header><h2>Hoy</h2><strong>${pesos(gastoHoy)}</strong></header>
+      <p><small>${deHoy.length ? `${gastoHoy ? "gastado hoy" : "hoy no has gastado"}${entroHoy ? ` · entraron ${pesos(entroHoy)}` : ""}` : "Aún no has anotado nada hoy"}</small></p>
+      <div class="cats">${masUsadas(d).map((c) => h`<button type="button" data-clic="anotar" data-cat="${c}">${bd.CATEGORIAS_DIA.gasto[c]}</button>`)}<button type="button" class="otra" data-clic="anotar">+ Otro</button></div></article>
+    ${fechas.length > 0 && h`<article class="lo-que-viene"><h2>Lo que viene</h2><ul>${fechas.map((x) => h`<li><span class="cuando">${x.mes ? MESES[Number(x.f.slice(5, 7)) - 1].slice(0, 3) : diaCorto(x.f)}</span><span>${x.texto}</span><strong class="${si(x.ingreso, "positivo")}">${pesos(x.valor)}</strong></li>`)}</ul></article>`}
+  </div>
+  <article class="lo-ultimo"><h2>Lo último que anotaste</h2>${todos.length ? h`<ul class="anotados">${todos.slice(0, 5).map(ultimo)}</ul><p class="agregar"><a href="#/mes">Ver todo el mes</a></p>`
+    : h`<p class="sin-datos">Toca una categoría o el botón + para anotar lo que gastas o te llega.</p>`}</article>
+</div>`;
 }
 
 // --- Mes ---------------------------------------------------------------------
@@ -166,12 +196,12 @@ function diaADia(p, hoy, anio, m) {
 }
 
 /** La hoja para anotar (o corregir) un gasto o ingreso. Tocar una categoría guarda. */
-export function hojaAnotar(fecha, hoy, x = null) {
-  const tipo = x?.tipo ?? "gasto", [a, m] = dom.partes(x?.fecha ?? fecha);
-  const chips = (t) => h`<div class="cats cats-${t}">${Object.entries(bd.CATEGORIAS_DIA[t]).map(([k, nombre]) => h`<button type="submit" name="cat" value="${k}" class="${si(x && x.tipo === t && x.cat === k, "elegida")}">${nombre}</button>`)}</div>`;
+export function hojaAnotar(fecha, hoy, x = null, elegida = null) {
+  const tipo = x?.tipo ?? "gasto", [a, m] = dom.partes(x?.fecha ?? fecha), cat = x?.cat ?? (bd.CATEGORIAS_DIA.gasto[elegida] ? elegida : null);
+  const chips = (t) => h`<div class="cats cats-${t}">${Object.entries(bd.CATEGORIAS_DIA[t]).map(([k, nombre]) => h`<button type="submit" name="cat" value="${k}" class="${si(cat === k && t === tipo, "elegida")}">${nombre}</button>`)}</div>`;
   return h`<article class="hoja"><form id="form-anotar" data-enviar="anotar" data-id="${x?.id ?? ""}" autocomplete="off">
   <header><h2>${x ? "Corregir" : "Anotar"}</h2><button type="button" class="cerrar" data-clic="cerrar-hoja" aria-label="Cerrar">✕</button></header>
-  <button type="submit" name="cat" value="${x?.cat ?? "otro"}" class="por-defecto" tabindex="-1" aria-hidden="true"></button>
+  <button type="submit" name="cat" value="${cat ?? "otro"}" class="por-defecto" tabindex="-1" aria-hidden="true"></button>
   <div class="tipo-anotar"><label><input type="radio" name="tipo" value="gasto"${marcado(tipo === "gasto")}> Gasto</label><label><input type="radio" name="tipo" value="ingreso"${marcado(tipo === "ingreso")}> Ingreso</label></div>
   <label class="valor-grande">Valor <input class="dinero-form" name="valor" inputmode="numeric" required placeholder="0" value="${x ? miles(x.valor) : ""}" autofocus></label>
   <div class="grid-anotar"><label>Nota <input name="nota" maxlength="50" placeholder="Opcional" value="${x?.nombre ?? ""}"></label>
