@@ -103,13 +103,16 @@ function pintar(entera = true) {
   ponerTema(d?.tema ?? temaBienvenida);
   if (entera) principal.innerHTML = String(html);
   else { const t = document.createElement("main"); t.innerHTML = String(html); actualizar(principal, t); }
-  principal.querySelectorAll("details.desplegable").forEach((x) => { x.open = "abierta" in x.dataset ? !cerradas.has(x.id) : abiertas.has(x.id); });
+  principal.querySelectorAll("details.desplegable").forEach((x) => {
+    if ("cerrada" in x.dataset) { if (entera) x.open = false; return; } // empieza cerrada cada vez que se entra; al guardar algo queda como estaba
+    x.open = "abierta" in x.dataset ? !cerradas.has(x.id) : abiertas.has(x.id);
+  });
   const titulo = principal.querySelector("h1")?.textContent;
   document.title = titulo && seccion !== "inicio" ? `${titulo} · Cuentas` : "Cuentas";
   if (danado) avisar("No se pudieron leer las cuentas guardadas en este dispositivo. No se ha borrado nada: recupera tu última copia.");
 }
 document.addEventListener("toggle", (e) => {
-  if (!e.target.matches?.("details.desplegable") || !e.target.isConnected) return;
+  if (!e.target.matches?.("details.desplegable") || !e.target.isConnected || "cerrada" in e.target.dataset) return;
   const x = e.target, [lista, abrir] = "abierta" in x.dataset ? [cerradas, !x.open] : [abiertas, x.open];
   if (abrir) lista.add(x.id); else lista.delete(x.id);
   sessionStorage.setItem("abiertas", JSON.stringify([...abiertas]));

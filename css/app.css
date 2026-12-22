@@ -552,7 +552,12 @@ ul.aportes li:last-child { border-bottom: 0; }
 ul.aportes input { margin: 0; text-align: right; }
 ul.aportes .quitar { width: auto; margin: 0; padding: .3rem .6rem; }
 
-/* Día a día: hoja para anotar y la sección del mes */
+/* Día a día: botón + (solo en Mes), hoja para anotar y la sección del mes */
+.fab { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 5; width: 3.6rem; height: 3.6rem; margin: 0; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; font-size: 2rem; line-height: 1; font-weight: 400; background: var(--oro); color: var(--pico-primary-inverse); box-shadow: 0 8px 22px var(--sombra-tarjeta); }
+.fab:hover, .fab:focus-visible { background: var(--oro-claro); }
+main:has(> .fab) { padding-bottom: 5.5rem; }
+@media (max-width: 700px) { .fab { right: 1rem; bottom: calc(5rem + env(safe-area-inset-bottom)); } }
 #hoja > article.hoja { width: min(32rem, 100%); margin: 0; padding: 1.1rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); border: 1px solid var(--oro-viejo); }
 .hoja header { display: flex; justify-content: space-between; align-items: center; margin: 0 0 .75rem; padding: 0; border: 0; background: none; }
 .hoja h2 { margin: 0; }

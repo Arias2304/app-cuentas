@@ -163,11 +163,10 @@ function diaADia(p, hoy, anio, m) {
   const porCat = Object.entries(todos.reduce((r, x) => ({ ...r, [x.cat]: (r[x.cat] ?? 0) + x.valor }), {})).sort((a, b) => b[1] - a[1]);
   const mayor = porCat[0]?.[1] ?? 1;
   const dias = [...new Set(todos.map((x) => x.fecha))];
-  return h`<details class="desplegable" id="d-dia" data-abierta>${cabeza("estrella", "Día a día", todos.length === 1 ? "1 gasto anotado" : `${todos.length} gastos anotados`, gastado)}
-  <button class="outline anotar-mes" data-clic="anotar" data-fecha="${fechaParaAnotar(hoy, anio, m)}">+ Anotar gasto o ingreso</button>
+  return h`<details class="desplegable" id="d-dia" data-cerrada>${cabeza("estrella", "Día a día", todos.length === 1 ? "1 gasto anotado" : `${todos.length} gastos anotados`, gastado)}
   ${porCat.length > 1 && h`<ul class="por-categoria">${porCat.map(([c, v]) => h`<li><span>${bd.CATEGORIAS_DIA.gasto[c]}</span><i><b style="width:${Math.max(4, Math.round((v / mayor) * 100))}%"></b></i><strong>${pesos(v)}</strong></li>`)}</ul>`}
   ${dias.length ? dias.map((f) => h`<h3 class="dia">${nombreDia(f, hoy)}</h3><ul class="anotados">${todos.filter((x) => x.fecha === f).map((x) => filaAnotado(x))}</ul>`)
-    : h`<p class="sin-datos">Aquí aparece lo que gastas en el mes: el almuerzo, un taxi, el mercado…</p>`}</details>`;
+    : h`<p class="sin-datos">Aquí aparece lo que gastas en el mes: el almuerzo, un taxi, el mercado… Usa el botón + para anotar.</p>`}</details>`;
 }
 
 /** La hoja para anotar (o corregir) un gasto o ingreso. Tocar una categoría guarda. */
@@ -217,6 +216,7 @@ ${AVISO}
 ${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos ni gastos.</p><button data-clic="crear-mes">Crear mes copiando el anterior</button></article>`}
 <div class="columnas">
   ${p.existe && h`<div>
+  ${diaADia(p, hoy, anio, m)}
   <details class="desplegable" id="d-ingresos">${cabeza("destello", "Ingresos", `${p.ingresos.length + p.ingresosExtra.length} en total`, r.ingresos)}
     ${tablaMes(p.ingresos, titulo)}
     ${p.ingresosExtra.length > 0 && h`<h3 class="dia">Solo este mes</h3><ul class="anotados">${[...p.ingresosExtra].sort(masReciente).map((x) => filaAnotado(x, x.fecha ? nombreDia(x.fecha, hoy) : x.nombre && bd.CATEGORIAS_DIA.ingreso[x.cat]))}</ul>`}
@@ -224,7 +224,7 @@ ${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos n
     <p class="agregar"><a href="#/ajustes/ingresos">Me aumentaron o cambié de trabajo</a></p></details>
   <details class="desplegable" id="d-gastos">${cabeza("mariquita", "Gastos fijos", `${p.gastos.length} en total`, p.gastos.reduce((s, x) => s + x.valor, 0))}
     ${tablaMes(p.gastos, titulo)}<p class="agregar"><a href="#/ajustes/gastos">Cambiar los que se repiten cada mes</a></p></details>
-  ${diaADia(p, hoy, anio, m)}</div>`}
+</div>`}
   <div>${conTarjeta && h`<details class="desplegable" id="d-cuotas">${cabeza("flecha", "Cuotas de la tarjeta", `${p.cuotas.filter((c) => c.pagada).length} de ${p.cuotas.length} pagadas`)}
     ${p.cuotas.length ? h`<table><tbody>${p.cuotas.map(filaCuota)}</tbody>
       <tfoot><tr><td>Cuota de manejo</td><td class="dinero">${pesos(t.manejo)}</td></tr><tr><th>Total a pagar</th><th class="dinero">${pesos(t.aPagar)}</th></tr>
@@ -232,7 +232,8 @@ ${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos n
     : h`<p class="sin-datos">No hay cuotas este mes.</p>`}</details>`}
   <details class="desplegable" id="d-ahorros">${cabeza("estrella-azul", "Ahorros del mes", `${p.aportes.filter((a) => a.aportado).length} de ${p.aportes.length} con aporte`)}
     ${p.aportes.length ? h`<table><tbody>${p.aportes.map(filaAporte)}</tbody></table>` : h`<p class="sin-datos">No hay ahorros programados este mes.</p>`}</details></div>
-</div>`;
+</div>
+<button class="fab" data-clic="anotar" data-fecha="${fechaParaAnotar(hoy, anio, m)}" aria-label="Anotar un gasto o ingreso en ${titulo}">+</button>`;
 }
 
 // --- Tarjeta -----------------------------------------------------------------
