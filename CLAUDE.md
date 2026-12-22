@@ -16,10 +16,9 @@ historia ni se mezclan**: son proyectos hermanos.
 |---|---|
 | `js/dominio.js` | Cálculos puros (cuotas, cupo, ahorros, proyección). Mismas reglas que `app/domain/` en `main` |
 | `js/datos.js` | Cambios sobre las cuentas y validación de copias. Lanza `Aviso` con mensajes para la persona |
-| `js/vistas.js` | Pantallas como HTML. Todo texto pasa por `h`, que lo escapa |
+| `js/vistas.js` | Pantallas como HTML. Todo texto pasa por `h`, que lo escapa. Futuro y el panel del mes usan la misma barra (`reparto`), sin librerías de gráficas |
 | `js/app.js` | Guardado, rutas (`#/mes/2026/12`), eventos, instalación |
 | `js/imagen.js` | Imagen propia en la portada. Se guarda aparte (llave `portada`) y no va en las copias |
-| `js/grafica.js` | Gráficas de la proyección |
 | `css/app.css` | Estilos sobre Pico.css y los temas |
 | `sw.js` | Uso sin internet. `VERSION` y `ARCHIVOS` se generan |
 | `herramientas/` | `version.mjs`, `generar_casos.py` y `pasar_datos.py` |

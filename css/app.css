@@ -1,4 +1,4 @@
-/* Sobre Pico.css. Cada tema solo cambia las variables de color; las gráficas (grafica.js) leen las mismas. */
+/* Sobre Pico.css. Cada tema solo cambia las variables de color. */
 [data-tema] {
   --titulos: Bahnschrift, "Avenir Next", "Century Gothic", Futura, system-ui, sans-serif;
 }
@@ -198,11 +198,6 @@ button.parte:focus-visible { outline: 2px solid var(--oro); outline-offset: -2px
 .cupo + .desplegable { margin-top: 1.1rem; }
 @media (prefers-reduced-motion: reduce) { .desplegable > summary::after { transition: none; } }
 
-/* Resumen de la proyección */
-.resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .9rem; margin-bottom: 1.1rem; }
-.resumen article { margin: 0; padding: .8rem 1.2rem; }
-.resumen small { display: block; color: var(--lavanda); }
-.resumen strong { font-size: 1.25rem; white-space: nowrap; }
 .libre.positivo strong { color: var(--esmeralda); }
 .libre.negativo strong, strong.negativo { color: var(--magenta-texto); }
 .cupo.media { border-color: var(--magenta-texto); }
@@ -294,7 +289,26 @@ button.quitar { width: auto; margin: 0; padding: .1rem .5rem; font-size: .8rem; 
 .fila-aporte input.pesos.pesos { width: 6rem; }
 
 /* Proyección */
-.lienzo { position: relative; height: 16rem; }
+/* Futuro: una franja con lo importante y una fila por mes con la barra del panel del mes */
+.franja { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .75rem 1.25rem; margin: 0 0 1.1rem; padding: 1rem 1.25rem; background: var(--violeta); border: 1px solid var(--pico-card-border-color); border-radius: 1.5rem; box-shadow: var(--pico-card-box-shadow); }
+.franja small { display: block; color: var(--lavanda); font-size: .85rem; }
+.franja strong { font-size: 1.15rem; white-space: nowrap; }
+@media (max-width: 480px) { .franja { padding-inline: 1.1rem; } .franja > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
+.leyenda { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .4rem 0 .6rem; padding: 0; font-size: .85rem; color: var(--lavanda); }
+.leyenda li { display: flex; align-items: center; gap: .4rem; margin: 0; list-style: none; }
+.leyenda i { width: .6rem; height: .6rem; border-radius: 50%; }
+.leyenda .r-libre { background: var(--linea); }
+.meses-futuro { margin: 0 0 1.1rem; padding: 0; overflow: hidden; background: var(--violeta); border: 1px solid var(--pico-card-border-color); border-radius: 1.5rem; box-shadow: var(--pico-card-box-shadow); }
+.meses-futuro li { margin: 0; list-style: none; }
+.meses-futuro li + li { border-top: 1px solid var(--linea); }
+.fila-mes { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: .4rem 1rem; padding: .8rem 1.25rem; color: inherit; text-decoration: none; }
+.fila-mes:hover { background: var(--violeta-claro); }
+.fila-mes:focus-visible { outline: 2px solid var(--oro); outline-offset: -2px; }
+.fila-mes > span small { margin-left: .45rem; color: var(--lavanda); font-size: .8rem; }
+.fila-mes > strong { white-space: nowrap; }
+.fila-mes .reparto { grid-column: 1 / -1; height: .6rem; }
+.fila-mes.estimado .reparto { opacity: .75; }
+.fila-mes .nota-mes { grid-column: 1 / -1; margin-top: -.1rem; color: var(--oro); font-size: .85rem; }
 
 /* Formularios en línea */
 .previa { padding: 1rem; font-size: .8rem; max-height: 28rem; overflow: auto; border-radius: 1rem; }

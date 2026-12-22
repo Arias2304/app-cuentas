@@ -2,7 +2,6 @@
 import * as bd from "./datos.js";
 import { adelantoHasta, iso, partes, proximoSalario, sugerirSinInteres } from "./dominio.js";
 import { Aviso, leerPesos, miles, puntuar } from "./formato.js";
-import { dibujar } from "./grafica.js";
 import { cambiarImagen, cambiarLado, leerImagen, ponerImagen, quitarImagen } from "./imagen.js";
 import * as v from "./vistas.js";
 
@@ -105,7 +104,6 @@ function pintar(entera = true) {
   principal.querySelectorAll("details.desplegable").forEach((x) => { if (abiertas.has(x.id)) x.open = true; });
   const titulo = principal.querySelector("h1")?.textContent;
   document.title = titulo && seccion !== "inicio" ? `${titulo} · Cuentas` : "Cuentas";
-  if (seccion === "proyeccion") dibujar(bd.proyeccion(d, hoy).meses, bd.usaTarjeta(d)).catch(console.error);
   if (danado) avisar("No se pudieron leer las cuentas guardadas en este dispositivo. No se ha borrado nada: recupera tu última copia.");
 }
 document.addEventListener("toggle", (e) => {

@@ -293,16 +293,25 @@ export function formAhorro(a) {
 
 // --- Proyección --------------------------------------------------------------
 export function proyeccion(d, p) {
-  const conTarjeta = bd.usaTarjeta(d), c = (n) => h`<td class="dinero">${pesos(n)}</td>`;
+  const conTarjeta = bd.usaTarjeta(d), meses = p.meses, c = (n) => h`<td class="dinero">${pesos(n)}</td>`;
+  const cambia = meses.some((x) => x.libre !== meses[0].libre), ultima = conTarjeta ? meses.findLastIndex((x) => x.tarjeta > 0) : -1;
+  const nota = (x, i) => [i === ultima && i < meses.length - 1 && p.fin && `Última cuota de la tarjeta (se cobra el ${fecha(p.fin)})`,
+    cambia && x === p.ajustado && (x.libre < 0 ? "El mes más apretado: no alcanza" : "El mes más apretado")].filter(Boolean).join(" · ");
+  const filaMes = (x, i) => h`<li><a class="fila-mes${si(x.estimado, " estimado")}" href="${deMes(x.anio, x.mes)}"><span>${nombreMes(x.anio, x.mes)}${x.estimado && h`<small>estimado</small>`}</span>
+    <strong class="${si(x.libre < 0, "negativo")}">${pesos(x.libre)}</strong>${reparto(x, conTarjeta)}${nota(x, i) && h`<small class="nota-mes">${nota(x, i)}</small>`}</a></li>`;
   const fila = (x) => h`<tr><td><a href="${deMes(x.anio, x.mes)}">${nombreMes(x.anio, x.mes)}</a>${x.estimado && h`<small>estimado</small>`}</td>
     <td class="dinero"><strong class="${si(x.libre < 0, "negativo")}">${pesos(x.libre)}</strong></td>${c(x.ingresos)}${c(x.gastos)}${conTarjeta && c(x.tarjeta)}${c(x.ahorros)}</tr>`;
-  return h`<header class="titulo"><h1>${medalla("proyeccion")}Próximos 12 meses</h1></header><section class="resumen">
-  ${conTarjeta && h`<article><small>Terminas de pagar la tarjeta</small><strong>${p.fin ? fecha(p.fin) : "No debes nada"}</strong></article><article><small>Deuda de la tarjeta</small><strong>${pesos(p.deuda)}</strong></article>`}
-  <article><small>Menos dinero libre: ${nombreMes(p.ajustado.anio, p.ajustado.mes)}</small><strong class="${si(p.ajustado.libre < 0, "negativo")}">${pesos(p.ajustado.libre)}</strong></article></section>
-<article><h2>Dinero libre por mes</h2><div class="lienzo"><canvas id="grafica-libre" role="img" aria-label="Dinero libre de cada mes; los valores están en la tabla"></canvas></div></article>
-<article><h2>Ingresos y en qué se van</h2><div class="lienzo"><canvas id="grafica-gastos" role="img" aria-label="Ingresos, gastos, tarjeta y ahorros de cada mes; los valores están en la tabla"></canvas></div></article>
-<article><h2>Detalle</h2><div class="ancha" tabindex="0" role="region" aria-label="Detalle por mes"><table><thead><tr><th>Mes</th><th class="dinero">Libre</th><th class="dinero">Ingresos</th><th class="dinero">Gastos</th>${conTarjeta && h`<th class="dinero">Tarjeta</th>`}<th class="dinero">Ahorros</th></tr></thead>
-  <tbody>${p.meses.map(fila)}</tbody></table></div><p><small>Los meses estimados repiten los ingresos y gastos del último mes creado.</small></p></article>`;
+  const dato = (texto, valor, clase = "") => h`<div><small>${texto}</small><strong class="${clase}">${valor}</strong></div>`;
+  return h`<header class="titulo"><h1>${medalla("proyeccion")}Próximos 12 meses</h1></header>
+<section class="franja">${conTarjeta && h`${dato("Terminas la tarjeta", p.fin ? fecha(p.fin) : "No debes nada")}${p.deuda > 0 && dato("Debes en la tarjeta", pesos(p.deuda))}`}
+  ${cambia ? dato(`Mes más apretado: ${nombreMes(p.ajustado.anio, p.ajustado.mes)}`, pesos(p.ajustado.libre), si(p.ajustado.libre < 0, "negativo")) : dato("Libre cada mes", pesos(meses[0].libre), si(meses[0].libre < 0, "negativo"))}</section>
+<h2 class="aparte">Mes a mes</h2>
+<ul class="leyenda" aria-hidden="true"><li><i class="r-gastos"></i>Gastos</li>${conTarjeta && h`<li><i class="r-tarjeta"></i>Tarjeta</li>`}<li><i class="r-ahorros"></i>Ahorros</li><li><i class="r-libre"></i>Libre</li></ul>
+<ul class="meses-futuro">${meses.map(filaMes)}</ul>
+<details class="desplegable" id="d-detalle">${cabeza("estrella", "Detalle", "Todos los números de cada mes")}
+  <div class="ancha" tabindex="0" role="region" aria-label="Detalle por mes"><table><thead><tr><th>Mes</th><th class="dinero">Libre</th><th class="dinero">Ingresos</th><th class="dinero">Gastos</th>${conTarjeta && h`<th class="dinero">Tarjeta</th>`}<th class="dinero">Ahorros</th></tr></thead>
+  <tbody>${meses.map(fila)}</tbody></table></div></details>
+<p><small>Los meses estimados repiten los ingresos y gastos del último mes creado.</small></p>`;
 }
 
 // --- Ajustes -----------------------------------------------------------------
