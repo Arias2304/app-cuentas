@@ -132,14 +132,55 @@ const flecha = (lado, url, texto) => h`<a role="button" class="outline secondary
 const campoFila = (ident, nombre, valor, cambio, n) => h`<input id="${ident}" class="pesos" aria-label="${nombre}" inputmode="numeric" autocomplete="off" value="${miles(valor)}" data-cambio="${cambio}" data-id="${n}">`;
 const equis = (clic, n, nombre, pregunta) => h`<button type="button" class="outline secondary quitar" data-clic="${clic}" data-id="${n}" data-confirmar="${pregunta}" aria-label="Eliminar ${nombre}">✕</button>`;
 
-function tablaMes(filas, extras, tipo, titulo) {
+function tablaMes(filas, titulo) {
   return h`<table><tbody>
   ${filas.map((f) => h`<tr id="fm-${f.id}"><td>${f.nombre}</td><td class="dinero">${campoFila(`mov-${f.id}`, f.nombre, f.valor, "movimiento", f.id)} ${equis("eliminar-categoria", f.id, f.nombre, `¿Eliminar «${f.nombre}» desde ${titulo} en adelante? Los meses anteriores no cambian.`)}</td></tr>`)}
-  ${extras.map((x) => h`<tr id="fx-${x.id}"><td>${x.nombre}<small>solo este mes</small></td><td class="dinero">${campoFila(`extra-${x.id}`, x.nombre, x.valor, "extra", x.id)} ${equis("eliminar-extra", x.id, x.nombre, `¿Eliminar «${x.nombre}» de este mes?`)}</td></tr>`)}
-  </tbody></table>
-  <form class="extra" id="nuevo-${tipo}" data-enviar="extra" autocomplete="off"><input type="hidden" name="tipo" value="${tipo}">
-  <input name="nombre" maxlength="50" required placeholder="Otro ${tipo} de este mes" aria-label="Nombre del ${tipo} de este mes">
-  <input class="dinero-form" name="valor" inputmode="numeric" required placeholder="Valor" aria-label="Valor del ${tipo} de este mes"><button class="outline">Agregar</button></form>`;
+  </tbody></table>`;
+}
+
+// --- Día a día ---------------------------------------------------------------
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+function nombreDia(f, hoy) {
+  const dia = (x) => Date.UTC(...dom.partes(x).map((n, i) => (i === 1 ? n - 1 : n)));
+  const atras = Math.round((dia(hoy) - dia(f)) / 864e5);
+  if (atras === 0) return "Hoy";
+  if (atras === 1) return "Ayer";
+  return `${DIAS[new Date(dia(f)).getUTCDay()]} ${Number(f.slice(8))}`;
+}
+/** La fecha con la que abre la hoja: hoy, o el día 1 si se está viendo otro mes. */
+export const fechaParaAnotar = (hoy, anio, mes) => (hoy.slice(0, 7) === dom.clave(anio, mes) ? hoy : `${dom.clave(anio, mes)}-01`);
+
+function diaADia(p, hoy, anio, m) {
+  const todos = [...p.gastosExtra, ...p.ingresosExtra].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
+  const gastado = p.gastosExtra.reduce((s, x) => s + x.valor, 0), entro = p.ingresosExtra.reduce((s, x) => s + x.valor, 0);
+  const porCat = Object.entries(p.gastosExtra.reduce((r, x) => ({ ...r, [x.cat]: (r[x.cat] ?? 0) + x.valor }), {})).sort((a, b) => b[1] - a[1]);
+  const mayor = porCat[0]?.[1] ?? 1;
+  const dias = [...new Set(todos.map((x) => x.fecha))];
+  const fila = (x) => h`<li><button type="button" class="anotado" data-clic="editar-anotado" data-id="${x.id}"><span>${bd.nombreAnotado(x)}${x.nombre && h`<small>${bd.CATEGORIAS_DIA[x.tipo][x.cat]}</small>`}</span>
+    <strong class="${si(x.tipo === "ingreso", "positivo")}">${x.tipo === "ingreso" ? `+ ${pesos(x.valor)}` : pesos(x.valor)}</strong></button>${equis("eliminar-extra", x.id, bd.nombreAnotado(x), `¿Eliminar «${bd.nombreAnotado(x)}» de ${pesos(x.valor)}?`)}</li>`;
+  return h`<details class="desplegable" id="d-dia" data-abierta>${h`<summary>${emblema("estrella")}<h2>Día a día</h2><small>${todos.length === 1 ? "1 anotado" : `${todos.length} anotados`}${entro > 0 && ` · entraron ${pesos(entro)}`}</small><strong>${pesos(gastado)}</strong></summary>`}
+  <button class="outline anotar-mes" data-clic="anotar" data-fecha="${fechaParaAnotar(hoy, anio, m)}">+ Anotar gasto o ingreso</button>
+  ${porCat.length > 0 && h`<ul class="por-categoria">${porCat.map(([c, v]) => h`<li><span>${bd.CATEGORIAS_DIA.gasto[c]}</span><i><b style="width:${Math.max(4, Math.round((v / mayor) * 100))}%"></b></i><strong>${pesos(v)}</strong></li>`)}</ul>`}
+  ${dias.length ? dias.map((f) => h`<h3 class="dia">${nombreDia(f, hoy)}</h3><ul class="anotados">${todos.filter((x) => x.fecha === f).map(fila)}</ul>`)
+    : h`<p class="sin-datos">Aquí aparece lo que gastas o te llega en el mes: el almuerzo, un taxi, un trabajo extra…</p>`}</details>`;
+}
+
+/** La hoja para anotar (o corregir) un gasto o ingreso. Tocar una categoría guarda. */
+export function hojaAnotar(fecha, hoy, x = null) {
+  const tipo = x?.tipo ?? "gasto", [a, m] = dom.partes(x?.fecha ?? fecha);
+  const chips = (t) => h`<div class="cats cats-${t}">${Object.entries(bd.CATEGORIAS_DIA[t]).map(([k, nombre]) => h`<button type="submit" name="cat" value="${k}" class="${si(x && x.tipo === t && x.cat === k, "elegida")}">${nombre}</button>`)}</div>`;
+  return h`<article class="hoja"><form id="form-anotar" data-enviar="anotar" data-id="${x?.id ?? ""}" autocomplete="off">
+  <header><h2>${x ? "Corregir" : "Anotar"}</h2><button type="button" class="cerrar" data-clic="cerrar-hoja" aria-label="Cerrar">✕</button></header>
+  <button type="submit" name="cat" value="${x?.cat ?? "otro"}" class="por-defecto" tabindex="-1" aria-hidden="true"></button>
+  <div class="tipo-anotar"><label><input type="radio" name="tipo" value="gasto"${marcado(tipo === "gasto")}> Gasto</label><label><input type="radio" name="tipo" value="ingreso"${marcado(tipo === "ingreso")}> Ingreso</label></div>
+  <label class="valor-grande">Valor <input class="dinero-form" name="valor" inputmode="numeric" required placeholder="0" value="${x ? miles(x.valor) : ""}" autofocus></label>
+  <div class="grid-anotar"><label>Nota <input name="nota" maxlength="50" placeholder="Opcional" value="${x?.nombre ?? ""}"></label>
+  <label>Fecha <input type="date" name="fecha" value="${x?.fecha ?? fecha}" required></label></div>
+  <p class="va-en"><small>Va en las cuentas de <span>${nombreMes(a, m)}</span></small></p>
+  <p class="elige">Toca la categoría para guardar</p>${chips("gasto")}${chips("ingreso")}
+  ${AVISO}
+  ${x && h`<button type="button" class="outline peligro" data-clic="eliminar-anotado" data-id="${x.id}" data-confirmar="¿Eliminar «${bd.nombreAnotado(x)}» de ${pesos(x.valor)}?">Eliminar</button>`}
+</form></article>`;
 }
 
 function filaCuota(c) {
@@ -170,12 +211,13 @@ ${AVISO}
 ${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos ni gastos.</p><button data-clic="crear-mes">Crear mes copiando el anterior</button></article>`}
 <div class="columnas">
   ${p.existe && h`<div>
-  <details class="desplegable" id="d-ingresos">${cabeza("destello", "Ingresos", `${p.ingresos.length + p.ingresosExtra.length} en total`)}
-    ${tablaMes(p.ingresos, p.ingresosExtra, "ingreso", titulo)}
+  <details class="desplegable" id="d-ingresos">${cabeza("destello", "Ingresos", `${p.ingresos.length} en total`)}
+    ${tablaMes(p.ingresos, titulo)}
     ${p.fechas.map((f, i) => h`<label class="salario">${p.fechas.length === 2 ? `${bd.NOMBRES_PAGO.quincenal[i]} recibida` : "Salario recibido"} el <input type="date" id="fecha-salario-${i}" value="${f}" data-cambio="fecha-salario" data-n="${i}"></label>`)}
     <p class="agregar"><a href="#/ajustes/ingresos">Me aumentaron o cambié de trabajo</a></p></details>
-  <details class="desplegable" id="d-gastos">${cabeza("mariquita", "Gastos", `${p.gastos.length + p.gastosExtra.length} en total`)}
-    ${tablaMes(p.gastos, p.gastosExtra, "gasto", titulo)}<p class="agregar"><a href="#/ajustes/gastos">Cambiar los que se repiten cada mes</a></p></details></div>`}
+  <details class="desplegable" id="d-gastos">${cabeza("mariquita", "Gastos fijos", `${p.gastos.length} en total`)}
+    ${tablaMes(p.gastos, titulo)}<p class="agregar"><a href="#/ajustes/gastos">Cambiar los que se repiten cada mes</a></p></details>
+  ${diaADia(p, hoy, anio, m)}</div>`}
   <div>${conTarjeta && h`<details class="desplegable" id="d-cuotas">${cabeza("flecha", "Cuotas de la tarjeta", `${p.cuotas.filter((c) => c.pagada).length} de ${p.cuotas.length} pagadas`)}
     ${p.cuotas.length ? h`<table><tbody>${p.cuotas.map(filaCuota)}</tbody>
       <tfoot><tr><td>Cuota de manejo</td><td class="dinero">${pesos(t.manejo)}</td></tr><tr><th>Total a pagar</th><th class="dinero">${pesos(t.aPagar)}</th></tr>

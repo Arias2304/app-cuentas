@@ -1,7 +1,7 @@
 // Une los datos guardados, las pantallas y lo que hace la persona.
 import * as bd from "./datos.js";
-import { adelantoHasta, iso, partes, proximoSalario, sugerirSinInteres } from "./dominio.js";
-import { Aviso, leerPesos, miles, puntuar } from "./formato.js";
+import { adelantoHasta, clave, iso, partes, proximoSalario, sugerirSinInteres } from "./dominio.js";
+import { Aviso, leerFecha, leerPesos, miles, nombreMes, puntuar } from "./formato.js";
 import { cambiarImagen, cambiarLado, leerImagen, ponerImagen, quitarImagen } from "./imagen.js";
 import * as v from "./vistas.js";
 
@@ -99,6 +99,7 @@ const cerradas = new Set(JSON.parse(sessionStorage.getItem("cerradas") || "[]"))
 function pintar(entera = true) {
   const [seccion, html] = vista();
   menu.hidden = !d;
+  botonAnotar.hidden = !d;
   menu.innerHTML = d ? String(v.menu(d, seccion)) : "";
   ponerTema(d?.tema ?? temaBienvenida);
   if (entera) principal.innerHTML = String(html);
@@ -117,6 +118,12 @@ document.addEventListener("toggle", (e) => {
 }, true);
 
 function navegar() {
+  if (ruta()[0] === "anotar") { // acceso directo desde el ícono de la app
+    history.replaceState(null, "", "#/mes");
+    pintar();
+    if (d) abrirHoja(hoy);
+    return;
+  }
   pintar();
   const [seccion, parte] = ruta(), destino = seccion === "ajustes" && parte && v.pestanaDe(parte) !== parte && document.getElementById(parte);
   if (destino) destino.scrollIntoView(); else scrollTo(0, 0);
@@ -139,7 +146,18 @@ function avisar(t, cerca) {
 // --- Lo que se puede hacer ---------------------------------------------------
 // Cada acción recibe el elemento. Si devuelve false, no hace falta volver a pintar.
 const enMes = (f, ...x) => cambiar((c) => f(c, ...mesVisto(), ...x));
-const campos = (form) => Object.fromEntries(new FormData(form));
+// Con el botón que envió el formulario: en la hoja de anotar, la categoría tocada
+const campos = (form, boton) => Object.fromEntries(boton?.name ? new FormData(form, boton) : new FormData(form));
+
+// --- Hoja para anotar gastos e ingresos del día a día ------------------------
+const hoja = document.getElementById("hoja"), botonAnotar = document.getElementById("boton-anotar");
+function abrirHoja(fecha, x = null) {
+  hoja.innerHTML = String(v.hojaAnotar(fecha, hoy, x));
+  if (!hoja.open) hoja.showModal();
+  hoja.querySelector("[name=valor]").focus();
+}
+hoja.addEventListener("click", (e) => { if (e.target === hoja) hoja.close(); }); // tocar fuera la cierra
+const anotadoDelMes = (n) => d.meses[clave(...mesVisto())]?.extras.find((x) => x.id === Number(n));
 
 const CAMBIOS = { // al modificar un campo
   movimiento: (e) => enMes(bd.guardarMovimiento, e.dataset.id, e.value),
@@ -191,7 +209,11 @@ const ENVIOS = { // al enviar un formulario
     ir("#/mes");
     return false;
   },
-  extra: (f, form) => { enMes(bd.agregarExtra, f); form.reset(); },
+  anotar: (f, form) => {
+    cambiar((c) => bd.anotar(c, form.dataset.id, f));
+    hoja.close();
+    celebrar(form.dataset.id ? "Cambio guardado" : f.tipo === "ingreso" ? "Ingreso anotado" : "Gasto anotado");
+  },
   compra: (f, form) => { ir(`#/tarjeta/${cambiar((c) => bd.guardarCompra(c, form.dataset.id, f))}`); celebrar("Compra guardada"); return false; },
   ahorro: (f, form) => { ir(`#/ahorros/${cambiar((c) => bd.guardarAhorro(c, form.dataset.id, f))}`); celebrar("Ahorro guardado"); return false; },
   aportar: (f, form) => { cambiar((c) => bd.aportar(c, form.dataset.id, f)); form.reset(); celebrar("Aporte registrado"); },
@@ -226,6 +248,10 @@ const CLICS = { // al tocar un botón
   "eliminar-extra": (e) => enMes(bd.eliminarExtra, e.dataset.id),
   "eliminar-cambio": (e) => cambiar((c) => bd.eliminarCambio(c, e.dataset.id)),
   vencidas: () => cambiar((c) => bd.pagarVencidas(c, hoy)),
+  anotar: (e) => { abrirHoja(e.dataset.fecha || v.fechaParaAnotar(hoy, ...mesVisto())); return false; },
+  "editar-anotado": (e) => { const x = anotadoDelMes(e.dataset.id); if (x) abrirHoja(x.fecha, x); return false; },
+  "cerrar-hoja": () => { hoja.close(); return false; },
+  "eliminar-anotado": (e) => { cambiar((c) => bd.eliminarAnotado(c, e.dataset.id)); hoja.close(); },
   rapido: (e) => { // pone el número (cuotas, meses) y recalcula la vista en vivo
     const campo = e.form.elements[e.dataset.campo];
     campo.value = e.dataset.n;
@@ -274,7 +300,7 @@ document.addEventListener("change", (ev) => {
 document.addEventListener("submit", (ev) => {
   ev.preventDefault();
   const form = ev.target, f = ENVIOS[form.dataset.enviar];
-  if (f) hacer(() => f(campos(form), form), null, form);
+  if (f) hacer(() => f(campos(form, ev.submitter), form), null, form);
 });
 document.addEventListener("click", (ev) => {
   const e = ev.target.closest("[data-clic]");
@@ -315,6 +341,12 @@ document.addEventListener("input", (ev) => {
 document.addEventListener("input", (ev) => {
   const e = ev.target;
   e.form?.querySelectorAll(`[data-clic=rapido][data-campo="${e.name}"]`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.n === e.value)));
+});
+// En la hoja de anotar: a qué mes va según la fecha
+document.addEventListener("input", (ev) => {
+  if (ev.target.form?.id !== "form-anotar" || ev.target.name !== "fecha") return;
+  const f = leerFecha(ev.target.value), mes = hoja.querySelector(".va-en span");
+  if (f && mes) { const [a, m] = partes(f); mes.textContent = nombreMes(a, m); }
 });
 // Vista en vivo de lo que toca al mes en un ahorro.
 document.addEventListener("input", (ev) => {

@@ -572,6 +572,52 @@ ul.aportes li:last-child { border-bottom: 0; }
 ul.aportes input { margin: 0; text-align: right; }
 ul.aportes .quitar { width: auto; margin: 0; padding: .3rem .6rem; }
 
+/* Día a día: botón +, hoja para anotar y la sección del mes */
+.fab { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 5; width: 3.6rem; height: 3.6rem; margin: 0; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; font-size: 2rem; line-height: 1; font-weight: 400; background: var(--oro); color: var(--pico-primary-inverse); box-shadow: 0 8px 22px var(--sombra-tarjeta); }
+.fab:hover, .fab:focus-visible { background: var(--oro-claro); }
+main.container { padding-bottom: 5.5rem; }
+#hoja > article.hoja { width: min(32rem, 100%); margin: 0; padding: 1.1rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); border: 1px solid var(--oro-viejo); }
+.hoja header { display: flex; justify-content: space-between; align-items: center; margin: 0 0 .75rem; padding: 0; border: 0; background: none; }
+.hoja h2 { margin: 0; }
+.hoja .cerrar { width: 2.4rem; height: 2.4rem; margin: 0; padding: 0; border-radius: 50%; background: var(--violeta-claro); border: 0; color: var(--marfil); }
+.hoja .por-defecto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; border: 0; }
+.tipo-anotar { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; margin: 0 0 .9rem; padding: .25rem; border-radius: 2rem; background: var(--violeta-claro); }
+.tipo-anotar label { display: block; width: 100%; margin: 0; padding: .45rem; border-radius: 2rem; text-align: center; cursor: pointer; color: var(--lavanda); }
+.tipo-anotar input { position: absolute; opacity: 0; pointer-events: none; }
+.tipo-anotar label:has(:checked) { background: var(--oro); color: var(--pico-primary-inverse); font-weight: 700; }
+.tipo-anotar label:has(:focus-visible) { outline: 2px solid var(--oro); }
+.valor-grande input { font-size: 1.6rem; font-weight: 700; text-align: center; }
+.grid-anotar { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .75rem; }
+.grid-anotar label { margin-bottom: .25rem; }
+.va-en { margin: 0 0 .6rem; color: var(--lavanda); }
+.elige { margin: 0 0 .4rem; font-size: .9rem; color: var(--lavanda); }
+.cats { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .75rem; }
+.cats button { width: auto; margin: 0; padding: .5rem .95rem; border-radius: 2rem; background: var(--violeta-claro); border: 1px solid var(--borde); color: var(--marfil); }
+.cats button:hover, .cats button:focus-visible, .cats button.elegida { background: var(--oro); border-color: var(--oro); color: var(--pico-primary-inverse); }
+#form-anotar:has([name=tipo][value=ingreso]:checked) .cats-gasto, #form-anotar:has([name=tipo][value=gasto]:checked) .cats-ingreso { display: none; }
+.hoja .peligro { width: 100%; margin: .25rem 0 0; }
+.anotar-mes { width: 100%; margin: .25rem 0 1rem; }
+.por-categoria { margin: 0 0 1rem; padding: 0; }
+.por-categoria li { list-style: none; display: grid; grid-template-columns: 6.5rem 1fr auto; align-items: center; gap: .6rem; margin: 0 0 .35rem; font-size: .92rem; }
+.por-categoria span { color: var(--lavanda); }
+.por-categoria i { height: .5rem; border-radius: 1rem; background: var(--linea); overflow: hidden; }
+.por-categoria b { display: block; height: 100%; border-radius: 1rem; background: var(--oro); }
+h3.dia { margin: .9rem 0 .3rem; font-size: .85rem; color: var(--lavanda); text-transform: none; letter-spacing: 0; }
+.anotados { margin: 0; padding: 0; }
+.anotados li { list-style: none; display: flex; align-items: center; gap: .5rem; margin: 0; padding: .2rem 0; border-bottom: 1px solid var(--linea); }
+.anotados li:last-child { border-bottom: 0; }
+.anotado { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: .75rem; width: auto; margin: 0; padding: .45rem .25rem; border: 0; background: none; color: var(--marfil); text-align: left; }
+.anotado:hover, .anotado:focus-visible { background: var(--violeta-claro); }
+.anotado small { display: block; color: var(--lavanda); font-size: .78rem; }
+.anotado strong { white-space: nowrap; }
+.anotados .quitar { flex: none; }
+@media (max-width: 700px) {
+  .fab { right: 1rem; bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  #hoja { align-items: flex-end; }
+  #hoja > article.hoja { border-radius: 1.5rem 1.5rem 0 0; border-bottom: 0; max-height: 92vh; }
+}
+
 /* ---- Mascotas: Gatos, Pincher y La manada, dibujados a partir de las fotos de la casa ---- */
 [data-tema^=mascotas] { --titulos: "Arial Rounded MT Bold", ui-rounded, "Varela Round", Nunito, "Trebuchet MS", system-ui, sans-serif; }
 html[data-tema^=mascotas] :is(h1, h2, h3, .marca, .nombre) { text-transform: none; letter-spacing: .01em; }
