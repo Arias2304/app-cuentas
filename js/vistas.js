@@ -99,18 +99,18 @@ function masUsadas(d) {
 
 export function inicio(d, hoy, { recordar, instalar }) {
   const [anio, mes] = dom.partes(hoy), p = bd.panel(d, anio, mes, hoy), libre = p.resumen.libre;
-  const cobro = dom.proximoCobro(d.compras, d.conf, hoy), conTarjeta = bd.usaTarjeta(d);
+  const conTarjeta = bd.usaTarjeta(d), conLaTarjeta = d.compras.filter((c) => c.fecha === hoy).reduce((s, c) => s + c.valor, 0);
   const deHoy = Object.values(d.meses).flatMap((x) => x.extras).filter((x) => x.fecha === hoy), gastoHoy = deHoy.filter((x) => x.tipo === "gasto").reduce((s, x) => s + x.valor, 0);
   const entroHoy = deHoy.filter((x) => x.tipo === "ingreso").reduce((s, x) => s + x.valor, 0);
   return h`<header class="portada"><h1>${nombreMes(anio, mes)}</h1>
   ${p.existe ? h`<p>Te quedan libres</p><p class="cifra libre ${si(libre < 0, "negativo", "positivo")}"><strong>${pesos(libre)}</strong></p>`
     : h`<p>Este mes todavía no está creado.</p><p class="cobro"><a role="button" href="#/mes">Empezar ${nombreMes(anio, mes)}</a></p>`}
-  ${conTarjeta && h`<p class="cobro">${cobro.aPagar ? h`El ${fecha(cobro.fecha)} pagas <strong>${pesos(cobro.aPagar)}</strong> de la tarjeta` : h`No tienes cobros de la tarjeta el ${fecha(cobro.fecha)}`}</p>`}</header>
+  ${conTarjeta && h`<p class="cobro">Te quedan <strong>${pesos(p.cupo.disponible)}</strong> de cupo en la tarjeta</p>`}</header>
 ${AVISO}
 ${instalar && h`<div class="nota"><p>Instala la app para abrirla desde tu pantalla de inicio y usarla sin internet.</p><a role="button" class="outline" href="#/ajustes/instalar">Instalar</a></div>`}
 ${recordar && h`<div class="nota"><p>${d.ultimaCopia ? `Tu última copia es del ${fecha(d.ultimaCopia)}.` : "Aún no tienes una copia de tus cuentas."} Si pierdes este dispositivo, se pierden con él.</p><button class="outline" data-clic="copia">Guardar copia</button></div>`}
 <article class="tarjeta-hoy"><header><h2>Hoy</h2><strong>${pesos(gastoHoy)}</strong></header>
-  <p><small>${deHoy.length ? `${gastoHoy ? "gastado hoy" : "hoy no has gastado"}${entroHoy ? ` · entraron ${pesos(entroHoy)}` : ""}` : "Toca una categoría para anotar lo que gastes hoy"}</small></p>
+  <p><small>${deHoy.length || conLaTarjeta ? [gastoHoy ? "de tu dinero libre" : "no has gastado de tu dinero libre", conLaTarjeta && `${pesos(conLaTarjeta)} con la tarjeta`, entroHoy && `entraron ${pesos(entroHoy)}`].filter(Boolean).join(" · ") : "Toca una categoría para anotar lo que gastes hoy"}</small></p>
   <div class="cats">${masUsadas(d).map((c) => h`<button type="button" data-clic="anotar" data-cat="${c}">${bd.CATEGORIAS_DIA.gasto[c]}</button>`)}<button type="button" class="otra" data-clic="anotar">+ Otro</button></div></article>`;
 }
 
@@ -169,22 +169,26 @@ function diaADia(p, hoy, anio, m) {
     : h`<p class="sin-datos">Aquí aparece lo que gastas en el mes: el almuerzo, un taxi, el mercado… Usa el botón + para anotar.</p>`}</details>`;
 }
 
-/** La hoja para anotar (o corregir) un gasto o ingreso. Tocar una categoría guarda. */
-export function hojaAnotar(fecha, hoy, x = null, elegida = null) {
-  const tipo = x?.tipo ?? "gasto", [a, m] = dom.partes(x?.fecha ?? fecha), cat = x?.cat ?? (bd.CATEGORIAS_DIA.gasto[elegida] ? elegida : null);
-  const chips = (t) => h`<div class="cats cats-${t}">${Object.entries(bd.CATEGORIAS_DIA[t]).map(([k, nombre]) => h`<button type="submit" name="cat" value="${k}" class="${si(cat === k && t === tipo, "elegida")}">${nombre}</button>`)}</div>`;
+/** La hoja para anotar (o corregir) un gasto o ingreso. `conTarjeta` deja elegir si el gasto salió del dinero libre o de la tarjeta. */
+export function hojaAnotar(fecha, conTarjeta, x = null, elegida = null) {
+  const tipo = x?.tipo ?? "gasto", [a, m] = dom.partes(x?.fecha ?? fecha), cat = x?.cat ?? (bd.CATEGORIAS_DIA.gasto[elegida] ? elegida : "otro");
+  const chips = (t) => h`<div class="cats cats-${t}" role="radiogroup" aria-label="Categoría">${Object.entries(bd.CATEGORIAS_DIA[t]).map(([k, nombre]) => h`<label><input type="radio" name="cat-${t}" value="${k}"${marcado(k === (t === tipo ? cat : "otro"))}>${nombre}</label>`)}</div>`;
   return h`<article class="hoja"><form id="form-anotar" data-enviar="anotar" data-id="${x?.id ?? ""}" autocomplete="off">
   <header><h2>${x ? "Corregir" : "Anotar"}</h2><button type="button" class="cerrar" data-clic="cerrar-hoja" aria-label="Cerrar">✕</button></header>
-  <button type="submit" name="cat" value="${cat ?? "otro"}" class="por-defecto" tabindex="-1" aria-hidden="true"></button>
   <div class="tipo-anotar"><label><input type="radio" name="tipo" value="gasto"${marcado(tipo === "gasto")}> Gasto</label><label><input type="radio" name="tipo" value="ingreso"${marcado(tipo === "ingreso")}> Ingreso</label></div>
   <label class="valor-grande">Valor <input class="dinero-form" name="valor" inputmode="numeric" required placeholder="0" value="${x ? miles(x.valor) : ""}" autofocus></label>
+  ${conTarjeta && h`<div class="origen"><p class="elige">¿De dónde sale?</p>
+  <div class="tipo-anotar" role="radiogroup" aria-label="¿De dónde sale?"><label><input type="radio" name="origen" value="libre" checked> Dinero libre</label><label><input type="radio" name="origen" value="tarjeta"> Tarjeta</label></div>
+  <label class="cuotas-anotar">Cuotas <input name="cuotas" inputmode="numeric" maxlength="2" value="1"></label></div>`}
+  <p class="elige">Categoría</p>${chips("gasto")}${chips("ingreso")}
   <div class="grid-anotar"><label>Nota <input name="nota" maxlength="50" placeholder="Opcional" value="${x?.nombre ?? ""}"></label>
   <label>Fecha <input type="date" name="fecha" value="${x?.fecha ?? fecha}" required></label></div>
   ${x && !x.fecha && h`<input type="hidden" name="sinDia" value="${fecha.slice(0, 7)}"><p class="va-en"><small>No se sabe qué día fue: déjalo así o pon el día.</small></p>`}
-  <p class="va-en"><small>Va en las cuentas de <span>${nombreMes(a, m)}</span></small></p>
-  <p class="elige">Toca la categoría para guardar</p>${chips("gasto")}${chips("ingreso")}
+  <p class="va-en va-libre"><small>Va en las cuentas de <span>${nombreMes(a, m)}</span></small></p>
+  ${conTarjeta && h`<p class="va-en va-tarjeta"><small>Baja tu cupo y queda en tus compras. Se descuenta de tu dinero libre cuando el banco la cobre.</small></p>`}
   ${AVISO}
   ${x && h`<button type="button" class="outline peligro" data-clic="eliminar-anotado" data-id="${x.id}" data-confirmar="¿Eliminar «${bd.nombreAnotado(x)}» de ${pesos(x.valor)}?">Eliminar</button>`}
+  <div class="pie-hoja"><button>${si(x, "Guardar cambios", "Cargar")}</button></div>
 </form></article>`;
 }
 

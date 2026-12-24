@@ -562,7 +562,13 @@ main:has(> .fab) { padding-bottom: 5.5rem; }
 .hoja header { display: flex; justify-content: space-between; align-items: center; margin: 0 0 .75rem; padding: 0; border: 0; background: none; }
 .hoja h2 { margin: 0; }
 .hoja .cerrar { width: 2.4rem; height: 2.4rem; margin: 0; padding: 0; border-radius: 50%; background: var(--violeta-claro); border: 0; color: var(--marfil); }
-.hoja .por-defecto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; border: 0; }
+/* siempre a la vista, aunque la hoja sea más alta que la pantalla */
+.hoja .pie-hoja { --abajo: calc(1.25rem + env(safe-area-inset-bottom)); position: sticky; bottom: calc(-1 * var(--abajo)); z-index: 1; margin: 0 -1.25rem calc(-1 * var(--abajo)); padding: .75rem 1.25rem var(--abajo); background: var(--violeta); }
+.pie-hoja button { width: 100%; margin: 0; }
+.cuotas-anotar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: -.3rem 0 .9rem; }
+.cuotas-anotar input { width: 5rem; margin: 0; text-align: center; }
+#form-anotar:not(:has([name=origen][value=tarjeta]:checked)) :is(.cuotas-anotar, .va-tarjeta), #form-anotar:has([name=tipo][value=ingreso]:checked) :is(.origen, .va-tarjeta) { display: none; }
+#form-anotar:has([name=tipo][value=gasto]:checked):has([name=origen][value=tarjeta]:checked) .va-libre { display: none; }
 .tipo-anotar { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; margin: 0 0 .9rem; padding: .25rem; border-radius: 2rem; background: var(--violeta-claro); }
 .tipo-anotar label { display: block; width: 100%; margin: 0; padding: .45rem; border-radius: 2rem; text-align: center; cursor: pointer; color: var(--lavanda); }
 .tipo-anotar input { position: absolute; opacity: 0; pointer-events: none; }
@@ -574,8 +580,11 @@ main:has(> .fab) { padding-bottom: 5.5rem; }
 .va-en { margin: 0 0 .6rem; color: var(--lavanda); }
 .elige { margin: 0 0 .4rem; font-size: .9rem; color: var(--lavanda); }
 .cats { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .75rem; }
-.cats button { width: auto; margin: 0; padding: .5rem .95rem; border-radius: 2rem; background: var(--violeta-claro); border: 1px solid var(--borde); color: var(--marfil); }
-.cats button:hover, .cats button:focus-visible, .cats button.elegida { background: var(--oro); border-color: var(--oro); color: var(--pico-primary-inverse); }
+.cats :is(button, label) { width: auto; margin: 0; padding: .5rem .95rem; border-radius: 2rem; background: var(--violeta-claro); border: 1px solid var(--borde); color: var(--marfil); }
+.cats label { cursor: pointer; }
+.cats input { position: absolute; opacity: 0; pointer-events: none; }
+.cats label:has(:focus-visible) { outline: 2px solid var(--oro-claro); outline-offset: 2px; }
+.cats button:hover, .cats button:focus-visible, .cats label:has(:checked) { background: var(--oro); border-color: var(--oro); color: var(--pico-primary-inverse); }
 #form-anotar:has([name=tipo][value=ingreso]:checked) .cats-gasto, #form-anotar:has([name=tipo][value=gasto]:checked) .cats-ingreso { display: none; }
 .hoja .peligro { width: 100%; margin: .25rem 0 0; }
 .anotar-mes { width: 100%; margin: .25rem 0 1rem; }
@@ -594,8 +603,8 @@ h3.dia { margin: .9rem 0 .3rem; font-size: .85rem; color: var(--lavanda); text-t
 .anotado strong { white-space: nowrap; }
 .anotados .quitar { flex: none; }
 @media (max-width: 700px) {
-  #hoja { align-items: flex-end; }
-  #hoja > article.hoja { border-radius: 1.5rem 1.5rem 0 0; border-bottom: 0; max-height: 92vh; }
+  #hoja { align-items: flex-end; padding-bottom: var(--teclado, 0px); }
+  #hoja > article.hoja { border-radius: 1.5rem 1.5rem 0 0; border-bottom: 0; max-height: calc(92vh - var(--teclado, 0px)); }
 }
 
 /* Inicio: la tarjeta Hoy */

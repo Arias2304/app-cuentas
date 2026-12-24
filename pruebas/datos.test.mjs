@@ -181,6 +181,23 @@ test("día a día: va en el mes de su fecha, se corrige y se borra", () => {
   assert.equal(b.panel(d, 2027, 1, HOY).gastosExtra.length, 0);
 });
 
+test("un gasto con la tarjeta es una compra: baja el cupo y no el dinero libre de este mes", () => {
+  const d = listo(), antes = b.panel(d, 2026, 12, HOY);
+  const n = b.anotarConTarjeta(d, "", { valor: "80.000", cat: "mercado", nota: "", fecha: HOY, cuotas: "" });
+  let p = b.panel(d, 2026, 12, HOY);
+  assert.deepEqual([p.resumen.libre, p.cupo.disponible, p.gastosExtra.length], [antes.resumen.libre, antes.cupo.disponible - 80000, 0]);
+  assert.deepEqual([b.compra(d, n).nombre, b.compra(d, n).cuotas, b.compra(d, n).sinInteres], ["Mercado", 1, true]);
+  assert.equal(b.panel(d, 2027, 1, HOY).resumen.tarjeta, 90000); // la cobran el 30 de diciembre, con la cuota de manejo
+  // corregir uno del dinero libre lo pasa a la tarjeta, sin contarlo dos veces
+  b.anotar(d, null, { tipo: "gasto", valor: "50.000", cat: "salidas", nota: "Cine", fecha: HOY });
+  const m = b.anotarConTarjeta(d, b.panel(d, 2026, 12, HOY).gastosExtra[0].id, { valor: "50.000", cat: "salidas", nota: "Cine", fecha: HOY, cuotas: "3" });
+  p = b.panel(d, 2026, 12, HOY);
+  assert.deepEqual([p.resumen.libre, p.gastosExtra.length, b.compra(d, m).notas, b.compra(d, m).sinInteres], [antes.resumen.libre, 0, "Salidas", false]);
+  assert.throws(() => b.anotarConTarjeta(d, null, { valor: "", cat: "otro", fecha: HOY }), /valor/);
+  assert.throws(() => b.anotarConTarjeta(d, null, { valor: "5", cat: "otro", fecha: HOY, cuotas: "40" }), /cuotas/);
+  assert.deepEqual(b.leerCopia(JSON.stringify(d)), d);
+});
+
 test("las copias de la versión 2 y 3 dejan sin día los extras que no lo tenían", () => {
   const d = listo();
   b.agregarExtra(d, 2026, 12, { tipo: "gasto", nombre: "Regalo", valor: "50.000" });

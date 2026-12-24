@@ -132,6 +132,15 @@ export function anotar(d, cual, { tipo, valor, cat, nota, fecha, sinDia }) {
   elMes(d, anio, mes).extras.push(Object.assign(x, datos));
   return dom.clave(anio, mes);
 }
+/** Un gasto del día a día pagado con la tarjeta es una compra: baja el cupo y afecta el dinero libre cuando la cobran.
+ *  Si se está corrigiendo uno que salió del dinero libre, pasa a la tarjeta. Devuelve la compra. */
+export function anotarConTarjeta(d, cual, { valor, cat, nota, fecha, cuotas }) {
+  const categoria = CATEGORIAS_DIA.gasto[Object.hasOwn(CATEGORIAS_DIA.gasto, cat) ? cat : "otro"], nombre = String(nota ?? "").trim().slice(0, 50) || categoria;
+  const n = String(cuotas ?? "").trim() || "1";
+  const compra = guardarCompra(d, null, { nombre, valor, cuotas: n, fecha, sinInteres: dom.sugerirSinInteres(nombre, Number(n)), notas: nombre === categoria ? "" : categoria });
+  if (cual) eliminarAnotado(d, cual);
+  return compra;
+}
 export function eliminarAnotado(d, cual) { const [fila, x] = buscarAnotado(d, cual); quitar(fila.extras, x); }
 export function cambiarExtra(d, anio, mes, extra, valor) { buscar(elMes(d, anio, mes).extras, extra).valor = leerPesos(valor); }
 export function eliminarExtra(d, anio, mes, extra) {

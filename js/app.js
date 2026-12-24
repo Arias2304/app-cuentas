@@ -148,17 +148,22 @@ function avisar(t, cerca) {
 // --- Lo que se puede hacer ---------------------------------------------------
 // Cada acción recibe el elemento. Si devuelve false, no hace falta volver a pintar.
 const enMes = (f, ...x) => cambiar((c) => f(c, ...mesVisto(), ...x));
-// Con el botón que envió el formulario: en la hoja de anotar, la categoría tocada
-const campos = (form, boton) => Object.fromEntries(boton?.name ? new FormData(form, boton) : new FormData(form));
+const campos = (form) => Object.fromEntries(new FormData(form));
 
 // --- Hoja para anotar gastos e ingresos del día a día ------------------------
 const hoja = document.getElementById("hoja");
 function abrirHoja(fecha, x = null, cat = null) {
-  hoja.innerHTML = String(v.hojaAnotar(fecha, hoy, x, cat));
+  hoja.innerHTML = String(v.hojaAnotar(fecha, bd.usaTarjeta(d), x, cat));
   if (!hoja.open) hoja.showModal();
   hoja.querySelector("[name=valor]").focus();
 }
 hoja.addEventListener("click", (e) => { if (e.target === hoja) hoja.close(); }); // tocar fuera la cierra
+// El teclado del celular tapa la parte de abajo: la hoja sube para que «Cargar» siempre se vea
+function sobreTeclado() {
+  const p = window.visualViewport;
+  hoja.style.setProperty("--teclado", `${p.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - p.height - p.offsetTop))}px`);
+}
+for (const cuando of ["resize", "scroll"]) window.visualViewport?.addEventListener(cuando, sobreTeclado);
 /** Lo anotado con ese id y su mes: si no tiene día, la hoja muestra el día 1 de su mes. */
 function anotado(n) {
   for (const [k, fila] of Object.entries(d.meses)) { const x = fila.extras.find((y) => y.id === Number(n)); if (x) return [x, x.fecha ?? `${k}-01`]; }
@@ -216,9 +221,10 @@ const ENVIOS = { // al enviar un formulario
     return false;
   },
   anotar: (f, form) => {
-    cambiar((c) => bd.anotar(c, form.dataset.id, f));
+    const conTarjeta = f.tipo === "gasto" && f.origen === "tarjeta", datos = { ...f, cat: f[`cat-${f.tipo}`] };
+    cambiar((c) => (conTarjeta ? bd.anotarConTarjeta : bd.anotar)(c, form.dataset.id, datos));
     hoja.close();
-    celebrar(form.dataset.id ? "Cambio guardado" : f.tipo === "ingreso" ? "Ingreso anotado" : "Gasto anotado");
+    celebrar(conTarjeta ? "Gasto cargado a la tarjeta" : form.dataset.id ? "Cambio guardado" : f.tipo === "ingreso" ? "Ingreso anotado" : "Gasto anotado");
   },
   compra: (f, form) => { ir(`#/tarjeta/${cambiar((c) => bd.guardarCompra(c, form.dataset.id, f))}`); celebrar("Compra guardada"); return false; },
   ahorro: (f, form) => { ir(`#/ahorros/${cambiar((c) => bd.guardarAhorro(c, form.dataset.id, f))}`); celebrar("Ahorro guardado"); return false; },
@@ -306,7 +312,7 @@ document.addEventListener("change", (ev) => {
 document.addEventListener("submit", (ev) => {
   ev.preventDefault();
   const form = ev.target, f = ENVIOS[form.dataset.enviar];
-  if (f) hacer(() => f(campos(form, ev.submitter), form), null, form);
+  if (f) hacer(() => f(campos(form), form), null, form);
 });
 document.addEventListener("click", (ev) => {
   const e = ev.target.closest("[data-clic]");
