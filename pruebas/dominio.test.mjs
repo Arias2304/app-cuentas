@@ -7,8 +7,9 @@ import { leerFecha, leerPesos, pesos, puntuar, redondear as r } from "../js/form
 const casos = JSON.parse(readFileSync(new URL("casos.json", import.meta.url)));
 const DEFECTO = { ingresos: 900000, gastos: 300000, ingresosExtra: 0, gastosExtra: 0, detalle: { 1: 900000 } };
 
-test("da lo mismo que la app de Python en 250 casos al azar", () => {
-  casos.forEach(({ hoy, p, compras, ahorros, conocidos, cambios, anio, mes, esperado }, i) => {
+// La app de Python no contempla el pago antes que el corte: esos casos se prueban aparte
+test("da lo mismo que la app de Python en casos al azar", () => {
+  casos.filter((x) => x.p.diaPago > x.p.diaCorte).forEach(({ hoy, p, compras, ahorros, conocidos, cambios, anio, mes, esperado }, i) => {
     const t = d.proximoCobro(compras, p, hoy);
     const obtenido = {
       compras: compras.map((c) => [r(d.cuotaMensual(c, p)), r(d.costoIntereses(c, p)), d.fechaCuota(c, 1, p), d.fechaCuota(c, c.cuotas, p),
@@ -22,6 +23,29 @@ test("da lo mismo que la app de Python en 250 casos al azar", () => {
     };
     assert.deepEqual(obtenido, esperado, `caso ${i}`);
   });
+});
+
+test("corte 25 y pago 17: se paga el mes siguiente al corte", () => {
+  const p = { tasa: 0.02, cuotaManejo: 10000, cupo: 1e6, diaCorte: 25, diaPago: 17, pagos: [{ dia: 15, adelanto: 0 }, { dia: 30, adelanto: 1 }] };
+  const primera = (fecha) => d.fechaCuota({ fecha }, 1, p);
+  assert.deepEqual(["2026-12-25", "2026-12-26", "2026-11-26", "2026-12-10"].map(primera), ["2027-01-17", "2027-02-17", "2027-01-17", "2027-01-17"]);
+  assert.deepEqual(d.cicloDePago(2027, 1, p), { desde: "2026-11-26", hasta: "2026-12-25", pago: "2027-01-17" });
+  assert.deepEqual(d.cicloDePago(2027, 3, { diaCorte: 30, diaPago: 16 }), { desde: "2027-01-31", hasta: "2027-02-28", pago: "2027-03-16" });
+  assert.deepEqual(d.cicloDePago(2027, 3, { diaCorte: 15, diaPago: 30 }), { desde: "2027-02-16", hasta: "2027-03-15", pago: "2027-03-30" });
+  assert.deepEqual([d.salarioDeTarjeta(p).dia, d.mesDeCobro(2027, 1, p)], [15, [2027, 1]]);
+  const compra = (id, valor, cuotas, fecha, pagos = []) => ({ id, nombre: `c${id}`, valor, cuotas, fecha, sinInteres: true, pagos });
+  const compras = [compra(1, 300000, 3, "2026-12-10"), compra(2, 50000, 1, "2026-12-26"), compra(3, 200000, 2, "2026-11-20", [{ n: 1, fecha: "2026-12-17", valor: 100000 }])];
+  assert.deepEqual(d.pagosPorMes(compras, p, "2026-12-26").map((x) => [x.fecha, x.total, x.cuotas.map((c) => c.id)]),
+    [["2027-01-17", 210000, [1, 3]], ["2027-02-17", 160000, [1, 2]], ["2027-03-17", 110000, [1]]]);
+  assert.equal(d.proximoCobro(compras, p, "2026-12-26").aPagar, 210000);
+});
+
+test("ningún pago cae antes de la compra ni fuera de su ciclo", () => {
+  for (let diaCorte = 1; diaCorte <= 31; diaCorte++) for (let diaPago = 1; diaPago <= 31; diaPago++) for (let i = 0; i < 366; i += 5) {
+    const p = { diaCorte, diaPago }, fecha = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10), f = d.fechaCuota({ fecha }, 1, p);
+    const c = d.cicloDePago(...d.partes(f).slice(0, 2), p);
+    assert.ok(f >= fecha && c.pago === f && c.desde <= fecha && fecha <= c.hasta, `${diaCorte}/${diaPago} ${fecha} ${f} ${JSON.stringify(c)}`);
+  }
 });
 
 test("salario que se gasta el mismo mes", () => {

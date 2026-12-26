@@ -232,13 +232,28 @@ test("las copias de la versión 1 se convierten", () => {
   }
 });
 
+test("las copias hasta la versión 4 corrigen los pagos si se paga antes del corte", () => {
+  const d = listo();
+  Object.assign(d.conf, { diaCorte: 25, diaPago: 17 });
+  const n = b.guardarCompra(d, null, { ...COMPRA, fecha: "2026-11-20" });
+  d.pagosHasta = "2026-12-25"; d.version = 4;
+  d.compras[0].pagos = [{ n: 1, fecha: "2026-11-17", valor: 300000 }, { n: 2, fecha: "2026-12-17", valor: 300000 }];
+  const nueva = b.leerCopia(JSON.stringify(d));
+  assert.deepEqual(b.compra(nueva, n).pagos, [{ n: 1, fecha: "2026-12-17", valor: 300000 }]); // la 2 es del 17 de enero
+  assert.deepEqual(b.leerCopia(JSON.stringify(nueva)), nueva);
+  b.pagarAutomatico(nueva, "2027-01-17");
+  assert.deepEqual(b.compra(nueva, n).pagos.map((x) => x.fecha), ["2026-12-17", "2027-01-17"]);
+  d.conf.diaPago = 30; // con el pago después del corte no cambia nada
+  assert.equal(b.compra(b.leerCopia(JSON.stringify(d)), n).pagos.length, 2);
+});
+
 test("la copia se restaura igual y rechaza archivos dañados", () => {
   const d = listo(), n = b.guardarCompra(d, null, COMPRA);
   b.marcarCuota(d, n, 1, true);
   b.guardarAhorro(d, null, { objetivo: "Viaje", valor: "100" });
   assert.deepEqual(b.leerCopia(JSON.stringify(d)), d);
   const malas = [(x) => { x.compras[0].valor = "<b>"; }, (x) => { x.compras[0].pagos.push(x.compras[0].pagos[0]); }, (x) => { x.meses["2026-13"] = {}; },
-    (x) => { x.meses["2026-12"].mov[99] = 1; }, (x) => { x.categorias = null; }, (x) => { delete x.conf; }, (x) => { x.ahorros = [null]; }, (x) => { x.version = 5; }, (x) => { x.meses["2026-12"].extras = [{ id: 50, tipo: "gasto", nombre: "", valor: 1, fecha: "2026-12-01", cat: "joyas" }]; }];
+    (x) => { x.meses["2026-12"].mov[99] = 1; }, (x) => { x.categorias = null; }, (x) => { delete x.conf; }, (x) => { x.ahorros = [null]; }, (x) => { x.version = b.VERSION + 1; }, (x) => { x.meses["2026-12"].extras = [{ id: 50, tipo: "gasto", nombre: "", valor: 1, fecha: "2026-12-01", cat: "joyas" }]; }];
   for (const romper of malas) { const x = structuredClone(d); romper(x); assert.throws(() => b.leerCopia(JSON.stringify(x)), (e) => e.constructor.name === "Aviso"); }
   for (const t of ["", "null", "[]", "{}"]) assert.throws(() => b.leerCopia(t));
 });

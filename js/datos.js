@@ -3,7 +3,7 @@
 import * as dom from "./dominio.js";
 import { Aviso, fecha, leerFecha, leerPesos, nombreMes, redondear } from "./formato.js";
 
-export const VERSION = 4; // 2: conf.pagos en lugar de diaSalario y usoSalario; fechas en cada mes; pago en cada categoría. 3: fecha y categoría en los extras. 4: fecha null si no se sabe el día
+export const VERSION = 5; // 2: conf.pagos en lugar de diaSalario y usoSalario; fechas en cada mes; pago en cada categoría. 3: fecha y categoría en los extras. 4: fecha null si no se sabe el día. 5: con el día de pago antes que el de corte, se paga al mes siguiente del corte
 export const TIPOS = { ingreso: "Ingreso", gasto_fijo: "Gasto fijo" };
 export const TEMAS = { "mascotas-todos": "La manada", "mascotas-gatos": "Gatos", "mascotas-perro": "Pincher", dulce: "Dulce", "dulce-noche": "Dulce noche", neon: "Costa Neón" };
 const CONF = { tasa: 0.02, cuotaManejo: 0, cupo: 0, diaCorte: 15, diaPago: 30, conTarjeta: false };
@@ -67,7 +67,7 @@ export function panel(d, anio, mes, hoy) {
   return {
     anio, mes, existe: !!fila, fechas: fila?.fechas ?? [], cuotas, aportes,
     resumen: dom.resumenMes(anio, mes, t.ingresos + t.ingresosExtra, t.gastos + t.gastosExtra, d.ahorros, d.compras, p, hoy),
-    tarjeta: dom.resumenTarjeta(...cobro, d.compras, p), cupo: dom.cupoEnMes(d.compras, p, anio, mes, hoy),
+    tarjeta: dom.resumenTarjeta(...cobro, d.compras, p), ciclo: dom.cicloDePago(...cobro, p), cupo: dom.cupoEnMes(d.compras, p, anio, mes, hoy),
     proyectado: dom.iso(anio, mes, 1) > hoy, ingresos: lista("ingreso"), gastos: lista("gasto_fijo"),
     ingresosExtra: (fila?.extras ?? []).filter((x) => x.tipo === "ingreso"), gastosExtra: (fila?.extras ?? []).filter((x) => x.tipo === "gasto"),
   };
@@ -393,6 +393,17 @@ function deVersion1(x, mal) {
     categorias: x.categorias.map((c) => ({ ...c, pago: c === salario ? 0 : null })),
     meses: Object.fromEntries(Object.entries(x.meses).map(([k, y]) => [k, { ...y, fechas: [y?.fechaSalario ?? ""] }])) };
 }
+/** Hasta la versión 4, con el pago antes que el corte (corte 25, pago 17) las cuotas caían un mes antes de lo real.
+ *  Los pagos registrados pasan a su fecha correcta; los que la app dio por hechos y aún no se han cobrado se quitan. */
+function corregirPagos(d) {
+  const { conf: p, pagosHasta } = d;
+  if (p.diaPago > p.diaCorte) return;
+  for (const c of d.compras) c.pagos = c.pagos.flatMap((x) => {
+    const nueva = dom.fechaCuota(c, x.n, p), [a, m] = dom.partes(nueva), vieja = dom.conDia(...dom.sumarMeses(a, m, -1), p.diaPago);
+    if (x.fecha !== vieja) return [x];
+    return pagosHasta && vieja <= pagosHasta && nueva > pagosHasta ? [] : [{ ...x, fecha: nueva }];
+  });
+}
 /** Revisa una copia y la reconstruye campo por campo: un archivo dañado o ajeno no entra a medias. */
 export function leerCopia(contenido) {
   const mal = () => { throw new Aviso("Ese archivo no es una copia de Cuentas o está dañado. No se cambió nada."); };
@@ -406,7 +417,7 @@ export function leerCopia(contenido) {
   const fo = (v) => (v ? f(v) : null);
   const b = (v) => (typeof v === "boolean" ? v : mal());
   const de = (v, opciones) => (opciones.includes(v) ? v : mal());
-  if (![1, 2, 3, VERSION].includes(x?.version) || !x.conf || !x.meses || typeof x.meses !== "object") mal();
+  if (![1, 2, 3, 4, VERSION].includes(x?.version) || !x.conf || !x.meses || typeof x.meses !== "object") mal();
   if (x.version === 1) x = deVersion1(x, mal);
   const c = x.conf;
   if (!(typeof c.tasa === "number" && c.tasa >= 0 && c.tasa < 1)) mal();
@@ -430,6 +441,7 @@ export function leerCopia(contenido) {
       aportes: lista(y.aportes, (z) => ({ id: n(z.id, 1), fecha: f(z.fecha), valor: n(z.valor) })) })),
   };
   if (![1, 2].includes(d.conf.pagos.length)) mal();
+  if (x.version < 5) corregirPagos(d);
   // nada puede quedar repetido ni apuntar a algo que no existe
   const cats = new Set(d.categorias.map((y) => y.id)), sinRepetir = (v) => new Set(v).size === v.length || mal();
   for (const g of [d.categorias, d.cambios, d.compras, d.ahorros]) sinRepetir(g.map((y) => y.id));

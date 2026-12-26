@@ -26,9 +26,17 @@ export function cuotaMensual(c, p) {
   return t === 0 ? c.valor / c.cuotas : (c.valor * t) / (1 - (1 + t) ** -c.cuotas);
 }
 export const costoIntereses = (c, p) => (tasaCompra(c, p) === 0 ? 0 : cuotaMensual(c, p) * c.cuotas - c.valor);
+/** Cuántos meses después del corte se paga: si el día de pago va antes que el de corte (corte 25, pago 17), al mes siguiente. */
+const mesesTrasCorte = (p) => (p.diaPago <= p.diaCorte ? 1 : 0);
 export function fechaCuota(c, n, p) {
   const [a, m, d] = partes(c.fecha);
-  return conDia(...sumarMeses(a, m, (d > p.diaCorte ? 1 : 0) + n - 1), p.diaPago);
+  return conDia(...sumarMeses(a, m, (d > p.diaCorte ? 1 : 0) + mesesTrasCorte(p) + n - 1), p.diaPago);
+}
+/** El pago de ese mes: su fecha y desde y hasta qué día (el corte) van las compras que entran. */
+export function cicloDePago(anio, mes, p) {
+  const [a, m] = sumarMeses(anio, mes, -mesesTrasCorte(p)), antes = sumarMeses(a, m, -1);
+  const desde = p.diaCorte >= diasDelMes(...antes) ? iso(a, m, 1) : iso(...antes, p.diaCorte + 1);
+  return { desde, hasta: conDia(a, m, p.diaCorte), pago: conDia(anio, mes, p.diaPago) };
 }
 export function numeroCuotaEn(c, anio, mes, p) {
   const [a, m] = partes(fechaCuota(c, 1, p));
@@ -70,7 +78,8 @@ export const pagosVencidos = (c, p, hoy, despuesDe = "") =>
 
 export function resumenTarjeta(anio, mes, compras, p) {
   const total = suma(compras.filter((c) => numeroCuotaEn(c, anio, mes, p)), (c) => cuotaMensual(c, p));
-  const pagado = suma(compras, (c) => suma(c.pagos.filter((x) => x.fecha.startsWith(clave(anio, mes))), (x) => x.valor));
+  // por número de cuota y no por fecha: así cuadra aunque después se cambien los días de corte y pago
+  const pagado = suma(compras, (c) => c.pagos.find((x) => x.n === numeroCuotaEn(c, anio, mes, p))?.valor ?? 0);
   const manejo = total > 0 ? p.cuotaManejo : 0;
   return { cuotas: total, manejo, pagado, aPagar: total + manejo, pendiente: total + manejo - pagado };
 }
@@ -78,6 +87,18 @@ export function proximoCobro(compras, p, hoy) {
   let [a, m] = partes(hoy);
   if (conDia(a, m, p.diaPago) <= hoy) [a, m] = sumarMeses(a, m, 1);
   return { fecha: conDia(a, m, p.diaPago), ...resumenTarjeta(a, m, compras, p) };
+}
+/** Lo que falta pagar, mes a mes, desde el próximo pago: cada uno con sus cuotas y la cuota de manejo. */
+export function pagosPorMes(compras, p, hoy) {
+  const desde = proximoCobro(compras, p, hoy).fecha, meses = {};
+  for (const c of compras) for (const n of sinPagar(c)) {
+    const fecha = fechaCuota(c, n, p);
+    if (fecha >= desde) (meses[fecha] ??= []).push({ id: c.id, nombre: c.nombre, n, de: c.cuotas, valor: cuotaMensual(c, p) });
+  }
+  return Object.keys(meses).sort().map((fecha) => {
+    const [anio, mes] = partes(fecha), cuotas = meses[fecha].sort((x, y) => y.valor - x.valor);
+    return { anio, mes, fecha, cuotas, manejo: p.cuotaManejo, total: suma(cuotas, (x) => x.valor) + p.cuotaManejo };
+  });
 }
 export const finDeTarjeta = (compras, p) =>
   compras.flatMap((c) => sinPagar(c).map((n) => fechaCuota(c, n, p))).sort().at(-1) ?? null;
@@ -97,12 +118,15 @@ export function adelantoHasta(anio, mes, dia, hoy) {
 }
 export const fechaSalario = (a, m, pago) => conDia(...sumarMeses(a, m, -pago.adelanto), pago.dia);
 export const mesQuePaga = (f, pago) => sumarMeses(...partes(f).slice(0, 2), pago.adelanto);
-/** En qué mes cobra el banco la tarjeta que se paga con la plata de este mes:
- *  cada cobro sale del último salario que llegó hasta ese día. */
-export function mesDeCobro(a, m, p) {
-  const ultimo = (lista) => lista.reduce((x, y) => (y.dia > x.dia ? y : x));
+/** Con cuál de los pagos del salario se paga la tarjeta: el último que llegó hasta ese día. */
+export function salarioDeTarjeta(p) {
   const antes = p.pagos.filter((x) => x.dia <= p.diaPago);
-  return sumarMeses(a, m, -(antes.length ? ultimo(antes).adelanto : Math.max(0, ultimo(p.pagos).adelanto - 1)));
+  return (antes.length ? antes : p.pagos).reduce((x, y) => (y.dia > x.dia ? y : x));
+}
+/** En qué mes cobra el banco la tarjeta que se paga con la plata de este mes. */
+export function mesDeCobro(a, m, p) {
+  const s = salarioDeTarjeta(p);
+  return sumarMeses(a, m, -(s.dia <= p.diaPago ? s.adelanto : Math.max(0, s.adelanto - 1)));
 }
 /** Valor del último cambio que ya rige ese mes, o null si ninguno ha empezado. */
 export function valorVigente(cambios, a, m) {

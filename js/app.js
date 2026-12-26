@@ -381,6 +381,14 @@ document.addEventListener("input", (ev) => {
   document.getElementById("simulacion").innerHTML = String(v.simulacion(d, c));
 });
 
+// En los días de la tarjeta: qué compras entran en qué pago
+document.addEventListener("input", (ev) => {
+  const { form, name } = ev.target;
+  if (!form || !["diaCorte", "diaPago"].includes(name)) return;
+  const [diaCorte, diaPago] = [form.elements.diaCorte, form.elements.diaPago].map((x) => Number(x.value)), valido = (n) => Number.isInteger(n) && n >= 1 && n <= 31;
+  form.querySelector(".explica-corte").innerHTML = valido(diaCorte) && valido(diaPago) ? String(v.explicarCorte({ diaCorte, diaPago }, hoy)) : "";
+});
+
 // --- Arranque ----------------------------------------------------------------
 function alDia() {
   hoy = ahora();

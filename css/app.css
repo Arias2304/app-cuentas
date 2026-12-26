@@ -493,6 +493,18 @@ button.como-enlace { width: auto; margin: 0; padding: .2rem 0; border: 0; backgr
 /* Tarjeta: próximo cobro, compras con su avance por cuotas, detalle y formulario */
 .cobro-tarjeta { margin: 0 0 .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--linea); }
 .cobro-tarjeta strong { font-size: 1.15rem; }
+.cobro-tarjeta p { margin: 0; }
+.cobro-tarjeta small { color: var(--lavanda); }
+.pagos-mes details { margin: 0; }
+.mes-pago { padding: 0; border-bottom: 1px solid var(--linea); }
+.mes-pago:last-child { border-bottom: 0; }
+.mes-pago > summary { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; align-items: baseline; padding: .7rem 0; color: var(--marfil); }
+.mes-pago > summary::after { display: none; }
+.mes-pago > summary span::first-letter { text-transform: uppercase; }
+.mes-pago > summary span { display: block; }
+.mes-pago > summary i { grid-column: 1 / -1; height: .5rem; min-width: 4px; border-radius: 1rem; background: var(--magenta); }
+.mes-pago > summary small { grid-column: 1 / -1; color: var(--lavanda); }
+.mes-pago td small { display: block; color: var(--lavanda); }
 .cupo .uso { margin-top: .25rem; }
 .cabeza-lista { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 1.5rem 0 .6rem; }
 .cabeza-lista h2 { margin: 0; }
