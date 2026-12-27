@@ -198,6 +198,41 @@ test("un gasto con la tarjeta es una compra: baja el cupo y no el dinero libre d
   assert.deepEqual(b.leerCopia(JSON.stringify(d)), d);
 });
 
+test("un gasto fijo con la tarjeta se descuenta cuando se paga la tarjeta", () => {
+  const d = listo(), casa = { nombre: "Arriendo o casa", valor: "450.000", medio: "tarjeta", dia: "5" };
+  const libres = (hoy = HOY) => b.proyeccion(d, hoy).meses.slice(0, 4).map((x) => x.libre);
+  assert.deepEqual(libres(), [1550000, 1550000, 1550000, 1550000]);
+  b.guardarFijo(d, 2, { ...casa, desde: "2027-01" });
+  // enero queda sin el gasto; lo del 5 de enero se paga el 30, con la plata de febrero y la cuota de manejo
+  assert.deepEqual(libres(), [1550000, 2000000, 1540000, 1540000]);
+  [1, 2].forEach((m) => b.crearMes(d, 2027, m));
+  assert.deepEqual(libres(), [1550000, 2000000, 1540000, 1540000]);
+  for (const [i, m] of [[0, [2026, 12]], [1, [2027, 1]], [2, [2027, 2]]]) assert.equal(b.panel(d, ...m, HOY).resumen.libre, libres()[i]);
+  // el cupo baja el día del cobro y se libera el día de pago
+  assert.deepEqual(["2027-01-04", "2027-01-05", "2027-01-29", "2027-01-30"].map((hoy) => b.panel(d, 2027, 1, hoy).cupo.disponible), [3000000, 2550000, 2550000, 3000000]);
+  assert.deepEqual(b.panel(d, 2027, 2, "2027-01-30").cuotas.map((x) => [x.nombre, x.valor, x.pagada, x.fijo]), [["Arriendo o casa", 450000, true, true]]);
+  b.guardarMovimiento(d, 2027, 1, 2, "500.000"); // corregir el mes corrige el cobro
+  assert.equal(b.panel(d, 2027, 2, HOY).resumen.tarjeta, 510000);
+  assert.deepEqual(b.leerCopia(JSON.stringify(d)), d);
+  // cambiar solo el nombre no cambia con qué se paga; volver a dinero libre no toca lo anterior
+  b.guardarFijo(d, 2, { nombre: "Casa", valor: "450.000", desde: "2026-12", medio: "libre" });
+  assert.deepEqual(d.categorias[1].medios, [{ desde: "2027-01", dia: 5 }]);
+  assert.throws(() => b.guardarTarjeta(d, {}, HOY), /gastos fijos/);
+  b.guardarFijo(d, 2, { nombre: "Casa", valor: "450.000", desde: "2027-02", medio: "libre" });
+  assert.deepEqual(libres(), [1550000, 2000000, 1040000, 1550000]);
+  assert.throws(() => b.guardarTarjeta(d, {}, "2027-01-10"), /Todavía debes/);
+  b.guardarFijo(d, 2, { nombre: "Casa", valor: "450.000", desde: "2027-01", medio: "libre" });
+  assert.deepEqual(d.categorias[1].medios, []);
+  assert.throws(() => b.guardarFijo(d, 2, { ...casa, desde: "2027-01", dia: "32" }), /1 a 31/);
+});
+
+test("las copias de la versión 5 quedan con los gastos fijos en dinero libre", () => {
+  const d = listo(), vieja = structuredClone(d);
+  vieja.version = 5;
+  for (const c of vieja.categorias) delete c.medios;
+  assert.deepEqual(b.leerCopia(JSON.stringify(vieja)), d);
+});
+
 test("las copias de la versión 2 y 3 dejan sin día los extras que no lo tenían", () => {
   const d = listo();
   b.agregarExtra(d, 2026, 12, { tipo: "gasto", nombre: "Regalo", valor: "50.000" });

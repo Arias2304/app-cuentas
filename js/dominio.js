@@ -183,13 +183,14 @@ function repetir(x, cambios, anio, mes, tipos) {
   }
   return r;
 }
-export function proyectar(anio, mes, cantidad, conocidos, porDefecto, ahorros, compras, p, hoy, cambios = {}, tipos = {}) {
+/** `conTarjeta(anio, mes, detalleGastos)` dice cuánto de los gastos de ese mes va a la tarjeta: ya está en sus cuotas. */
+export function proyectar(anio, mes, cantidad, conocidos, porDefecto, ahorros, compras, p, hoy, cambios = {}, tipos = {}, conTarjeta = () => 0) {
   const previo = Object.keys(conocidos).filter((k) => k < clave(anio, mes)).sort().at(-1);
   let ultimo = previo ? conocidos[previo] : porDefecto;
   return Array.from({ length: cantidad }, (_, i) => {
     const [a, m] = sumarMeses(anio, mes, i), conocido = conocidos[clave(a, m)];
     ultimo = conocido ?? repetir(ultimo, cambios, a, m, tipos);
-    const r = resumenMes(a, m, ultimo.ingresos + ultimo.ingresosExtra, ultimo.gastos + ultimo.gastosExtra, ahorros, compras, p, hoy);
+    const r = resumenMes(a, m, ultimo.ingresos + ultimo.ingresosExtra, ultimo.gastos + ultimo.gastosExtra - conTarjeta(a, m, ultimo.detalleGastos), ahorros, compras, p, hoy);
     return { anio: a, mes: m, ...r, estimado: !conocido, sinGastos: r.ingresos > 0 && r.gastos === 0 };
   });
 }

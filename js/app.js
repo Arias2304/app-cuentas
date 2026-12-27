@@ -237,7 +237,7 @@ const ENVIOS = { // al enviar un formulario
     if (!form.dataset.id) form.reset();
     celebrar("Cambios guardados");
   },
-  tarjeta: (f) => { cambiar((c) => bd.guardarTarjeta(c, f)); celebrar("Cambios guardados"); },
+  tarjeta: (f) => { cambiar((c) => bd.guardarTarjeta(c, f, hoy)); celebrar("Cambios guardados"); },
 };
 function descargarCopia() {
   const url = URL.createObjectURL(new Blob([JSON.stringify({ ...d, ultimaCopia: hoy })], { type: "application/json" }));

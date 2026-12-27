@@ -3,7 +3,7 @@
 import * as dom from "./dominio.js";
 import { Aviso, fecha, leerFecha, leerPesos, nombreMes, redondear } from "./formato.js";
 
-export const VERSION = 5; // 2: conf.pagos en lugar de diaSalario y usoSalario; fechas en cada mes; pago en cada categoría. 3: fecha y categoría en los extras. 4: fecha null si no se sabe el día. 5: con el día de pago antes que el de corte, se paga al mes siguiente del corte
+export const VERSION = 6; // 2: conf.pagos en lugar de diaSalario y usoSalario; fechas en cada mes; pago en cada categoría. 3: fecha y categoría en los extras. 4: fecha null si no se sabe el día. 5: con el día de pago antes que el de corte, se paga al mes siguiente del corte. 6: medios en cada categoría
 export const TIPOS = { ingreso: "Ingreso", gasto_fijo: "Gasto fijo" };
 export const TEMAS = { "mascotas-todos": "La manada", "mascotas-gatos": "Gatos", "mascotas-perro": "Pincher", dulce: "Dulce", "dulce-noche": "Dulce noche", neon: "Costa Neón" };
 const CONF = { tasa: 0.02, cuotaManejo: 0, cupo: 0, diaCorte: 15, diaPago: 30, conTarjeta: false };
@@ -39,6 +39,34 @@ export const usaTarjeta = (d) => d.conf.conTarjeta || d.compras.length > 0;
 export const ingresosFijos = (d) => d.categorias.filter((c) => c.tipo === "ingreso" && c.activa);
 const cambiosDe = (d, cat) => d.cambios.filter((x) => x.cat === cat);
 
+// --- Gastos fijos con la tarjeta ---
+// `medios` de cada categoría: con qué se paga desde cada mes. `dia` es el día en que lo cobran a la tarjeta, o null si sale del dinero libre.
+const medioEn = (c, k) => c.medios.filter((x) => x.desde <= k).at(-1)?.dia ?? null;
+/** Cuánto de los gastos fijos de ese mes se paga con la tarjeta. `mov` es el valor de cada categoría. */
+const fijosConTarjeta = (d, anio, mes, mov) => d.categorias.reduce((s, c) => s + (medioEn(c, dom.clave(anio, mes)) ? mov[c.id] ?? 0 : 0), 0);
+/** Los gastos fijos que se pagan con la tarjeta, como compras a 1 cuota: una por mes, hasta el mes `hasta` (AAAA-MM).
+ *  No se guardan: salen del valor de cada mes, así que siempre coinciden con él. Se dan por pagadas el día de pago. */
+function cargosFijos(d, hoy, hasta) {
+  return d.categorias.flatMap((c) => {
+    const cargos = [];
+    if (!c.medios.length) return cargos;
+    for (let x = c.medios[0].desde.split("-").map(Number); dom.clave(...x) <= hasta; x = dom.sumarMeses(...x, 1)) {
+      const k = dom.clave(...x), dia = medioEn(c, k);
+      if (!dia) continue;
+      const valor = d.meses[k] ? d.meses[k].mov[c.id] ?? 0 : c.activa ? valoresEn(d, ...x)[c.id] : 0;
+      if (!valor) continue;
+      const cargo = { id: `fijo-${c.id}-${k}`, fijo: true, nombre: c.nombre, valor, cuotas: 1, fecha: dom.conDia(...x, dia), sinInteres: true, notas: "", pagos: [] };
+      if (dom.fechaCuota(cargo, 1, d.conf) <= hoy) cargo.pagos.push(dom.pagoDeCuota(cargo, 1, d.conf));
+      cargos.push(cargo);
+    }
+    return cargos;
+  });
+}
+/** Todo lo que ya está cargado a la tarjeta: las compras y los gastos fijos que ya cobraron. */
+export const cargadas = (d, hoy) => [...d.compras, ...cargosFijos(d, hoy, hoy.slice(0, 7)).filter((c) => c.fecha <= hoy)];
+/** También los gastos fijos que faltan por cobrar hasta ese mes. */
+const previstas = (d, hoy, anio, mes) => [...d.compras, ...cargosFijos(d, hoy, dom.clave(anio, mes))];
+
 function movimientosDe(d, fila) {
   const tipo = Object.fromEntries(d.categorias.map((c) => [c.id, c.tipo]));
   const r = { ingresos: 0, gastos: 0, ingresosExtra: 0, gastosExtra: 0, detalle: {}, detalleGastos: {} };
@@ -51,14 +79,15 @@ function movimientosDe(d, fila) {
 
 export function panel(d, anio, mes, hoy) {
   const fila = d.meses[dom.clave(anio, mes)], p = d.conf, cobro = dom.mesDeCobro(anio, mes, p);
+  const compras = previstas(d, hoy, anio, mes), aTarjeta = fila ? fijosConTarjeta(d, anio, mes, fila.mov) : 0;
   const t = fila ? movimientosDe(d, fila) : { ingresos: 0, gastos: 0, ingresosExtra: 0, gastosExtra: 0 };
   const lista = (tipo) => !fila ? [] : d.categorias.filter((c) => c.tipo === tipo && (c.id in fila.mov || (c.activa && c.pago === null))) // el salario, solo si llegó ese mes
-    .map((c) => ({ id: c.id, nombre: c.nombre, valor: fila.mov[c.id] ?? 0 }));
-  const cuotas = d.compras.flatMap((c) => {
+    .map((c) => ({ id: c.id, nombre: c.nombre, valor: fila.mov[c.id] ?? 0, dia: medioEn(c, dom.clave(anio, mes)) }));
+  const cuotas = compras.flatMap((c) => {
     const n = dom.numeroCuotaEn(c, ...cobro, p);
     if (!n) return [];
     const pago = c.pagos.find((x) => x.n === n);
-    return [{ id: c.id, nombre: c.nombre, n, de: c.cuotas, fecha: dom.fechaCuota(c, n, p), valor: pago?.valor ?? dom.cuotaMensual(c, p), pagada: !!pago }];
+    return [{ id: c.id, fijo: !!c.fijo, nombre: c.nombre, n, de: c.cuotas, fecha: dom.fechaCuota(c, n, p), valor: pago?.valor ?? dom.cuotaMensual(c, p), pagada: !!pago }];
   });
   const aportes = d.ahorros.flatMap((a) => {
     const x = dom.planDelMes(a, anio, mes, hoy);
@@ -66,8 +95,8 @@ export function panel(d, anio, mes, hoy) {
   });
   return {
     anio, mes, existe: !!fila, fechas: fila?.fechas ?? [], cuotas, aportes,
-    resumen: dom.resumenMes(anio, mes, t.ingresos + t.ingresosExtra, t.gastos + t.gastosExtra, d.ahorros, d.compras, p, hoy),
-    tarjeta: dom.resumenTarjeta(...cobro, d.compras, p), ciclo: dom.cicloDePago(...cobro, p), cupo: dom.cupoEnMes(d.compras, p, anio, mes, hoy),
+    resumen: dom.resumenMes(anio, mes, t.ingresos + t.ingresosExtra, t.gastos + t.gastosExtra - aTarjeta, d.ahorros, compras, p, hoy),
+    tarjeta: dom.resumenTarjeta(...cobro, compras, p), ciclo: dom.cicloDePago(...cobro, p), cupo: dom.cupoEnMes(cargadas(d, hoy), p, anio, mes, hoy),
     proyectado: dom.iso(anio, mes, 1) > hoy, ingresos: lista("ingreso"), gastos: lista("gasto_fijo"),
     ingresosExtra: (fila?.extras ?? []).filter((x) => x.tipo === "ingreso"), gastosExtra: (fila?.extras ?? []).filter((x) => x.tipo === "gasto"),
   };
@@ -80,8 +109,9 @@ export function proyeccion(d, hoy) {
   const cambios = {};
   for (const x of d.cambios) if (activas.some((c) => c.id === x.cat)) (cambios[x.cat] ??= []).push(x);
   const tipos = Object.fromEntries(activas.map((c) => [c.id, c.tipo]));
-  const meses = dom.proyectar(...dom.partes(hoy).slice(0, 2), 12, conocidos, defecto, d.ahorros, d.compras, d.conf, hoy, cambios, tipos);
-  return { meses, fin: dom.finDeTarjeta(d.compras, d.conf), deuda: dom.deudaTotal(d.compras, d.conf),
+  const inicio = dom.partes(hoy).slice(0, 2), compras = previstas(d, hoy, ...dom.sumarMeses(...inicio, 11)), yaCargadas = cargadas(d, hoy);
+  const meses = dom.proyectar(...inicio, 12, conocidos, defecto, d.ahorros, compras, d.conf, hoy, cambios, tipos, (a, m, gastos) => fijosConTarjeta(d, a, m, gastos));
+  return { meses, fin: dom.finDeTarjeta(yaCargadas, d.conf), deuda: dom.deudaTotal(yaCargadas, d.conf),
     ajustado: meses.reduce((a, b) => (b.libre < a.libre ? b : a)) };
 }
 
@@ -229,9 +259,11 @@ export function leerTarjeta(f) {
     cupo: pesosDe(f.cupo, "El cupo debe ser mayor que 0"),
     diaCorte: entero(f.diaCorte, 1, 31, "Los días deben ir de 1 a 31"), diaPago: entero(f.diaPago, 1, 31, "Los días deben ir de 1 a 31") };
 }
-export function guardarTarjeta(d, f) {
+export function guardarTarjeta(d, f, hoy) {
   if (f.conTarjeta) Object.assign(d.conf, leerTarjeta(f));
   else if (d.compras.length) throw new Aviso("Tienes compras registradas: bórralas antes de quitar la tarjeta");
+  else if (d.categorias.some((c) => c.activa && c.medios.at(-1)?.dia)) throw new Aviso("Tienes gastos fijos que se pagan con la tarjeta: pásalos a dinero libre antes de quitarla");
+  else if (cargadas(d, hoy).some(dom.pendientes)) throw new Aviso("Todavía debes gastos fijos que se cobraron a la tarjeta: podrás quitarla después del próximo pago");
   else d.conf.conTarjeta = false;
 }
 /** Reglas de pago según el formulario. Para el próximo pago se elige mes y año; los demás siguen la misma distancia.
@@ -280,7 +312,7 @@ export function guardarCategoria(d, cual, f) {
   const igual = d.categorias.find((c) => c.nombre.toLowerCase() === nombre.toLowerCase() && c.id !== Number(cual));
   if (igual && !c && !igual.activa && igual.tipo === f.tipo) c = igual; // se había eliminado
   else if (igual) throw new Aviso(`Ya existe «${nombre}»`);
-  if (!c) d.categorias.push((c = { id: id(d), tipo: f.tipo === "ingreso" ? "ingreso" : "gasto_fijo", pago: null }));
+  if (!c) d.categorias.push((c = { id: id(d), tipo: f.tipo === "ingreso" ? "ingreso" : "gasto_fijo", pago: null, medios: [] }));
   return Object.assign(c, { nombre, valor, activa: true });
 }
 /** La quita desde ese mes en adelante. Si tiene valores en meses anteriores se conserva
@@ -327,15 +359,23 @@ const mesDe = (t) => {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(t ?? ""))) throw new Aviso("Elige desde qué mes rige el valor");
   return t.split("-").map(Number);
 };
-/** Crea un ingreso o gasto fijo, o le cambia el nombre y el valor, desde el mes elegido (`desde`, AAAA-MM). */
+/** Desde ese mes el gasto se paga con la tarjeta (`dia` en que lo cobran) o con el dinero libre (null), hasta el siguiente cambio. */
+function cambiarMedio(c, desde, dia) {
+  if (medioEn(c, desde) === dia) return;
+  const medios = [...c.medios.filter((x) => x.desde !== desde), { desde, dia }].sort((x, y) => (x.desde < y.desde ? -1 : 1));
+  c.medios = medios.filter((x, i) => x.dia !== (medios[i - 1]?.dia ?? null)); // sin los que no cambian nada
+}
+/** Crea un ingreso o gasto fijo, o le cambia el nombre, el valor y con qué se paga, desde el mes elegido (`desde`, AAAA-MM). */
 export function guardarFijo(d, cual, f) {
   if (!String(f.valor ?? "").trim()) throw new Aviso("Escribe el valor");
   const valor = leerPesos(f.valor), [anio, mes] = mesDe(f.desde);
   if (anio < 2000 || anio > 2100) throw new Aviso("Elige desde qué mes rige el valor");
+  const dia = f.medio === "tarjeta" ? entero(f.dia, 1, 31, "El día en que lo cobran debe ir de 1 a 31") : null;
   const antes = cual ? buscar(d.categorias.filter((c) => c.activa), cual) : null;
   // una nueva vale 0 antes del mes elegido
   const c = guardarCategoria(d, cual, { nombre: f.nombre, tipo: f.tipo, valor: String(antes ? antes.valor : 0) });
   cambiarValor(d, c.id, anio, mes, valor);
+  if (f.medio && c.tipo === "gasto_fijo") cambiarMedio(c, f.desde, dia); // sin tarjeta el formulario no lo pregunta
   return c.id;
 }
 /** Desde el primer mes creado hasta un año después de hoy, o hasta el último creado. */
@@ -351,9 +391,11 @@ export function fijos(d, tipo, hoy) {
   const [a, m] = dom.partes(hoy), valores = valoresEn(d, a, m), ahora = dom.clave(a, m);
   const filas = d.categorias.filter((c) => c.activa && c.tipo === tipo).map((c) => {
     const cambios = cambiosDe(d, c.id).sort((x, y) => dom.clave(x.anio, x.mes).localeCompare(dom.clave(y.anio, y.mes)));
-    return { id: c.id, nombre: c.nombre, valor: valores[c.id], cambios, proximo: cambios.find((x) => dom.clave(x.anio, x.mes) > ahora) ?? null, pago: pagoDe(d, c) };
+    return { id: c.id, nombre: c.nombre, valor: valores[c.id], cambios, proximo: cambios.find((x) => dom.clave(x.anio, x.mes) > ahora) ?? null, pago: pagoDe(d, c),
+      dia: medioEn(c, ahora), proximoMedio: c.medios.find((x) => x.desde > ahora) ?? null };
   });
-  return { filas, total: filas.reduce((s, x) => s + x.valor, 0) };
+  const suma = (lista) => lista.reduce((s, x) => s + x.valor, 0);
+  return { filas, total: suma(filas), conTarjeta: suma(filas.filter((x) => x.dia)) };
 }
 /** Los que ya no se usan, con el último valor que tuvieron. */
 export const eliminados = (d) => d.categorias.filter((c) => !c.activa).map((c) => {
@@ -417,7 +459,7 @@ export function leerCopia(contenido) {
   const fo = (v) => (v ? f(v) : null);
   const b = (v) => (typeof v === "boolean" ? v : mal());
   const de = (v, opciones) => (opciones.includes(v) ? v : mal());
-  if (![1, 2, 3, 4, VERSION].includes(x?.version) || !x.conf || !x.meses || typeof x.meses !== "object") mal();
+  if (![1, 2, 3, 4, 5, VERSION].includes(x?.version) || !x.conf || !x.meses || typeof x.meses !== "object") mal();
   if (x.version === 1) x = deVersion1(x, mal);
   const c = x.conf;
   if (!(typeof c.tasa === "number" && c.tasa >= 0 && c.tasa < 1)) mal();
@@ -425,7 +467,8 @@ export function leerCopia(contenido) {
     version: VERSION, tema: x.tema in TEMAS ? x.tema : "mascotas-todos", creado: f(x.creado), pagosHasta: fo(x.pagosHasta), ultimaCopia: fo(x.ultimaCopia), sig: 1,
     conf: { tasa: c.tasa, cuotaManejo: n(c.cuotaManejo), cupo: n(c.cupo), diaCorte: n(c.diaCorte, 1, 31), diaPago: n(c.diaPago, 1, 31),
       pagos: lista(c.pagos, (y) => ({ dia: n(y.dia, 1, 31), adelanto: n(y.adelanto, 0, 11) })), conTarjeta: b(c.conTarjeta) },
-    categorias: lista(x.categorias, (y) => ({ id: n(y.id, 1), nombre: t(y.nombre), tipo: de(y.tipo, Object.keys(TIPOS)), pago: de(y.pago, [null, 0, 1]), valor: n(y.valor), activa: b(y.activa) })),
+    categorias: lista(x.categorias, (y) => ({ id: n(y.id, 1), nombre: t(y.nombre), tipo: de(y.tipo, Object.keys(TIPOS)), pago: de(y.pago, [null, 0, 1]), valor: n(y.valor), activa: b(y.activa),
+      medios: x.version < 6 ? [] : lista(y.medios, (z) => ({ desde: /^\d{4}-(0[1-9]|1[0-2])$/.test(z.desde) && z.desde >= "2000" ? z.desde : mal(), dia: z.dia === null ? null : n(z.dia, 1, 31) })) })),
     cambios: lista(x.cambios, (y) => ({ id: n(y.id, 1), cat: n(y.cat, 1), anio: n(y.anio, 2000, 2101), mes: n(y.mes, 1, 12), valor: n(y.valor) })),
     meses: Object.fromEntries(Object.entries(x.meses).map(([k, y]) => [/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && y ? k : mal(), {
       fechas: Array.isArray(y.fechas) ? y.fechas.map((z) => fo(z) ?? "") : mal(), mov: Object.fromEntries(Object.entries(y.mov ?? mal()).map(([cat, v]) => [n(Number(cat), 1), n(v)])),
@@ -446,6 +489,7 @@ export function leerCopia(contenido) {
   const cats = new Set(d.categorias.map((y) => y.id)), sinRepetir = (v) => new Set(v).size === v.length || mal();
   for (const g of [d.categorias, d.cambios, d.compras, d.ahorros]) sinRepetir(g.map((y) => y.id));
   for (const y of d.compras) sinRepetir(y.pagos.map((z) => z.n));
+  for (const y of d.categorias) { sinRepetir(y.medios.map((z) => z.desde)); y.medios.sort((p, q) => (p.desde < q.desde ? -1 : 1)); }
   if (d.cambios.some((y) => !cats.has(y.cat)) || Object.values(d.meses).some((y) => Object.keys(y.mov).some((k) => !cats.has(Number(k))))) mal();
   const ids = [d.categorias, d.cambios, d.compras, d.ahorros, ...Object.values(d.meses).map((y) => y.extras), ...d.ahorros.map((y) => y.aportes)].flat().map((y) => y.id);
   d.sig = ids.reduce((a, y) => Math.max(a, y), 0) + 1;

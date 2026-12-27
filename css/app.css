@@ -477,6 +477,13 @@ main img.mi-imagen { filter: none; }
 
 
 /* Ajustes: tarjeta como filas que se abren y estado de la copia */
+.fijos .medio { position: relative; }
+.fijos .medio p { margin: 0 0 .4rem; }
+.fijos .medio .tipo-anotar { margin: 0; }
+.fijos .dia-cobro { margin-top: .75rem; }
+.fijos .dia-cobro input { max-width: 6rem; }
+.fijos .medio:not(:has([value=tarjeta]:checked)) .dia-cobro { display: none; }
+.fijos .de-tarjeta { display: block; text-align: right; }
 .fijos details > form.una { grid-template-columns: 1fr; }
 #tarjeta > p { margin: .75rem 0 0; }
 .estado-copia { margin: 0 0 .5rem; padding: .55rem .9rem; border-radius: 1rem; font-weight: 600; }

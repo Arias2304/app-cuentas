@@ -140,7 +140,7 @@ const equis = (clic, n, nombre, pregunta) => h`<button type="button" class="outl
 
 function tablaMes(filas, titulo) {
   return h`<table><tbody>
-  ${filas.map((f) => h`<tr id="fm-${f.id}"><td>${f.nombre}</td><td class="dinero">${campoFila(`mov-${f.id}`, f.nombre, f.valor, "movimiento", f.id)} ${equis("eliminar-categoria", f.id, f.nombre, `¿Eliminar «${f.nombre}» desde ${titulo} en adelante? Los meses anteriores no cambian.`)}</td></tr>`)}
+  ${filas.map((f) => h`<tr id="fm-${f.id}"><td>${f.nombre}${f.dia && h`<small>con la tarjeta, el ${f.dia}</small>`}</td><td class="dinero">${campoFila(`mov-${f.id}`, f.nombre, f.valor, "movimiento", f.id)} ${equis("eliminar-categoria", f.id, f.nombre, `¿Eliminar «${f.nombre}» desde ${titulo} en adelante? Los meses anteriores no cambian.`)}</td></tr>`)}
   </tbody></table>`;
 }
 
@@ -200,6 +200,7 @@ export function hojaAnotar(fecha, conTarjeta, x = null, elegida = null) {
 /** Con quincenas, de cuál sale el pago de la tarjeta. */
 const quincena = (conf) => conf.pagos.length === 2 && ` con tu ${bd.NOMBRES_PAGO.quincenal[conf.pagos.indexOf(dom.salarioDeTarjeta(conf))].toLowerCase()}`;
 function filaCuota(c) {
+  if (c.fijo) return h`<tr id="fc-${c.id}" class="${si(c.pagada, "hecho")}"><td><span class="nombre">${c.nombre}</span> <small>gasto fijo</small></td><td class="dinero">${pesos(c.valor)}</td></tr>`;
   return h`<tr id="fc-${c.id}" class="${si(c.pagada, "hecho")}"><td><label><input type="checkbox" id="cuota-${c.id}" autocomplete="off"${marcado(c.pagada)} data-cambio="cuota" data-id="${c.id}" data-n="${c.n}" data-desmarcar="¿Quitar el pago de la cuota ${c.n} de «${c.nombre}»?"><span class="nombre">${c.nombre}</span></label>
     <small>cuota ${c.n} de ${c.de}</small></td><td class="dinero">${pesos(c.valor)}</td></tr>`;
 }
@@ -233,8 +234,8 @@ ${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos n
     ${p.ingresosExtra.length > 0 && h`<h3 class="dia">Solo este mes</h3><ul class="anotados">${[...p.ingresosExtra].sort(masReciente).map((x) => filaAnotado(x, x.fecha ? nombreDia(x.fecha, hoy) : x.nombre && bd.CATEGORIAS_DIA.ingreso[x.cat]))}</ul>`}
     ${p.fechas.map((f, i) => h`<label class="salario">${p.fechas.length === 2 ? `${bd.NOMBRES_PAGO.quincenal[i]} recibida` : "Salario recibido"} el <input type="date" id="fecha-salario-${i}" value="${f}" data-cambio="fecha-salario" data-n="${i}"></label>`)}
     <p class="agregar"><a href="#/ajustes/ingresos">Me aumentaron o cambié de trabajo</a></p></details>
-  <details class="desplegable" id="d-gastos">${cabeza("mariquita", "Gastos fijos", `${p.gastos.length} en total`, p.gastos.reduce((s, x) => s + x.valor, 0))}
-    ${tablaMes(p.gastos, titulo)}<p class="agregar"><a href="#/ajustes/gastos">Cambiar los que se repiten cada mes</a></p></details>
+  <details class="desplegable" id="d-gastos">${cabeza("mariquita", "Gastos fijos", `${p.gastos.length} en total`, p.gastos.reduce((s, x) => s + (x.dia ? 0 : x.valor), 0))}
+    ${tablaMes(p.gastos, titulo)}${p.gastos.some((x) => x.dia) && h`<p><small>Los de la tarjeta no se suman aquí: se descuentan cuando pagas la tarjeta.</small></p>`}<p class="agregar"><a href="#/ajustes/gastos">Cambiar los que se repiten cada mes</a></p></details>
 </div>`}
   <div>${conTarjeta && h`<details class="desplegable" id="d-cuotas">${cabeza("flecha", "Cuotas de la tarjeta", `${p.cuotas.filter((c) => c.pagada).length} de ${p.cuotas.length} pagadas`)}
     ${p.cuotas.length ? h`<p><small>Se paga el <strong>${fecha(p.ciclo.pago)}</strong>${quincena(d.conf)}. Entran las compras hasta el corte del ${fecha(p.ciclo.hasta)}.</small></p>
@@ -255,12 +256,14 @@ const mesCorto = (f) => { const [a, m] = dom.partes(f); return `${MESES[m - 1].s
 const barraCuotas = (c) => h`<span class="barra-cuotas${si(c.cuotas > 12, " muchas")}" aria-hidden="true">${Array.from({ length: c.cuotas }, (_, i) => h`<i class="${si(i < c.pagos.length, "hecha")}"></i>`)}</span>`;
 const sinInteresDe = (c, p) => c.cuotas > 1 && !dom.tasaCompra(c, p);
 
+/** Un gasto fijo que se cobra a la tarjeta no es una compra guardada: se cambia en Ajustes. */
+const enlaceCompra = (id) => (String(id).startsWith("fijo-") ? "#/ajustes/gastos" : `#/tarjeta/${id}`);
 const MESES_A_LA_VISTA = 6;
 /** Cuánto se va en la tarjeta cada mes que viene; al abrir un mes se ven sus cuotas. */
 function pagosMes(meses) {
   const mayor = Math.max(...meses.map((x) => x.total)), fila = (x) => h`<details class="mes-pago" id="mp-${dom.clave(x.anio, x.mes)}"><summary><span>${nombreMes(x.anio, x.mes)}</span><strong>${pesos(x.total)}</strong>
     <i style="width:${(x.total / mayor * 100).toFixed(2)}%" aria-hidden="true"></i><small>el ${fecha(x.fecha)} · ${x.cuotas.length === 1 ? "1 compra" : `${x.cuotas.length} compras`}</small></summary>
-    <table><tbody>${x.cuotas.map((c) => h`<tr><td><a href="#/tarjeta/${c.id}">${c.nombre}</a><small>${c.n === c.de ? (c.de === 1 ? "cuota única" : `última cuota, la ${c.n} de ${c.de}`) : `cuota ${c.n} de ${c.de}`}</small></td><td class="dinero">${pesos(c.valor)}</td></tr>`)}
+    <table><tbody>${x.cuotas.map((c) => h`<tr><td><a href="${enlaceCompra(c.id)}">${c.nombre}</a><small>${c.n === c.de ? (c.de === 1 ? "cuota única" : `última cuota, la ${c.n} de ${c.de}`) : `cuota ${c.n} de ${c.de}`}</small></td><td class="dinero">${pesos(c.valor)}</td></tr>`)}
     ${x.manejo > 0 && h`<tr><td>Cuota de manejo</td><td class="dinero">${pesos(x.manejo)}</td></tr>`}</tbody></table></details>`;
   const resto = meses.slice(MESES_A_LA_VISTA);
   return h`<article class="pagos-mes" id="pagos-mes"><header><h2>Lo que pagas cada mes</h2><p><small>Si no compras nada más. Toca un mes para ver qué incluye.</small></p></header>
@@ -268,22 +271,23 @@ function pagosMes(meses) {
 }
 
 export function tarjeta(d, hoy, filtro) {
-  const p = d.conf, cupo = dom.cupo(d.compras, p, hoy), n = bd.vencidas(d, hoy);
-  const { fecha: cobro } = dom.proximoCobro(d.compras, p, hoy), porMes = dom.pagosPorMes(d.compras, p, hoy), aPagar = porMes[0]?.fecha === cobro ? porMes[0].total : 0;
+  const p = d.conf, compras = bd.cargadas(d, hoy), cupo = dom.cupo(compras, p, hoy), n = bd.vencidas(d, hoy);
+  const { fecha: cobro } = dom.proximoCobro(compras, p, hoy), porMes = dom.pagosPorMes(compras, p, hoy), aPagar = porMes[0]?.fecha === cobro ? porMes[0].total : 0;
   const { hasta } = dom.cicloDePago(...dom.partes(cobro).slice(0, 2), p);
   // Pago total: lo que falta de capital, sin los intereses de las cuotas que aún no llegan
-  const capital = Math.round(d.compras.reduce((s, c) => s + dom.saldoCapital(c, p), 0)), deudaTotal = Math.round(dom.deudaTotal(d.compras, p)), ahorro = deudaTotal - capital;
+  const capital = Math.round(compras.reduce((s, c) => s + dom.saldoCapital(c, p), 0)), deudaTotal = Math.round(dom.deudaTotal(compras, p)), ahorro = deudaTotal - capital;
   if (!(filtro in FILTROS)) filtro = "activas";
-  const lista = d.compras.filter((c) => filtro === "todas" || (dom.estado(c) === "PAGADO") === (filtro === "pagado"))
+  const lista = compras.filter((c) => filtro === "todas" || (dom.estado(c) === "PAGADO") === (filtro === "pagado"))
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
   // Las de varias cuotas arriba y abiertas; las de una cuota aparte, cerradas, para que la lista no se alargue
-  const aCuotas = lista.filter((c) => c.cuotas > 1), unaCuota = lista.filter((c) => c.cuotas === 1);
+  const aCuotas = lista.filter((c) => c.cuotas > 1), unaCuota = lista.filter((c) => c.cuotas === 1 && !c.fijo), fijos = lista.filter((c) => c.fijo);
   const alMes = aCuotas.filter((c) => c.pagos.length < c.cuotas).reduce((s, c) => s + dom.cuotaMensual(c, p), 0);
   const grupos = [["cuotas", "A cuotas", "flecha", aCuotas, alMes ? `${pesos(alMes)} al mes` : "", true],
-    ["una", "De una cuota", "destello", unaCuota, pesos(unaCuota.reduce((s, c) => s + c.valor, 0)), false]];
+    ["una", "De una cuota", "destello", unaCuota, pesos(unaCuota.reduce((s, c) => s + c.valor, 0)), false],
+    ["fijos", "Gastos fijos", "mariquita", fijos, pesos(fijos.reduce((s, c) => s + c.valor, 0)), false]];
   const compra = (c) => {
     const pagada = c.pagos.length >= c.cuotas;
-    return h`<li><a href="#/tarjeta/${c.id}"><span class="nombre-compra"><strong>${c.nombre}</strong>${sinInteresDe(c, p) && h`<span class="etiqueta">sin interés</span>`}</span><strong>${pesos(dom.cuotaMensual(c, p))}</strong>
+    return h`<li><a href="${enlaceCompra(c.id)}"><span class="nombre-compra"><strong>${c.nombre}</strong>${sinInteresDe(c, p) && h`<span class="etiqueta">sin interés</span>`}</span><strong>${pesos(dom.cuotaMensual(c, p))}</strong>
     <span class="avance">${barraCuotas(c)}<small>${pagada ? "★ Pagada" : `${c.pagos.length} de ${c.cuotas} · termina ${mesCorto(dom.fechaCuota(c, c.cuotas, p))}`}</small></span></a></li>`;
   };
   return h`<header class="titulo"><h1>${medalla("tarjeta")}Tarjeta de crédito</h1></header>${AVISO}
@@ -461,23 +465,29 @@ const TEXTOS_FIJOS = { ingreso: { id: "ingresos", titulo: "Ingresos", accion: "R
   gasto_fijo: { id: "gastos", titulo: "Gastos fijos", accion: "Editar", uno: "gasto" } };
 const diasDePago = (conf) => conf.pagos.length === 2 ? `Quincenal: el ${conf.pagos[0].dia} y el ${conf.pagos[1].dia}` : `Mensual: el ${conf.pagos[0].dia}`;
 
+/** Si el gasto sale del dinero libre o de la tarjeta; con la tarjeta, el día en que lo cobran. */
+const campoMedio = (dia) => h`<fieldset class="medio"><p class="elige">¿Con qué lo pagas?</p>
+  <div class="tipo-anotar" role="radiogroup" aria-label="¿Con qué lo pagas?"><label><input type="radio" name="medio" value="libre"${marcado(!dia)}> Dinero libre</label><label><input type="radio" name="medio" value="tarjeta"${marcado(dia)}> Tarjeta</label></div>
+  <div class="dia-cobro"><label>Día del mes en que lo cobran <input name="dia" inputmode="numeric" maxlength="2" autocomplete="off" value="${dia ?? 1}"></label>
+  <p><small>Ese día baja tu cupo. Se descuenta de tu dinero libre cuando pagas la tarjeta.</small></p></div></fieldset>`;
 function camposFijo(meses, pago, nombre, valor, desde) {
   return h`<label>Nombre <input name="nombre" value="${nombre}" maxlength="50" required></label>${campoPesos("valor", "Valor al mes", valor, OBLIGATORIO)}
   <label>¿Desde qué mes? <select name="desde">${meses.map(([a, m]) => h`<option value="${dom.clave(a, m)}"${elegido(dom.clave(a, m) === desde)}>${nombreMes(a, m)}${pago && ` (pago del ${fecha(dom.fechaSalario(a, m, pago))})`}</option>`)}</select></label>`;
 }
 function grupoFijos(d, tipo, hoy, meses) {
-  const g = bd.fijos(d, tipo, hoy), t = TEXTOS_FIJOS[tipo], actual = hoy.slice(0, 7), ingreso = tipo === "ingreso";
-  const fila = (f) => h`<details name="editar" id="fijo-${f.id}"><summary><span>${f.nombre}${f.proximo && h`<small>${pesos(f.proximo.valor)} desde ${nombreMes(f.proximo.anio, f.proximo.mes)}</small>`}</span>
+  const g = bd.fijos(d, tipo, hoy), t = TEXTOS_FIJOS[tipo], actual = hoy.slice(0, 7), ingreso = tipo === "ingreso", conMedio = !ingreso && bd.usaTarjeta(d);
+  const cambioMedio = (x) => `${x.dia ? "con la tarjeta" : "con dinero libre"} desde ${nombreMes(...x.desde.split("-").map(Number))}`;
+  const fila = (f) => h`<details name="editar" id="fijo-${f.id}"><summary><span>${f.nombre}${f.proximo && h`<small>${pesos(f.proximo.valor)} desde ${nombreMes(f.proximo.anio, f.proximo.mes)}</small>`}${f.dia && h`<small>con la tarjeta, el ${f.dia}</small>`}${f.proximoMedio && h`<small>${cambioMedio(f.proximoMedio)}</small>`}</span>
       <strong>${pesos(f.valor)}</strong><span class="accion">${t.accion}</span></summary>
-    <form data-enviar="fijo" data-id="${f.id}" autocomplete="off">${camposFijo(meses, ingreso && f.pago, f.nombre, miles(f.valor), actual)}
-      <p><small>El valor se pone en todos los meses desde el que elijas${f.cambios.length > 0 && ", hasta el siguiente cambio"}. Los anteriores no cambian.</small></p>
+    <form data-enviar="fijo" data-id="${f.id}" autocomplete="off">${camposFijo(meses, ingreso && f.pago, f.nombre, miles(f.valor), actual)}${conMedio && campoMedio(f.dia)}
+      <p><small>${conMedio ? "El valor y con qué lo pagas se ponen" : "El valor se pone"} en todos los meses desde el que elijas${f.cambios.length > 0 && ", hasta el siguiente cambio"}. Los anteriores no cambian.</small></p>
       <div class="acciones"><button>Guardar</button><button type="button" class="outline peligro" data-clic="eliminar-categoria" data-id="${f.id}" data-confirmar="¿Eliminar «${f.nombre}» desde este mes en adelante? Los meses anteriores no cambian.">Eliminar ${t.uno}</button></div></form>
     ${f.cambios.length > 0 && h`<h3 class="sub">Cambios registrados</h3><table><tbody>${f.cambios.map((x) => h`<tr id="cs-${x.id}"><td>Desde ${nombreMes(x.anio, x.mes)}</td>
       <td class="dinero">${pesos(x.valor)} ${equis("eliminar-cambio", x.id, `el cambio de ${nombreMes(x.anio, x.mes)}`, `¿Eliminar este cambio? Los meses desde ${nombreMes(x.anio, x.mes)} vuelven al valor anterior.`)}</td></tr>`)}</tbody></table>`}</details>`;
-  return h`<article class="fijos" id="${t.id}"><header><h2>${t.titulo}</h2><p><small>${nombreMes(...dom.partes(hoy).slice(0, 2))}</small> <strong>${pesos(g.total)}</strong></p></header>
+  return h`<article class="fijos" id="${t.id}"><header><h2>${t.titulo}</h2><p><small>${nombreMes(...dom.partes(hoy).slice(0, 2))}</small> <strong>${pesos(g.total)}</strong>${g.conTarjeta > 0 && h`<small class="de-tarjeta">${pesos(g.conTarjeta)} con la tarjeta</small>`}</p></header>
   ${g.filas.length ? g.filas.map(fila) : h`<p class="sin-datos">Todavía no hay ninguno.</p>`}
   <details name="editar" class="nuevo" id="nuevo-${t.uno}"><summary>+ Agregar ${t.uno}</summary><form data-enviar="fijo" autocomplete="off"><input type="hidden" name="tipo" value="${tipo}">
-    ${camposFijo(meses, ingreso && bd.pagoDe(d, { pago: null }), "", "", actual)}<div class="acciones"><button>Agregar</button></div></form></details></article>`;
+    ${camposFijo(meses, ingreso && bd.pagoDe(d, { pago: null }), "", "", actual)}${conMedio && campoMedio(null)}<div class="acciones"><button>Agregar</button></div></form></details></article>`;
 }
 function ajustesFijos(d, hoy) {
   const ingresos = bd.ingresosFijos(d), meses = bd.mesesParaElegir(d, hoy), viejas = bd.eliminados(d);
