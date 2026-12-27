@@ -25,7 +25,7 @@ const ICONOS = {
 };
 export function menu(d, seccion) {
   const enlaces = [["inicio", "Inicio", "#/"], ["mes", "Mes", "#/mes"], bd.usaTarjeta(d) && ["tarjeta", "Tarjeta", "#/tarjeta"],
-    ["ahorros", "Ahorros", "#/ahorros"], ["proyeccion", "Futuro", "#/proyeccion"], ["ajustes", "Ajustes", "#/ajustes"]].filter(Boolean);
+    ["ahorros", "Planes", "#/ahorros"], ["proyeccion", "Futuro", "#/proyeccion"], ["ajustes", "Ajustes", "#/ajustes"]].filter(Boolean);
   return h`<a class="marca" href="#/">Cuentas</a>${enlaces.map(([k, t, u]) => h`<a class="enlace" href="${u}"${si(k === seccion, h` aria-current="page"`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONOS[k]}"/></svg><span>${t}</span></a>`)}`;
 }
 
@@ -129,7 +129,7 @@ const parte = (clase, nombre, valor, abre) => {
 };
 /** Barra de lo que entra: cada gasto ocupa su parte y lo que queda vacío es el dinero libre. */
 function reparto(r, conTarjeta) {
-  const partes = [["r-gastos", r.gastos], conTarjeta && ["r-tarjeta", r.tarjeta], ["r-ahorros", r.ahorros]].filter(Boolean);
+  const partes = [["r-gastos", r.gastos], conTarjeta && ["r-tarjeta", r.tarjeta], ["r-deudas", r.deudas], ["r-ahorros", r.ahorros]].filter(Boolean);
   const base = Math.max(r.ingresos, partes.reduce((s, [, v]) => s + v, 0)) || 1;
   return h`<div class="reparto${si(r.libre < 0, " pasado")}" aria-hidden="true">${partes.filter(([, v]) => v > 0).map(([c, v]) => h`<span class="${c}" style="width:${(v / base * 100).toFixed(2)}%"></span>`)}</div>`;
 }
@@ -211,6 +211,11 @@ function filaAporte(a) {
     <small>toca aportar ${pesos(a.planeado)}</small></td><td class="dinero"><input class="pesos" id="valor-aporte-${a.id}" inputmode="numeric" autocomplete="off" value="${a.aportado ? miles(a.aportado) : ""}" placeholder="¿Cuánto?" aria-label="Lo que aportaste a ${a.objetivo}" data-cambio="valor-aporte" data-id="${a.id}"></td></tr>`;
 }
 
+function filaDeuda(x) {
+  return h`<tr id="fd-${x.id}" class="${si(x.pagado, "hecho")}"><td><label><input type="checkbox" id="deuda-${x.id}" autocomplete="off"${marcado(x.pagado)} data-cambio="pago-deuda" data-id="${x.id}" data-desmarcar="¿Quitar el pago de ${pesos(x.pagado)} a «${x.nombre}»?"><span class="nombre">${x.nombre}</span></label>
+    <small>toca pagar ${pesos(x.planeado)}</small></td><td class="dinero"><input class="pesos" id="valor-deuda-${x.id}" inputmode="numeric" autocomplete="off" value="${x.pagado ? miles(x.pagado) : ""}" placeholder="¿Cuánto?" aria-label="Lo que pagaste a ${x.nombre}" data-cambio="valor-pago-deuda" data-id="${x.id}"></td></tr>`;
+}
+
 export function mes(d, hoy, anio, m) {
   const p = bd.panel(d, anio, m, hoy), r = p.resumen, titulo = nombreMes(anio, m), conTarjeta = bd.usaTarjeta(d), t = p.tarjeta;
   const actual = hoy.slice(0, 7) === dom.clave(anio, m);
@@ -222,7 +227,7 @@ export function mes(d, hoy, anio, m) {
   <p class="de">${r.libre < 0 ? h`Gastas ${pesos(-r.libre)} más de lo que entra` : r.ingresos ? h`de ${pesos(r.ingresos)} que entran este mes` : "Este mes no tiene ingresos"}</p>
   ${reparto(r, conTarjeta)}
   <div class="partes">${parte("p-ingresos", "Ingresos", r.ingresos, p.existe && "d-ingresos")}${parte("p-gastos", "Gastos", r.gastos, p.existe && "d-gastos")}
-  ${conTarjeta && parte("p-tarjeta", "Tarjeta", r.tarjeta, "d-cuotas")}${parte("p-ahorros", "Ahorros", r.ahorros, "d-ahorros")}</div>
+  ${conTarjeta && parte("p-tarjeta", "Tarjeta", r.tarjeta, "d-cuotas")}${p.deudas.length > 0 && parte("p-deudas", "Deudas", r.deudas, "d-deudas")}${parte("p-ahorros", "Ahorros", r.ahorros, "d-ahorros")}</div>
   ${conTarjeta && h`<p class="cupo-mes ${p.cupo.alerta}">${si(p.proyectado, "Podrás gastar con la tarjeta", "Puedes gastar con la tarjeta")} <strong>${pesos(p.cupo.disponible)}</strong> <small>${si(p.proyectado, "al empezar el mes, si no compras más", `hoy, de un cupo de ${pesos(p.cupo.total)}`)}</small></p>`}</section>
 ${AVISO}
 ${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos ni gastos.</p><button data-clic="crear-mes">Crear mes copiando el anterior</button></article>`}
@@ -243,6 +248,8 @@ ${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos n
       <tfoot><tr><td>Cuota de manejo</td><td class="dinero">${pesos(t.manejo)}</td></tr><tr><th>Total a pagar</th><th class="dinero">${pesos(t.aPagar)}</th></tr>
       <tr><td>Pagado</td><td class="dinero">${pesos(t.pagado)}</td></tr><tr><th>Pendiente</th><th class="dinero">${pesos(t.pendiente)}</th></tr></tfoot></table>`
     : h`<p class="sin-datos">No hay cuotas este mes.</p>`}</details>`}
+  ${p.deudas.length > 0 && h`<details class="desplegable" id="d-deudas">${cabeza("flecha", "Deudas del mes", `${p.deudas.filter((x) => x.pagado).length} de ${p.deudas.length} pagadas`)}
+    <table><tbody>${p.deudas.map(filaDeuda)}</tbody></table><p class="agregar"><a href="#/deudas">Ver mis deudas</a></p></details>`}
   <details class="desplegable" id="d-ahorros">${cabeza("estrella-azul", "Ahorros del mes", `${p.aportes.filter((a) => a.aportado).length} de ${p.aportes.length} con aporte`)}
     ${p.aportes.length ? h`<table><tbody>${p.aportes.map(filaAporte)}</tbody></table>` : h`<p class="sin-datos">No hay ahorros programados este mes.</p>`}</details></div>
 </div>
@@ -362,6 +369,9 @@ const redondo = (x) => Math.round(x);
 /** Botones que ponen un número en un campo (cuotas, meses) y recalculan la vista en vivo. */
 const rapidos = (campo, valores, actual) => h`<div class="rapidas">${valores.map((n) => h`<button type="button" class="outline secondary" data-clic="rapido" data-campo="${campo}" data-n="${n}" aria-pressed="${String(String(n) === String(actual ?? ""))}">${n}</button>`)}</div>`;
 
+/** Ahorros y deudas comparten pantalla: las dos van por meses. */
+const pestanasPlanes = (cual) => h`<nav class="pestanas" aria-label="Ahorros o deudas">${[["ahorros", "Ahorros"], ["deudas", "Deudas"]].map(([k, t]) => h`<a href="#/${k}"${si(k === cual, h` aria-current="page"`)}>${t}</a>`)}</nav>`;
+
 export function ahorros(d, hoy) {
   const [an, me] = dom.partes(hoy);
   const programados = d.ahorros.filter((a) => !dom.esIdea(a)), ideas = d.ahorros.filter(dom.esIdea);
@@ -379,7 +389,7 @@ export function ahorros(d, hoy) {
     return h`<li><a href="#/ahorros/${a.id}" class="${si(idea, "idea", si(x >= 1, "cumplida", si(plazoVencido(a, hoy), "vencido")))}"><strong>${a.objetivo}</strong>${!idea && h`<span class="pct">${porcentaje(x)}</span>`}
     ${!idea && h`<progress class="${si(x >= 1, "cumplida")}" value="${x}" max="1" aria-label="Avance de ${a.objetivo}"></progress>`}<small>${linea(a)}</small></a></li>`;
   };
-  return h`<header class="titulo"><h1>${medalla("ahorros")}Ahorros</h1></header>
+  return h`<header class="titulo"><h1>${medalla("ahorros")}Ahorros</h1></header>${pestanasPlanes("ahorros")}
 ${programados.length > 0 && h`<section class="franja"><div><small>Llevas ahorrado</small><strong>${pesos(llevas)}</strong><small>de ${pesos(meta)}</small></div>
   <div><small>Este mes toca</small><strong>${pesos(tocaHoy)}</strong><small>${nombreMes(an, me)}</small></div></section>`}
 <div class="cabeza-lista"><h2>Programados</h2><a role="button" class="outline" href="#/ahorros/nuevo">+ Nuevo</a></div>
@@ -433,25 +443,100 @@ export function formAhorro(a) {
   ${AVISO}<button>Guardar</button></form></article>`;
 }
 
+// --- Deudas ------------------------------------------------------------------
+const plazoDeudaVencido = (x, hoy) => dom.clave(...dom.finDeuda(x)) < hoy.slice(0, 7) && !dom.saldada(x, hoy);
+const avanceDeuda = (x, hoy) => { const pagado = dom.pagadoDeuda(x), falta = dom.faltaDeuda(x, hoy); return falta ? pagado / (pagado + falta) : 1; };
+
+export function deudas(d, hoy) {
+  const [an, me] = dom.partes(hoy), activas = d.deudas.filter((x) => !dom.saldada(x, hoy)), pagadas = d.deudas.filter((x) => dom.saldada(x, hoy));
+  const linea = (x) => {
+    if (dom.saldada(x, hoy)) return `★ Pagada · ${pesos(dom.pagadoDeuda(x))}`;
+    if (plazoDeudaVencido(x, hoy)) return `El plazo terminó y faltan ${pesos(dom.faltaDeuda(x, hoy))}`;
+    const prox = dom.proximoPago(x, hoy), base = `Faltan ${pesos(dom.faltaDeuda(x, hoy))}`;
+    return prox ? `${base} · en ${MESES[prox.mes - 1]} toca ${pesos(prox.planeado)}` : base;
+  };
+  const ficha = (x) => {
+    const a = avanceDeuda(x, hoy), lista = dom.saldada(x, hoy);
+    return h`<li><a href="#/deudas/${x.id}" class="${si(lista, "cumplida", si(plazoDeudaVencido(x, hoy), "vencido"))}"><strong>${x.nombre}</strong><span class="pct">${porcentaje(a)}</span>
+    <progress class="${si(lista, "cumplida")}" value="${a}" max="1" aria-label="Avance de ${x.nombre}"></progress><small>${linea(x)}</small></a></li>`;
+  };
+  return h`<header class="titulo"><h1>${medalla("ahorros")}Deudas</h1></header>${pestanasPlanes("deudas")}
+${activas.length > 0 && h`<section class="franja"><div><small>Te falta pagar</small><strong>${pesos(activas.reduce((s, x) => s + dom.faltaDeuda(x, hoy), 0))}</strong><small>${activas.length === 1 ? "1 deuda" : `${activas.length} deudas`}</small></div>
+  <div><small>Este mes toca</small><strong>${pesos(dom.deudasDelMes(d.deudas, an, me, hoy))}</strong><small>${nombreMes(an, me)}</small></div></section>`}
+<div class="cabeza-lista"><h2>Por pagar</h2><a role="button" class="outline" href="#/deudas/nueva">+ Nueva</a></div>
+${activas.length ? h`<ul class="lista ahorros">${activas.map(ficha)}</ul>` : h`<p class="sin-datos">No tienes deudas. Si te prestan plata, agrégala aquí y la cuota se descuenta sola de cada mes.</p>`}
+${pagadas.length > 0 && h`<h2>Pagadas</h2><ul class="lista ahorros">${pagadas.map(ficha)}</ul>`}`;
+}
+
+export function detalleDeuda(d, hoy, x) {
+  const plan = dom.planDeuda(x, hoy), prox = dom.proximoPago(x, hoy), lista = dom.saldada(x, hoy), falta = dom.faltaDeuda(x, hoy), pagado = dom.pagadoDeuda(x), saldo = dom.saldoDeuda(x, hoy);
+  const pagos = [...x.pagos].sort((p, q) => q.fecha.localeCompare(p.fecha) || q.id - p.id), vencida = plazoDeudaVencido(x, hoy), a = avanceDeuda(x, hoy);
+  const dia = dom.partes(x.inicio)[2];
+  const filaPlan = (m) => {
+    const actual = dom.clave(m.anio, m.mes) === hoy.slice(0, 7);
+    return h`<tr class="${si(m.pagado, "hecho", si(actual, "proxima"))}"><td>${nombreMes(m.anio, m.mes)}${actual && h`<small> · este mes</small>`}</td><td class="dinero">${pesos(m.planeado)}</td>
+      <td class="dinero">${m.pagado ? h`<span class="positivo">★ ${pesos(m.pagado)}</span>` : m.cerrado ? pesos(0) : "—"}</td></tr>`;
+  };
+  const fila = (p) => h`<li id="fpd-${p.id}"><span>${fecha(p.fecha)}</span><input class="pesos" id="pd-${p.id}" inputmode="numeric" autocomplete="off" value="${miles(p.valor)}" aria-label="Valor del pago del ${fecha(p.fecha)}" data-cambio="cambiar-pago-deuda" data-id="${x.id}" data-n="${p.id}">
+    <button type="button" class="outline secondary quitar" data-clic="quitar-pago-deuda" data-id="${x.id}" data-n="${p.id}" data-confirmar="¿Quitar el pago de ${pesos(p.valor)} del ${fecha(p.fecha)}?" aria-label="Quitar el pago del ${fecha(p.fecha)}">✕</button></li>`;
+  return h`<p><a href="#/deudas">← Todas las deudas</a></p><header class="titulo"><h1>${x.nombre}</h1><div class="acciones"><a role="button" class="outline" href="#/deudas/${x.id}/editar">Editar</a></div></header>${AVISO}
+<section class="balance-mes compra"><small>${lista ? "Esta deuda ya está" : "Te falta pagar"}</small>
+  <p class="cifra ${si(lista, "libre positivo")}"><strong>${lista ? "Pagada" : pesos(falta)}</strong></p>
+  <p class="de">Has pagado ${pesos(pagado)} (${porcentaje(a)}) · ${vencida ? "terminaba" : "termina"} en ${nombreMes(...dom.finDeuda(x))}</p>
+  <progress class="${si(lista, "cumplida")}" value="${a}" max="1" aria-label="Avance de ${x.nombre}"></progress>
+  <div class="partes"><div class="parte"><small>Te prestaron</small><strong>${pesos(x.valor)}</strong></div>
+  ${x.tasa > 0 && h`<div class="parte"><small>Interés</small><strong>${porcentaje(x.tasa, 2)} al mes</strong></div>${!lista && h`<div class="parte"><small>Para saldarla hoy</small><strong>${pesos(saldo)}</strong></div>`}`}
+  ${prox && h`<div class="parte"><small>Próximo pago, ${fecha(dom.conDia(prox.anio, prox.mes, dia))}</small><strong>${pesos(prox.planeado)}</strong></div>`}</div>
+  ${vencida && h`<p class="aviso">El plazo terminó y faltan ${pesos(falta)}. Edita la deuda y dale más meses para que se descuente de tus cuentas.</p>`}
+  ${!lista && h`<form id="form-pago-deuda" class="aporte-rapido" data-enviar="pagar-deuda" data-id="${x.id}" autocomplete="off">
+    <div class="en-linea">${campoPesos("valor", "Valor del pago", miles(redondo(prox?.planeado ?? saldo)), OBLIGATORIO)}<button>Pagar</button></div>
+    <details class="otra-fecha"><summary>Otra fecha</summary><label>Fecha del pago <input type="date" name="fecha" value="${hoy}" required></label></details></form>`}</section>
+<article><h2>Plan mes a mes</h2><table><thead><tr><th>Mes</th><th class="dinero">Toca</th><th class="dinero">Pagado</th></tr></thead><tbody>${plan.map(filaPlan)}</tbody></table>
+  <p><small>Si un mes pagas menos o más, los siguientes se ajustan solos.</small></p></article>
+<article><h2>Pagos hechos</h2>${pagos.length ? h`<ul class="aportes">${pagos.map(fila)}</ul>` : h`<p class="sin-datos">Todavía no hay pagos.</p>`}</article>
+<article id="borrar"><details><summary>Eliminar esta deuda</summary><p>Se borran la deuda y todos sus pagos, también de los meses anteriores. No se puede deshacer.</p>
+  <button class="outline peligro" data-clic="borrar-deuda" data-id="${x.id}" data-confirmar="¿Eliminar «${x.nombre}» y todos sus pagos? No se puede deshacer.">Eliminar deuda</button></details></article>`;
+}
+
+/** El cálculo en vivo del formulario de deuda. */
+export function simulacionDeuda(x) {
+  if (!x) return h`<p class="simulacion vacia">Escribe cuánto debes y en cuántos meses para ver la cuota.</p>`;
+  const cuota = dom.planDeuda({ ...x, pagos: [] }, x.inicio)[0].planeado, intereses = cuota * x.meses - x.valor;
+  return h`<p class="simulacion"><strong>${pesos(cuota)} al mes</strong><small>${x.meses === 1 ? "1 mes" : `${x.meses} meses`} · termina en ${nombreMes(...dom.finDeuda(x))}${x.tasa > 0 && ` · intereses ${pesos(intereses)}`}</small></p>`;
+}
+export function formDeuda(hoy, x) {
+  const [a, m, dia] = dom.partes(hoy);
+  return h`<p><a href="${x ? `#/deudas/${x.id}` : "#/deudas"}">← Volver</a></p><header class="titulo"><h1>${si(x, "Editar deuda", "Nueva deuda")}</h1></header>
+<article class="form-compra"><form id="form-deuda" data-enviar="deuda" data-id="${x?.id ?? ""}" autocomplete="off"><label>¿A quién o qué le debes? <input name="nombre" value="${x?.nombre ?? ""}" maxlength="100" required placeholder="Un familiar, el banco…"></label>
+  ${campoPesos("valor", "¿Cuánto te prestaron?", x ? miles(x.valor) : "", OBLIGATORIO)}
+  ${!x && h`<p><small>Si ya la venías pagando, escribe lo que debes hoy y los meses que te faltan.</small></p>`}
+  <fieldset class="cuotas"><legend>¿En cuántos meses la pagas?</legend>${rapidos("meses", [3, 6, 12, 24], x?.meses)}
+    <input type="number" inputmode="numeric" name="meses" value="${x?.meses ?? ""}" min="1" max="600" required aria-label="Cantidad de meses"></fieldset>
+  <label>Fecha del primer pago <input type="date" name="inicio" value="${x?.inicio ?? dom.conDia(...dom.sumarMeses(a, m, 1), dia)}" required></label>
+  <label>Interés al mes (%) <input name="tasa" value="${x?.tasa ? tasaTexto(x.tasa) : ""}" inputmode="decimal" placeholder="Vacío si no te cobran"></label>
+  <div id="simulacion-deuda" aria-live="polite">${simulacionDeuda(x)}</div>
+  ${AVISO}<button>Guardar</button></form></article>`;
+}
+
 // --- Proyección --------------------------------------------------------------
 export function proyeccion(d, p) {
-  const conTarjeta = bd.usaTarjeta(d), meses = p.meses, c = (n) => h`<td class="dinero">${pesos(n)}</td>`;
-  const cambia = meses.some((x) => x.libre !== meses[0].libre), ultima = conTarjeta ? meses.findLastIndex((x) => x.tarjeta > 0) : -1;
+  const conDeudas = p.meses.some((x) => x.deudas > 0), conTarjeta = bd.usaTarjeta(d), meses = p.meses, c = (n) => h`<td class="dinero">${pesos(n)}</td>`;
+  const cambia = meses.some((x) => Math.abs(x.libre - meses[0].libre) > 1), ultima = conTarjeta ? meses.findLastIndex((x) => x.tarjeta > 0) : -1;
   const nota = (x, i) => [i === ultima && i < meses.length - 1 && p.fin && `Última cuota de la tarjeta (se cobra el ${fecha(p.fin)})`,
     cambia && x === p.ajustado && (x.libre < 0 ? "El mes más apretado: no alcanza" : "El mes más apretado")].filter(Boolean).join(" · ");
   const filaMes = (x, i) => h`<li><a class="fila-mes${si(x.estimado, " estimado")}" href="${deMes(x.anio, x.mes)}"><span>${nombreMes(x.anio, x.mes)}${x.estimado && h`<small>estimado</small>`}</span>
     <strong class="${si(x.libre < 0, "negativo")}">${pesos(x.libre)}</strong>${reparto(x, conTarjeta)}${nota(x, i) && h`<small class="nota-mes">${nota(x, i)}</small>`}</a></li>`;
   const fila = (x) => h`<tr><td><a href="${deMes(x.anio, x.mes)}">${nombreMes(x.anio, x.mes)}</a>${x.estimado && h`<small>estimado</small>`}</td>
-    <td class="dinero"><strong class="${si(x.libre < 0, "negativo")}">${pesos(x.libre)}</strong></td>${c(x.ingresos)}${c(x.gastos)}${conTarjeta && c(x.tarjeta)}${c(x.ahorros)}</tr>`;
+    <td class="dinero"><strong class="${si(x.libre < 0, "negativo")}">${pesos(x.libre)}</strong></td>${c(x.ingresos)}${c(x.gastos)}${conTarjeta && c(x.tarjeta)}${conDeudas && c(x.deudas)}${c(x.ahorros)}</tr>`;
   const dato = (texto, valor, clase = "") => h`<div><small>${texto}</small><strong class="${clase}">${valor}</strong></div>`;
   return h`<header class="titulo"><h1>${medalla("proyeccion")}Próximos 12 meses</h1></header>
 <section class="franja">${conTarjeta && h`${dato("Terminas la tarjeta", p.fin ? fecha(p.fin) : "No debes nada")}${p.deuda > 0 && dato("Debes en la tarjeta", pesos(p.deuda))}`}
   ${cambia ? dato(`Mes más apretado: ${nombreMes(p.ajustado.anio, p.ajustado.mes)}`, pesos(p.ajustado.libre), si(p.ajustado.libre < 0, "negativo")) : dato("Libre cada mes", pesos(meses[0].libre), si(meses[0].libre < 0, "negativo"))}</section>
 <h2 class="aparte">Mes a mes</h2>
-<ul class="leyenda" aria-hidden="true"><li><i class="r-gastos"></i>Gastos</li>${conTarjeta && h`<li><i class="r-tarjeta"></i>Tarjeta</li>`}<li><i class="r-ahorros"></i>Ahorros</li><li><i class="r-libre"></i>Libre</li></ul>
+<ul class="leyenda" aria-hidden="true"><li><i class="r-gastos"></i>Gastos</li>${conTarjeta && h`<li><i class="r-tarjeta"></i>Tarjeta</li>`}${conDeudas && h`<li><i class="r-deudas"></i>Deudas</li>`}<li><i class="r-ahorros"></i>Ahorros</li><li><i class="r-libre"></i>Libre</li></ul>
 <ul class="meses-futuro">${meses.map(filaMes)}</ul>
 <details class="desplegable" id="d-detalle">${cabeza("estrella", "Detalle", "Todos los números de cada mes")}
-  <div class="ancha" tabindex="0" role="region" aria-label="Detalle por mes"><table><thead><tr><th>Mes</th><th class="dinero">Libre</th><th class="dinero">Ingresos</th><th class="dinero">Gastos</th>${conTarjeta && h`<th class="dinero">Tarjeta</th>`}<th class="dinero">Ahorros</th></tr></thead>
+  <div class="ancha" tabindex="0" role="region" aria-label="Detalle por mes"><table><thead><tr><th>Mes</th><th class="dinero">Libre</th><th class="dinero">Ingresos</th><th class="dinero">Gastos</th>${conTarjeta && h`<th class="dinero">Tarjeta</th>`}${conDeudas && h`<th class="dinero">Deudas</th>`}<th class="dinero">Ahorros</th></tr></thead>
   <tbody>${meses.map(fila)}</tbody></table></div></details>
 <p><small>Los meses estimados repiten los ingresos y gastos del último mes creado.</small></p>`;
 }
@@ -494,7 +579,7 @@ function ajustesFijos(d, hoy) {
   // al pasar de mensual a quincenal se propone la mitad; al revés, la suma
   const sueldo = ingresos.filter((c) => c.pago !== null).reduce((s, c) => s + (d.meses[hoy.slice(0, 7)]?.mov[c.id] ?? c.valor), 0);
   const propuesto = (tipo) => (tipo === bd.frecuencia(d.conf) ? null : sueldo ? miles(tipo === "quincenal" ? sueldo / 2 : sueldo) : "");
-  return h`<p><small>Lo que se repite cada mes. Si algo pasa una sola vez, agrégalo en <a href="#/mes">tu mes</a>.</small></p>
+  return h`<p><small>Lo que se repite cada mes. Si algo pasa una sola vez, agrégalo en <a href="#/mes">tu mes</a>. Si te prestaron plata y la pagas por meses, va en <a href="#/deudas">Deudas</a>.</small></p>
 <article class="fijos" id="salario"><details name="editar" id="dias-pago"><summary><span>¿Cada cuánto te pagan?<small>${diasDePago(d.conf)}</small></span><span class="accion">Cambiar</span></summary>
   <form id="form-salario" data-enviar="salario" autocomplete="off">${camposSalario(d.conf, hoy, propuesto)}<p><small>Si cambias entre mensual y quincenal, se aplica desde los próximos pagos, o desde el mes que elijas si ya pasó. Los meses anteriores no cambian.</small></p><button>Guardar</button></form></details></article>
 <div class="columnas">${grupoFijos(d, "ingreso", hoy, meses)}${grupoFijos(d, "gasto_fijo", hoy, meses)}</div>

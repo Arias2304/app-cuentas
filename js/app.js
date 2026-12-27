@@ -59,6 +59,12 @@ function vista() {
     const a = uno(d.ahorros);
     return ["ahorros", !a ? v.noExiste() : y === "editar" ? v.formAhorro(a) : v.detalleAhorro(d, hoy, a)];
   }
+  if (seccion === "deudas") { // comparte lugar en el menú con los ahorros
+    if (!x) return ["ahorros", v.deudas(d, hoy)];
+    if (x === "nueva") return ["ahorros", v.formDeuda(hoy)];
+    const a = uno(d.deudas);
+    return ["ahorros", !a ? v.noExiste() : y === "editar" ? v.formDeuda(hoy, a) : v.detalleDeuda(d, hoy, a)];
+  }
   if (seccion === "proyeccion") return ["proyeccion", v.proyeccion(d, bd.proyeccion(d, hoy))];
   if (seccion === "ajustes") return ["ajustes", v.ajustes(d, hoy, { instalar: !!avisoInstalar, instalada: instalada(), guia: GUIA, imagen: leerImagen(), parte: x })];
   const recordar = dias(d.ultimaCopia ?? d.creado) >= (d.ultimaCopia ? 30 : 3);
@@ -179,6 +185,9 @@ const CAMBIOS = { // al modificar un campo
   "valor-aporte": (e) => cambiar((c) => bd.ponerAporte(c, e.dataset.id, ...mesVisto(), leerPesos(e.value), hoy)),
   "valor-pagado": (e) => cambiar((c) => bd.valorPagado(c, e.dataset.id, Number(e.dataset.n), e.value)),
   "cambiar-aporte": (e) => cambiar((c) => bd.cambiarAporte(c, e.dataset.id, e.dataset.n, e.value)),
+  "pago-deuda": (e) => cambiar((c) => bd.marcarPagoDeuda(c, e.dataset.id, ...mesVisto(), e.checked, hoy)),
+  "valor-pago-deuda": (e) => cambiar((c) => bd.ponerPagoDeuda(c, e.dataset.id, ...mesVisto(), leerPesos(e.value), hoy)),
+  "cambiar-pago-deuda": (e) => cambiar((c) => bd.cambiarPagoDeuda(c, e.dataset.id, e.dataset.n, e.value)),
   tema: (e) => {
     if (d) cambiar((c) => { c.tema = e.value; }); else temaBienvenida = e.value;
     ponerTema(e.value);
@@ -229,6 +238,8 @@ const ENVIOS = { // al enviar un formulario
   compra: (f, form) => { ir(`#/tarjeta/${cambiar((c) => bd.guardarCompra(c, form.dataset.id, f))}`); celebrar("Compra guardada"); return false; },
   ahorro: (f, form) => { ir(`#/ahorros/${cambiar((c) => bd.guardarAhorro(c, form.dataset.id, f))}`); celebrar("Ahorro guardado"); return false; },
   aportar: (f, form) => { cambiar((c) => bd.aportar(c, form.dataset.id, f)); form.reset(); celebrar("Aporte registrado"); },
+  deuda: (f, form) => { ir(`#/deudas/${cambiar((c) => bd.guardarDeuda(c, form.dataset.id, f))}`); celebrar("Deuda guardada"); return false; },
+  "pagar-deuda": (f, form) => { cambiar((c) => bd.pagarDeuda(c, form.dataset.id, f)); form.reset(); celebrar("Pago registrado"); },
   salario: (f) => { cambiar((c) => bd.guardarSalario(c, f, hoy)); celebrar("Cambios guardados"); },
   fijo: (f, form) => {
     cambiar((c) => bd.guardarFijo(c, form.dataset.id, f));
@@ -273,6 +284,8 @@ const CLICS = { // al tocar un botón
   "borrar-compra": (e) => { cambiar((c) => bd.borrarCompra(c, e.dataset.id)); ir("#/tarjeta"); return false; },
   "borrar-ahorro": (e) => { cambiar((c) => bd.borrarAhorro(c, e.dataset.id)); ir("#/ahorros"); return false; },
   "quitar-aporte": (e) => cambiar((c) => bd.quitarAporte(c, e.dataset.id, e.dataset.n)),
+  "borrar-deuda": (e) => { cambiar((c) => bd.borrarDeuda(c, e.dataset.id)); ir("#/deudas"); return false; },
+  "quitar-pago-deuda": (e) => cambiar((c) => bd.quitarPagoDeuda(c, e.dataset.id, e.dataset.n)),
   "borrar-todo": () => { localStorage.removeItem(LLAVE); quitarImagen(); ponerImagen(); d = null; ir("#/"); return false; },
   copia: async () => {
     // .txt y no .json: Chrome en Android no deja compartir archivos .json
@@ -368,6 +381,14 @@ document.addEventListener("input", (ev) => {
   let n = 0;
   try { n = leerPesos(valor.value); } catch { /* aún no es un número */ }
   document.getElementById("simulacion-ahorro").innerHTML = String(v.simulacionAhorro(n, inicio.value, Number(meses.value)));
+});
+// Vista en vivo de la cuota de una deuda.
+document.addEventListener("input", (ev) => {
+  const form = ev.target.form;
+  if (form?.id !== "form-deuda") return;
+  let x = null;
+  try { x = bd.leerDeuda({ ...campos(form), nombre: "Deuda" }); } catch { /* faltan datos */ }
+  document.getElementById("simulacion-deuda").innerHTML = String(v.simulacionDeuda(x));
 });
 // Vista en vivo de la cuota. Si la persona toca "sin interés", deja de marcarse sola.
 document.addEventListener("input", (ev) => {

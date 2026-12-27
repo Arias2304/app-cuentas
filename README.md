@@ -1,6 +1,6 @@
 # Cuentas
 
-App gratis para saber cuánto te queda libre cada mes. Lleva tus ingresos, gastos, tarjeta de crédito a cuotas y ahorros.
+App gratis para saber cuánto te queda libre cada mes. Lleva tus ingresos, gastos, tarjeta de crédito a cuotas, ahorros y deudas.
 
 - Funciona en celular y computador, y sin internet una vez abierta.
 - Tus datos se guardan solo en tu dispositivo. No hay que crear cuenta.

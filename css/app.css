@@ -133,6 +133,7 @@ details { margin-top: 1.25rem; }
 .reparto.pasado { box-shadow: 0 0 0 2px var(--magenta-texto); }
 .r-gastos, .p-gastos i { background: var(--oro); }
 .r-tarjeta, .p-tarjeta i { background: var(--magenta); }
+.r-deudas, .p-deudas i { background: var(--lavanda); }
 .r-ahorros, .p-ahorros i { background: var(--esmeralda); }
 .p-ingresos i { box-shadow: inset 0 0 0 2px var(--marfil); }
 .partes { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .25rem; margin: .8rem -.6rem 0; }

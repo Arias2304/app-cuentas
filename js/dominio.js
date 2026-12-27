@@ -163,11 +163,42 @@ export const ahorrado = (a) => suma(a.aportes, (x) => x.valor);
 export const faltaAhorrar = (a) => Math.max(0, a.valor - ahorrado(a));
 export const avance = (a) => (a.valor <= 0 ? 0 : Math.min(1, ahorrado(a) / a.valor));
 
+// --- Deudas: plata prestada que se paga por meses ---------------------------
+export const finDeuda = (x) => { const [a, m] = partes(x.inicio); return sumarMeses(a, m, x.meses - 1); };
+export const pagadoDeuda = (x) => suma(x.pagos, (y) => y.valor);
+/** Plan mes a mes desde el del primer pago. Cada mes se suma el interés a lo que se debe y toca una cuota igual en los meses
+ *  que quedan: si se paga menos (o más), las siguientes se reajustan. `saldo` es lo que se debe hoy, sin intereses futuros. */
+function recorrerDeuda(x, hoy) {
+  const inicio = partes(x.inicio).slice(0, 2), actual = hoy.slice(0, 7), t = x.tasa, fin = clave(...finDeuda(x));
+  const pagosEn = (f) => suma(x.pagos.filter((y) => f(y.fecha.slice(0, 7))), (y) => y.valor);
+  let debe = Math.max(0, x.valor - pagosEn((k) => k < clave(...inicio))), saldo = debe; // `debe` supone que se pagan las cuotas que vienen
+  const meses = Array.from({ length: x.meses }, (_, i) => {
+    const [anio, mes] = sumarMeses(...inicio, i), k = clave(anio, mes), quedan = x.meses - i;
+    const planeado = t ? (debe * t) / (1 - (1 + t) ** -quedan) : debe / quedan;
+    const pagado = pagosEn((y) => y === k), cerrado = k < actual, valor = pagado || cerrado ? pagado : planeado;
+    debe = Math.max(0, debe * (1 + t) - valor);
+    if (pagado || cerrado) saldo = Math.max(0, saldo * (1 + t) - pagado);
+    return { anio, mes, planeado, pagado, cerrado, valor };
+  });
+  return { meses, saldo: Math.max(0, saldo - pagosEn((k) => k > fin)) };
+}
+export const planDeuda = (x, hoy) => recorrerDeuda(x, hoy).meses;
+export const saldoDeuda = (x, hoy) => recorrerDeuda(x, hoy).saldo;
+export const saldada = (x, hoy) => redondear(saldoDeuda(x, hoy)) === 0;
+/** Lo que falta por pagar con los intereses que vienen. Si se acabó el plazo, lo que se quedó debiendo. */
+export function faltaDeuda(x, hoy) {
+  const faltan = planDeuda(x, hoy).filter((y) => !y.cerrado && !y.pagado);
+  return saldada(x, hoy) ? 0 : faltan.length ? suma(faltan, (y) => y.planeado) : saldoDeuda(x, hoy);
+}
+export const deudaEnMes = (x, anio, mes, hoy) => planDeuda(x, hoy).find((y) => y.anio === anio && y.mes === mes) ?? null;
+export const proximoPago = (x, hoy) => (saldada(x, hoy) ? null : planDeuda(x, hoy).find((y) => !y.cerrado && !y.pagado && y.planeado > 0) ?? null);
+export const deudasDelMes = (deudas, anio, mes, hoy) => suma(deudas, (x) => deudaEnMes(x, anio, mes, hoy)?.valor ?? 0);
+
 // --- Mes y proyección --------------------------------------------------------
-export function resumenMes(anio, mes, ingresos, gastos, ahorros, compras, p, hoy) {
+export function resumenMes(anio, mes, ingresos, gastos, ahorros, compras, p, hoy, deudas = []) {
   const t = resumenTarjeta(...mesDeCobro(anio, mes, p), compras, p);
-  const r = { ingresos, gastos, ahorros: ahorrosDelMes(ahorros, anio, mes, hoy), tarjeta: t.aPagar };
-  return { ...r, libre: r.ingresos - r.gastos - r.ahorros - r.tarjeta };
+  const r = { ingresos, gastos, ahorros: ahorrosDelMes(ahorros, anio, mes, hoy), tarjeta: t.aPagar, deudas: deudasDelMes(deudas, anio, mes, hoy) };
+  return { ...r, libre: r.ingresos - r.gastos - r.ahorros - r.tarjeta - r.deudas };
 }
 
 /** El mismo mes sin lo que fue de una sola vez y con los cambios de valor que ya rijan.
@@ -184,13 +215,13 @@ function repetir(x, cambios, anio, mes, tipos) {
   return r;
 }
 /** `conTarjeta(anio, mes, detalleGastos)` dice cuánto de los gastos de ese mes va a la tarjeta: ya está en sus cuotas. */
-export function proyectar(anio, mes, cantidad, conocidos, porDefecto, ahorros, compras, p, hoy, cambios = {}, tipos = {}, conTarjeta = () => 0) {
+export function proyectar(anio, mes, cantidad, conocidos, porDefecto, ahorros, compras, p, hoy, cambios = {}, tipos = {}, conTarjeta = () => 0, deudas = []) {
   const previo = Object.keys(conocidos).filter((k) => k < clave(anio, mes)).sort().at(-1);
   let ultimo = previo ? conocidos[previo] : porDefecto;
   return Array.from({ length: cantidad }, (_, i) => {
     const [a, m] = sumarMeses(anio, mes, i), conocido = conocidos[clave(a, m)];
     ultimo = conocido ?? repetir(ultimo, cambios, a, m, tipos);
-    const r = resumenMes(a, m, ultimo.ingresos + ultimo.ingresosExtra, ultimo.gastos + ultimo.gastosExtra - conTarjeta(a, m, ultimo.detalleGastos), ahorros, compras, p, hoy);
+    const r = resumenMes(a, m, ultimo.ingresos + ultimo.ingresosExtra, ultimo.gastos + ultimo.gastosExtra - conTarjeta(a, m, ultimo.detalleGastos), ahorros, compras, p, hoy, deudas);
     return { anio: a, mes: m, ...r, estimado: !conocido, sinGastos: r.ingresos > 0 && r.gastos === 0 };
   });
 }

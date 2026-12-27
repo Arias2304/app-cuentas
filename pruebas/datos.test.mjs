@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as b from "../js/datos.js";
-import { deuda } from "../js/dominio.js";
+import * as dom from "../js/dominio.js";
 
 const HOY = "2026-12-06";
 const RESPUESTAS = { tema: "dulce", frecuencia: "mensual", "valor-mensual-0": "2.000.000", "dia-mensual-0": "30", "mes-mensual-0": "1", "anio-mensual-0": "2027", "g-casa": "450.000", "g-mercado": "",
@@ -30,7 +30,7 @@ test("compras, cuotas y pagos automáticos", () => {
   b.marcarCuota(d, n, 2, false);
   assert.equal(b.pagarAutomatico(d, "2026-12-30"), false);
   b.pagarAutomatico(d, "2026-12-31");
-  assert.equal(deuda(d.compras[0], d.conf), 600000); // el pago quitado no vuelve
+  assert.equal(dom.deuda(d.compras[0], d.conf), 600000); // el pago quitado no vuelve
   b.marcarCuota(d, n, 3, true);
   assert.throws(() => b.guardarCompra(d, n, { ...COMPRA, cuotas: "2" }), /cuota 3/);
   assert.throws(() => b.guardarCompra(d, null, { ...COMPRA, cuotas: "37" }), /cuotas/);
@@ -224,6 +224,45 @@ test("un gasto fijo con la tarjeta se descuenta cuando se paga la tarjeta", () =
   b.guardarFijo(d, 2, { nombre: "Casa", valor: "450.000", desde: "2027-01", medio: "libre" });
   assert.deepEqual(d.categorias[1].medios, []);
   assert.throws(() => b.guardarFijo(d, 2, { ...casa, desde: "2027-01", dia: "32" }), /1 a 31/);
+});
+
+test("deudas: la cuota se resta de cada mes y se reajusta con lo que se paga", () => {
+  const d = listo(), n = b.guardarDeuda(d, null, { nombre: "Tía", valor: "600.000", meses: "3", inicio: "2027-01-10", tasa: "" });
+  const libres = (hoy = HOY) => b.proyeccion(d, hoy).meses.slice(0, 5).map((x) => x.libre);
+  assert.deepEqual(libres(), [1550000, 1350000, 1350000, 1350000, 1550000]);
+  b.marcarPagoDeuda(d, n, 2027, 1, true, "2027-01-10");
+  assert.deepEqual(b.deuda(d, n).pagos.map((x) => [x.valor, x.fecha]), [[200000, "2027-01-10"]]);
+  b.ponerPagoDeuda(d, n, 2027, 1, 100000, "2027-01-12"); // pagó menos: sube en los dos que quedan
+  assert.deepEqual([b.panel(d, 2027, 1, "2027-01-12").deudas[0].pagado, b.panel(d, 2027, 2, "2027-01-12").resumen.deudas], [100000, 250000]);
+  assert.deepEqual([dom.saldoDeuda(b.deuda(d, n), "2027-01-12"), dom.faltaDeuda(b.deuda(d, n), "2027-01-12")], [500000, 500000]);
+  assert.equal(dom.faltaDeuda(b.deuda(d, n), "2027-05-01"), 500000); // se acabó el plazo
+  assert.deepEqual(b.leerCopia(JSON.stringify(d)), d);
+  b.pagarDeuda(d, n, { valor: "500.000", fecha: "2027-05-02" });
+  assert.equal(dom.saldada(b.deuda(d, n), "2027-05-02"), true);
+  b.quitarPagoDeuda(d, n, b.deuda(d, n).pagos[1].id);
+  b.marcarPagoDeuda(d, n, 2027, 1, false, "2027-01-12");
+  assert.equal(b.deuda(d, n).pagos.length, 0);
+  for (const malo of [{ meses: "0" }, { valor: "" }, { inicio: "" }, { nombre: " " }, { tasa: "mucho" }])
+    assert.throws(() => b.guardarDeuda(d, n, { nombre: "Tía", valor: "1", meses: "1", inicio: "2027-01-10", ...malo }));
+  b.borrarDeuda(d, n);
+  assert.deepEqual(libres(), [1550000, 1550000, 1550000, 1550000, 1550000]);
+});
+
+test("deudas con interés: cuota fija, y pagando todas las cuotas queda en cero", () => {
+  const d = listo(), n = b.guardarDeuda(d, null, { nombre: "Banco", valor: "1.000.000", meses: "12", inicio: "2027-01-31", tasa: "2" }), x = b.deuda(d, n);
+  const cuota = 1000000 * 0.02 / (1 - 1.02 ** -12);
+  for (const m of dom.planDeuda(x, HOY)) assert.ok(Math.abs(m.planeado - cuota) < 0.01);
+  assert.equal(dom.saldoDeuda(x, HOY), 1000000); // saldarla hoy no paga los intereses que vienen
+  for (let m = 1; m <= 12; m++) b.marcarPagoDeuda(d, n, 2027, m, true, `2027-${String(m).padStart(2, "0")}-28`);
+  assert.equal(dom.saldada(x, "2027-12-28"), true);
+  assert.equal(dom.faltaDeuda(x, "2027-12-28"), 0);
+});
+
+test("las copias de la versión 6 quedan sin deudas", () => {
+  const d = listo(), vieja = structuredClone(d);
+  vieja.version = 6;
+  delete vieja.deudas;
+  assert.deepEqual(b.leerCopia(JSON.stringify(vieja)), d);
 });
 
 test("las copias de la versión 5 quedan con los gastos fijos en dinero libre", () => {
