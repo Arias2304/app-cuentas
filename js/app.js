@@ -35,6 +35,8 @@ function mesVisto() {
   const [s, a, m] = ruta(), [anio, mes] = [Number(a), Number(m)];
   return s === "mes" && anio >= 2000 && anio <= 2100 && mes >= 1 && mes <= 12 ? [anio, mes] : partes(hoy).slice(0, 2);
 }
+const esMesActual = () => mesVisto().join() === partes(hoy).slice(0, 2).join();
+const enInicio = () => ["mes", undefined].includes(ruta()[0]);
 const instalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 let avisoInstalar = null;
 const GUIA = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1)
@@ -46,7 +48,7 @@ function vista() {
   if (!d) return ["", v.bienvenida(bd.nuevo(hoy).conf, temaBienvenida, hoy)];
   const [seccion = "inicio", x, y] = ruta();
   const uno = (lista) => lista.find((c) => c.id === Number(x));
-  if (seccion === "mes") return ["mes", v.mes(d, hoy, ...mesVisto(), verParte)];
+  if (seccion === "calendario") return ["calendario", v.calendario(d, hoy, verDias)];
   if (seccion === "tarjeta") {
     if (!x || x === "ver") return ["tarjeta", v.tarjeta(d, hoy, verTarjeta)];
     if (x === "nueva") return ["tarjeta", v.formCompra(d, hoy)];
@@ -68,23 +70,25 @@ function vista() {
   if (seccion === "proyeccion") return ["proyeccion", v.proyeccion(d, hoy, verFuturo)];
   if (seccion === "ajustes") return ["ajustes", v.ajustes(d, hoy, { instalar: !!avisoInstalar, instalada: instalada(), guia: GUIA, imagen: leerImagen(), parte: x })];
   const recordar = dias(d.ultimaCopia ?? d.creado) >= (d.ultimaCopia ? 30 : 3);
-  return ["inicio", v.inicio(d, hoy, { recordar, instalar: !instalada() && !recordar && innerWidth < 800, dias: verDias, diaReloj })];
+  const [anio, m] = mesVisto(), avisos = esMesActual() ? { recordar, instalar: !instalada() && !recordar && innerWidth < 800 } : {};
+  return ["inicio", v.inicio(d, hoy, anio, m, { cara: verCara, parte: verParte, diaReloj, ...avisos })];
 }
 
 let verTarjeta = { paso: 0, elegida: null }; // el control de los meses y la compra que se está viendo en Tarjeta
 let verPlan = { elegido: null, paso: null }; // el frasco que se está viendo en Planes y el valor que se prueba
 const SIN_PRUEBA = { elegido: 0, valor: 0, cuotas: 6, sinInteres: false };
 let verFuturo = SIN_PRUEBA; // el mes que se está viendo en las montañas y la compra que se prueba
-let verParte = "libre"; // la parte del círculo de Mes que se está viendo; se conserva al cambiar de mes
+let verParte = "libre"; // la parte del círculo de Inicio que se está viendo; se conserva al cambiar de mes
+let verCara = "plata"; // la cara del círculo de Inicio: "plata" o "dias"
 
-// --- Inicio: calendario y gráfica que se deslizan ----------------------------
+// --- Calendario y gráfica que se deslizan ----------------------------
 let verDias = { dia: null, n: 31, desde: null, visto: 0 }; // el día tocado y los días de la gráfica (null = según hoy) y a cuántos meses de hoy
-let diaReloj = null; // el día elegido en el reloj; null = hoy
+let diaReloj = null; // el día elegido en el reloj; null = hoy o, en otro mes, ninguno
 const volverAHoy = () => { verDias = { ...verDias, dia: null, desde: null, visto: 0 }; diaReloj = null; };
 /** Marca la cara que se está viendo y deja el alto justo para ella, porque la tabla suele ser más larga que el calendario. */
 function ajustarCaras() {
   const caras = document.getElementById("caras");
-  if (!caras?.clientWidth) return; // cerrado: al abrirse cambia de tamaño y se vuelve a llamar
+  if (!caras?.clientWidth) return;
   const cara = caras.children[Math.round(caras.scrollLeft / (caras.clientWidth))] ?? caras.children[0];
   caras.style.height = `${cara.offsetHeight}px`;
   principal.querySelectorAll("[data-clic=cara]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.id === cara.id)));
@@ -147,12 +151,12 @@ document.addEventListener("toggle", (e) => {
 
 function navegar() {
   volverAHoy();
-  if (ruta()[0] !== "mes") verParte = "libre";
+  if (!enInicio()) { verParte = "libre"; verCara = "plata"; }
   if (!["ahorros", "deudas"].includes(ruta()[0])) verPlan = { elegido: null, paso: null };
   if (ruta()[0] !== "proyeccion") verFuturo = SIN_PRUEBA;
   if (ruta()[0] !== "tarjeta") verTarjeta = { paso: 0, elegida: null };
   if (ruta()[0] === "anotar") { // acceso directo desde el ícono de la app
-    history.replaceState(null, "", "#/mes");
+    history.replaceState(null, "", "#/");
     pintar();
     if (d) abrirHoja(hoy);
     return;
@@ -252,7 +256,7 @@ const ENVIOS = { // al enviar un formulario
     guardar(nueva);
     danado = false;
     navigator.storage?.persist?.();
-    ir("#/mes");
+    ir("#/");
     return false;
   },
   anotar: (f, form) => {
@@ -309,7 +313,22 @@ const CLICS = { // al tocar un botón
     celebrar(deuda ? "Pago registrado" : "Aporte registrado");
   },
   "ver-compra": (e) => { verTarjeta = { ...verTarjeta, elegida: Number(e.dataset.id) }; },
-  "parte-mes": (e) => { verParte = e.dataset.parte; },
+  "parte-mes": (e) => { // si la lista queda fuera de la pantalla, sube la página para que se vea
+    verParte = e.dataset.parte;
+    pintar(false);
+    if (verParte !== "libre" && document.getElementById("detalle-mes").getBoundingClientRect().top > innerHeight * 0.7)
+      document.getElementById("resumen").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    return false;
+  },
+  "cara-inicio": (e) => { verCara = e.dataset.cara; diaReloj = null; },
+  "ir-parte": (e) => { // abre la lista de un pago en el mes al que pertenece
+    verCara = "plata";
+    verParte = e.dataset.parte;
+    if (e.dataset.ruta !== `#/mes/${mesVisto().join("/")}`) { ir(e.dataset.ruta); return false; }
+    pintar(false);
+    document.getElementById("resumen").scrollIntoView({ block: "start" });
+    return false;
+  },
   abrir: (e) => { // abre una sección plegable y la deja a la vista
     const x = document.getElementById(e.dataset.id);
     if (!x) return false;
@@ -398,7 +417,7 @@ document.addEventListener("input", (ev) => {
 });
 // El reloj del inicio: se toca un día o se arrastra el dedo por el borde. El centro no cuenta, para poder bajar la página desde ahí.
 function verReloj(dia) {
-  const nuevo = dia === Number(hoy.slice(8)) ? null : dia;
+  const nuevo = !dia || (esMesActual() && dia === Number(hoy.slice(8))) ? null : dia;
   if (nuevo === diaReloj) return;
   diaReloj = nuevo;
   pintar(false);

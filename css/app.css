@@ -117,7 +117,9 @@ details { margin-top: 1.25rem; }
 .selector h1 { margin: 0; font-size: 1.35rem; text-align: center; }
 .selector .flecha { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; }
 .selector .flecha svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.selector .ir-hoy { grid-column: 1 / -1; justify-self: center; font-size: .9rem; }
+.selector > div { min-width: 0; text-align: center; line-height: 1.35; }
+.selector small { color: var(--lavanda); }
+.selector div a { font-size: .9rem; }
 
 /* Tarjeta con una cifra grande */
 .balance-mes { position: relative; margin: 0 0 1.1rem; padding: 1.25rem 1.4rem 1.1rem; background: var(--violeta); border: 1px solid var(--pico-card-border-color); border-radius: 1.5rem; box-shadow: var(--pico-card-box-shadow); }
@@ -581,10 +583,6 @@ h3.dia { margin: .9rem 0 .3rem; font-size: .85rem; color: var(--lavanda); text-t
 }
 
 /* Inicio: la tarjeta Hoy */
-.tarjeta-hoy { margin: 1.1rem 0 0; }
-.tarjeta-hoy > p { margin: 0 0 .75rem; color: var(--lavanda); }
-.tarjeta-hoy .cats { margin: 0; }
-.tarjeta-hoy .cats .otra { background: none; color: var(--oro); border-color: var(--oro-viejo); }
 
 /* ---- Mascotas: Gatos, Pincher y La manada, dibujados a partir de las fotos de la casa ---- */
 [data-tema^=mascotas] { --titulos: "Arial Rounded MT Bold", ui-rounded, "Varela Round", Nunito, "Trebuchet MS", system-ui, sans-serif; }
@@ -693,14 +691,6 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .rango .volver { width: auto; margin: 0; padding: .15rem .5rem; border: 0; background: none; box-shadow: none; color: var(--oro); font-size: .9rem; text-decoration: underline; }
 
 /* Inicio: el reloj del mes y lo que sigue */
-.titulo-inicio { margin: 0; text-align: center; }
-.titulo-inicio h1 { margin: 0; font-size: 1.5rem; }
-.titulo-inicio p { margin: 0; color: var(--lavanda); }
-.del-inicio { margin-top: 1.1rem; }
-.del-inicio > article, .del-inicio > .tarjeta-hoy { margin: 0; }
-.del-inicio + .por-dias { margin-top: 1.1rem; }
-.lo-que-sigue > header { margin: 0 0 .6rem; padding: 0; border: 0; background: none; }
-.lo-que-sigue h2 { margin: 0; font-size: 1.05rem; }
 .reloj { position: relative; user-select: none; -webkit-user-select: none; width: min(20rem, 100%); aspect-ratio: 1; margin: 0 auto; }
 .reloj svg { display: block; width: 100%; height: 100%; }
 .reloj path { fill: none; stroke-width: 15; stroke: var(--violeta-claro); transition: stroke-width .15s; }
@@ -711,23 +701,26 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .reloj svg circle.hecho { fill: var(--c); }
 .reloj .zona.zona { stroke: transparent; stroke-width: 56; pointer-events: stroke; touch-action: none; cursor: pointer; }
 .centro-reloj { position: absolute; inset: 20%; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
-.centro-reloj img { width: 40%; aspect-ratio: 1; margin-bottom: .3rem; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 2px var(--oro-viejo); }
-[data-tema^=dulce] .centro-reloj img { background: var(--cielo); }
-html[data-imagen] main .centro-reloj img[src] { content: var(--mi-imagen); object-position: center var(--mi-lado); }
+:is(.centro-reloj, .centro-circulo) img { width: 36%; aspect-ratio: 1; margin-bottom: .2rem; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 2px var(--oro-viejo); }
+[data-tema^=dulce] :is(.centro-reloj, .centro-circulo) img { background: var(--cielo); }
+html[data-imagen] main :is(.centro-reloj, .centro-circulo) img[src] { content: var(--mi-imagen); object-position: center var(--mi-lado); }
 .centro-reloj small { color: var(--lavanda); font-size: .85rem; }
 .centro-reloj strong { font-size: 1.5rem; white-space: nowrap; }
 .centro-reloj strong.texto { font-size: 1.1rem; }
-.centro-reloj strong.pasado, .centro-reloj .tarde { color: var(--magenta-texto); }
+.centro-reloj strong.pasado, .centro-circulo.positivo strong.pasado, .centro-reloj .tarde { color: var(--magenta-texto); }
 .del-reloj { margin: 0 0 .75rem; }
-.tambien { text-align: center; }
-.tarjeta-hoy .por-dia { margin-bottom: .9rem; }
-.tarjeta-hoy .cats { justify-content: center; }
+.tambien { margin: .6rem 0 0; color: var(--lavanda); text-align: center; }
+#resumen .por-dia { margin-bottom: .9rem; }
+.anotar-rapido { justify-content: center; margin: .9rem 0 0; padding-top: .9rem; border-top: 1px solid var(--linea); }
+.cats.anotar-rapido button { padding: .5rem .7rem; font-size: .88rem; white-space: nowrap; }
+@media (max-width: 480px) { .cats.anotar-rapido { gap: .35rem; margin-inline: -.5rem; } }
+.nota + .del-mes { margin-top: 1.1rem; }
 @media (prefers-reduced-motion: reduce) { .reloj path { transition: none; } }
-.proximos { margin: .6rem 0 0; padding: 0; }
+.proximos { margin: 0; padding: 0; }
 .proximos li { margin: 0; list-style: none; border-top: 1px solid var(--linea); }
-.proximos a { display: flex; align-items: center; gap: .7rem; padding: .6rem .25rem; color: inherit; text-decoration: none; }
-.proximos a:hover { background: var(--violeta-claro); }
-.proximos a:focus-visible { outline: 2px solid var(--oro); outline-offset: -2px; }
+.proximos button { display: flex; align-items: center; gap: .7rem; width: 100%; margin: 0; padding: .6rem .25rem; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; text-align: left; }
+.proximos button:hover { background: var(--violeta-claro); }
+.proximos button:focus-visible { outline: 2px solid var(--oro); outline-offset: -2px; }
 .proximos span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
 .proximos small { display: block; color: var(--lavanda); }
 .proximos .tarde { color: var(--magenta-texto); }

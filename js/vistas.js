@@ -19,12 +19,12 @@ const AVISO = h`<p id="aviso" class="aviso" role="alert"></p>`;
 
 // --- Menú --------------------------------------------------------------------
 const ICONOS = {
-  inicio: "M4 11 12 4l8 7v9h-5v-6H9v6H4z", mes: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5", tarjeta: "M3 6h18v12H3zM3 10h18M7 15h4",
+  inicio: "M4 11 12 4l8 7v9h-5v-6H9v6H4z", calendario: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5", tarjeta: "M3 6h18v12H3zM3 10h18M7 15h4",
   ahorros: "M12 3l2.6 5.9 6.4.6-4.8 4.2 1.4 6.3L12 16.7 6.4 20l1.4-6.3L3 9.5l6.4-.6z", proyeccion: "M4 4v16h16M8 15l4-5 3 3 5-7",
   ajustes: "M4 7h9M17 7h3M4 17h3M11 17h9M13 4v6M7 14v6",
 };
 export function menu(d, seccion) {
-  const enlaces = [["inicio", "Inicio", "#/"], ["mes", "Mes", "#/mes"], bd.usaTarjeta(d) && ["tarjeta", "Tarjeta", "#/tarjeta"],
+  const enlaces = [["inicio", "Inicio", "#/"], ["calendario", "Calendario", "#/calendario"], bd.usaTarjeta(d) && ["tarjeta", "Tarjeta", "#/tarjeta"],
     ["ahorros", "Planes", "#/ahorros"], ["proyeccion", "Futuro", "#/proyeccion"], ["ajustes", "Ajustes", "#/ajustes"]].filter(Boolean);
   return h`<a class="marca" href="#/">Cuentas</a>${enlaces.map(([k, t, u]) => h`<a class="enlace" href="${u}"${si(k === seccion, h` aria-current="page"`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONOS[k]}"/></svg><span>${t}</span></a>`)}`;
 }
@@ -92,7 +92,6 @@ export function bienvenida(conf, tema, hoy) {
 <p class="centro"><label class="archivo enlace-archivo">Ya tengo una copia: recuperarla<input type="file" data-cambio="restaurar" accept=".json,.txt,application/json,text/plain"></label></p>`;
 }
 
-// --- Inicio ------------------------------------------------------------------
 // --- Inicio: lo de hoy --------------------------------------------------------
 /** Las categorías de gasto que más se usan (sin «otro»), para anotar con un toque. */
 function masUsadas(d) {
@@ -102,7 +101,7 @@ function masUsadas(d) {
   return [...new Set([...orden, "comida", "transporte", "mercado"])].slice(0, 3);
 }
 
-// --- Inicio: el mes por días ---------------------------------------------------
+// --- Calendario y gráfica ---------------------------------------------------
 const CLASES = { ingreso: "Ingresos", gasto: "Gastos", tarjeta: "Tarjeta", deuda: "Deudas", ahorro: "Ahorros" };
 export const DIAS_GRAFICA = [7, 15, 31];
 /** Los días que muestra la gráfica: `n` desde `desde` o, si no se ha movido, los que rodean a hoy. Nunca se sale del mes. */
@@ -117,7 +116,7 @@ function filaDia(x, hoy, elegido) { // sin `elegido` no se pone el día: ya est�
   return h`<tr class="${si(x.info, "info")}${si(diaDe(x) === elegido, " elegido")}">${elegido && h`<td class="num">${diaDe(x)}</td>`}<td>${punto(x)}${x.nombre}${notas && h`<small>${notas}</small>`}</td><td class="dinero">${x.clase === "ingreso" ? `+ ${pesos(x.valor)}` : pesos(x.valor)}</td></tr>`;
 }
 /** Dos caras que se deslizan: el calendario del mes y la misma información en barras por día, con su tabla. */
-function porDias(d, hoy, { dia = null, n = 31, desde = null, visto = 0 } = {}) {
+export function calendario(d, hoy, { dia = null, n = 31, desde = null, visto = 0 } = {}) {
   const actual = dom.partes(hoy).slice(0, 2), c = bd.calendario(d, hoy, dom.sumarMeses(...actual, visto)), mes = MESES[c.mes - 1];
   const hoyEs = visto ? Infinity : Number(hoy.slice(8)), elegido = Math.min(dia ?? (visto ? diaDe(c.dias.find((x) => !x.info) ?? { fecha: hoy.slice(0, 8) + "01" }) : hoyEs), c.cantidad); // otro mes no tiene hoy
   const todos = Array.from({ length: c.cantidad }, (_, i) => i + 1), del = (k) => c.dias.filter((x) => diaDe(x) === k);
@@ -133,7 +132,7 @@ function porDias(d, hoy, { dia = null, n = 31, desde = null, visto = 0 } = {}) {
   const cuantos = (x) => (x.length === 1 ? "1 movimiento" : x.length ? `${x.length} movimientos` : "sin movimientos");
   const delDia = (cara) => h`<details class="plegable del-dia" id="dia-${cara}"><summary>${elegido} de ${mes}${si(elegido === hoyEs, ", hoy")}<small>${cuantos(suyos)}</small></summary>
     ${suyos.length ? h`<table class="por-dia"><tbody>${suyos.map((x) => filaDia(x, hoy))}</tbody></table>` : h`<p><small>No hay nada este día.</small></p>`}</details>`;
-  const calendario = h`<div class="cara" id="cara-calendario"><div class="calendario"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>${Array.from({ length: vacios }, () => h`<b></b>`)}${todos.map(casilla)}</div>
+  const cuadros = h`<div class="cara" id="cara-calendario"><div class="calendario"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>${Array.from({ length: vacios }, () => h`<b></b>`)}${todos.map(casilla)}</div>
   ${leyenda}<p class="ayuda"><small>Punto lleno: ya pasó. Vacío: falta.</small></p>
   ${delDia("calendario")}
   ${c.sinDia.length > 0 && h`<details class="plegable" id="sin-fecha"><summary>Sin día este mes<small>${c.sinDia.length}</small></summary>
@@ -165,9 +164,9 @@ function porDias(d, hoy, { dia = null, n = 31, desde = null, visto = 0 } = {}) {
   ${vistos.length ? h`<details class="plegable" id="todos-los-dias"><summary>Todo, del ${primero} al ${ultimo}<small>${cuantos(vistos)}</small></summary><table class="por-dia"><thead><tr><th class="num">Día</th><th>Qué</th><th class="dinero">Valor</th></tr></thead><tbody>${vistos.map((x) => filaDia(x, hoy, elegido))}</tbody></table>${vistos.some((x) => x.info) && h`<p><small>Las compras con la tarjeta no se suman: la plata sale el día que pagas la tarjeta.</small></p>`}</details>` : h`<p class="sin-datos">No hay nada en estos días.</p>`}</div>`;
   const meses = bd.mesesParaElegir(d, hoy), [k, primerMes, ultimoMes] = [[c.anio, c.mes], meses[0], meses.at(-1)].map((x) => dom.clave(...x));
   const selector = h`<div class="rango cual-mes">${mover("atras", visto - 1, "Mes anterior", k > primerMes, "mover-mes")}<span><strong>${nombreMes(c.anio, c.mes)}</strong>${visto !== 0 && h`<button type="button" class="volver" data-clic="mover-mes" data-n="0">Volver a hoy</button>`}${visto > 0 && c.estimado && h`<small>estimado con tus valores de ahora</small>`}</span>${mover("adelante", visto + 1, "Mes siguiente", k < ultimoMes, "mover-mes")}</div>`;
-  return h`<details class="desplegable por-dias" id="mes-por-dias">${cabeza("destello", "Calendario y gráfica", "Tu mes, día por día")}<div class="cual-cara"><button type="button" data-clic="cara" data-id="cara-calendario" aria-pressed="true">Calendario</button><button type="button" data-clic="cara" data-id="cara-grafica" aria-pressed="false">Gráfica</button></div>
+  return h`<header class="titulo"><h1>Calendario</h1></header>${AVISO}<section class="por-dias balance-mes"><div class="cual-cara"><button type="button" data-clic="cara" data-id="cara-calendario" aria-pressed="true">Calendario</button><button type="button" data-clic="cara" data-id="cara-grafica" aria-pressed="false">Gráfica</button></div>
   ${selector}
-  <div class="caras" id="caras">${calendario}${grafica}</div></details>`;
+  <div class="caras" id="caras">${cuadros}${grafica}</div></section>`;
 }
 
 /** «hoy», «mañana», «en 3 días»… */
@@ -180,9 +179,11 @@ export function diaEnReloj(x, y, cantidad) {
   const vuelta = 2 * Math.PI;
   return Math.min(cantidad, Math.floor((Math.atan2(x, -y) + vuelta) % vuelta / vuelta * cantidad) + 1);
 }
-/** El mes como un reloj: un pedazo por día y, afuera, un punto por cada clase de movimiento. `centro` es lo de hoy; con otro día elegido se ve el suyo. */
+/** El mes como un reloj: un pedazo por día y, afuera, un punto por cada clase de movimiento. `centro` es lo de hoy; con otro día elegido se ve el suyo.
+ *  Un mes que no es el actual no tiene hoy: sin día elegido, `centro` habla de todo el mes. */
 function reloj(c, hoy, dia, centro) {
-  const hoyEs = Number(hoy.slice(8)), elegido = Math.min(dia ?? hoyEs, c.cantidad), paso = 2 * Math.PI / c.cantidad;
+  const k = dom.clave(c.anio, c.mes), actual = hoy.startsWith(k), hoyEs = actual ? Number(hoy.slice(8)) : k < hoy ? Infinity : 0, base = actual ? hoyEs : 0;
+  const elegido = Math.min(dia ?? base, c.cantidad), paso = 2 * Math.PI / c.cantidad;
   const todos = Array.from({ length: c.cantidad }, (_, i) => i + 1), del = (k) => c.dias.filter((x) => diaDe(x) === k), suyos = del(elegido);
   const pedazo = (k) => h`<path class="${si(k < hoyEs, "pasado", si(k === hoyEs, "hoy", "falta"))}${si(k === elegido, " elegido")}" d="M${enReloj(RADIO, (k - 1) * paso + 0.02)}A${RADIO} ${RADIO} 0 0 1 ${enReloj(RADIO, k * paso - 0.02)}"/>`;
   const puntos = (k) => Object.keys(CLASES).map((q) => del(k).filter((x) => x.clase === q)).filter((x) => x.length).slice(0, 3).map((x, i) => {
@@ -192,35 +193,57 @@ function reloj(c, hoy, dia, centro) {
   const uno = suyos.length === 1 && suyos[0], nombre = `${DIAS[new Date(Date.UTC(c.anio, c.mes - 1, elegido)).getUTCDay()]} ${elegido}`;
   const otro = (k, lado, texto) => h`<button type="button" class="outline secondary flecha" data-clic="dia-reloj" data-n="${k}" aria-label="${texto}"${si(k < 1 || k > c.cantidad, h` disabled`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${CHEVRON[lado]}"/></svg></button>`;
   return h`<div class="reloj" id="reloj" data-cantidad="${c.cantidad}"><svg viewBox="0 0 290 290" aria-hidden="true">${todos.map(pedazo)}${todos.map(puntos)}<circle class="zona" cx="${CENTRO}" cy="${CENTRO}" r="112"/></svg>
-    <div class="centro-reloj" aria-live="polite">${elegido === hoyEs ? centro : h`<small>${nombre}</small>${uno ? h`<strong>${uno.clase === "ingreso" ? `+ ${pesos(uno.valor)}` : pesos(uno.valor)}</strong><small>${uno.nombre}</small>${!uno.hecho && uno.fecha < hoy && h`<small class="tarde">sin marcar</small>`}${uno.info && h`<small>compra con la tarjeta</small>`}`
+    <div class="centro-reloj" aria-live="polite">${elegido === base ? centro : h`<small>${nombre}</small>${uno ? h`<strong>${uno.clase === "ingreso" ? `+ ${pesos(uno.valor)}` : pesos(uno.valor)}</strong><small>${uno.nombre}</small>${!uno.hecho && uno.fecha < hoy && h`<small class="tarde">sin marcar</small>`}${uno.info && h`<small>compra con la tarjeta</small>`}`
     : h`<strong class="texto">${suyos.length ? `${suyos.length} movimientos` : "Nada este día"}</strong>`}`}</div></div>
-  <div class="rango del-reloj">${otro(elegido - 1, "atras", "Día anterior")}<span>${elegido === hoyEs ? h`<small>Toca un día o arrastra el dedo</small>` : h`<button type="button" class="volver" data-clic="dia-reloj" data-n="${hoyEs}">Volver a hoy</button>`}</span>${otro(elegido + 1, "adelante", "Día siguiente")}</div>
-  ${elegido !== hoyEs && suyos.length > 1 && h`<table class="por-dia"><tbody>${suyos.map((x) => filaDia(x, hoy))}</tbody></table>`}`;
+  <div class="rango del-reloj">${otro(elegido - 1, "atras", "Día anterior")}<span>${elegido === base ? h`<small>Toca un día o arrastra el dedo</small>` : h`<button type="button" class="volver" data-clic="dia-reloj" data-n="${base}">${si(actual, "Volver a hoy", "Ver todo el mes")}</button>`}</span>${otro(elegido + 1, "adelante", "Día siguiente")}</div>
+  ${elegido !== base && suyos.length > 1 && h`<table class="por-dia"><tbody>${suyos.map((x) => filaDia(x, hoy))}</tbody></table>`}`;
 }
 
-export function inicio(d, hoy, { recordar, instalar, dias, diaReloj = null }) {
-  const [anio, mes] = dom.partes(hoy), p = bd.panel(d, anio, mes, hoy), conLaTarjeta = d.compras.filter((c) => c.fecha === hoy).reduce((s, c) => s + c.valor, 0);
-  const deHoy = Object.values(d.meses).flatMap((x) => x.extras).filter((x) => x.fecha === hoy), sumar = (tipo) => deHoy.filter((x) => x.tipo === tipo).reduce((s, x) => s + x.valor, 0);
-  const gastoHoy = sumar("gasto"), entroHoy = sumar("ingreso"), g = dom.gastoDeHoy(p.resumen.libre, gastoHoy, hoy), quedan = redondear(g.quedan), alcanza = p.existe && g.tope > 0;
+const PARTE_DE = { ingreso: "ingresos", gasto: "fijos", tarjeta: "tarjeta", deuda: "deudas", ahorro: "ahorros" };
+/** Los próximos pagos y la próxima plata que llega. Tocar uno abre su lista en el mes al que pertenece. */
+function loQueSigue(d, hoy) {
   const { pagos, ingreso } = bd.loQueSigue(d, hoy), siguen = [...pagos, ingreso].filter(Boolean).sort((a, b) => a.fecha.localeCompare(b.fecha));
-  const [titulo, valor, nota] = alcanza ? [quedan < 0 ? "Hoy te pasaste" : "Hoy puedes gastar", Math.abs(quedan), gastoHoy > 0 && `ya gastaste ${pesos(gastoHoy)}`] : ["Hoy gastaste", gastoHoy, p.existe && "no te queda dinero libre"];
-  const centro = h`<img src="img/panel.svg" alt=""><small>${titulo}</small><strong class="${si(alcanza && quedan < 0, "pasado")}">${pesos(valor)}</strong>${nota && h`<small>${nota}</small>`}`;
-  const tambien = [conLaTarjeta > 0 && `pagaste ${pesos(conLaTarjeta)} con la tarjeta`, entroHoy > 0 && `entraron ${pesos(entroHoy)}`].filter(Boolean).join(" y ");
-  return h`<header class="titulo-inicio"><h1>${nombreMes(anio, mes)}</h1><p>${g.dias === 1 ? "Es el último día del mes" : `Quedan ${g.dias} días del mes`}</p></header>
+  return siguen.length ? h`<ul class="proximos">${siguen.map((x) => h`<li><button type="button" data-clic="ir-parte" data-parte="${si(x.clase === "gasto" && !x.fijo, "dia", PARTE_DE[x.clase])}" data-ruta="${deMes(...(x.para ?? dom.partes(x.fecha).slice(0, 2)))}">${punto({ ...x, hecho: false })}<span>${x.nombre}<small class="${si(x.fecha < hoy, "tarde")}">${cuando(x.fecha, hoy)}${x.fecha > hoy && `, ${diaYMes(x.fecha)}`}</small></span><strong>${si(x.clase === "ingreso", "+ ")}${pesos(x.valor)}</strong></button></li>`)}</ul>`
+    : h`<p class="sin-datos">No tienes pagos con fecha en los próximos meses.</p>`;
+}
+/** Lo que va en el centro de los dos círculos del mes actual. `null` si no hay dinero libre para repartir. */
+function centroDeHoy(d, hoy, p, gastoHoy) {
+  const g = dom.gastoDeHoy(p.resumen.libre, gastoHoy, hoy), quedan = redondear(g.quedan);
+  if (!p.existe || g.tope <= 0 || redondear(p.resumen.libre) < 0) return null; // si al mes ya le falta plata, eso es lo que hay que ver
+  return h`<img src="img/panel.svg" alt=""><small>${quedan < 0 ? "Hoy te pasaste" : "Hoy puedes gastar"}</small><strong class="${si(quedan < 0, "pasado")}">${pesos(Math.abs(quedan))}</strong><small>${gastoHoy > 0 ? `ya gastaste ${pesos(gastoHoy)}` : `${pesos(p.resumen.libre)} en el mes`}</small>`;
+}
+
+/** Un mes con dos caras: en qué se va la plata (`circulo`) y qué pasa cada día (`reloj`). `parte` es la del círculo que se está viendo;
+ *  si ese mes no la tiene, se ve lo que queda libre. */
+export function inicio(d, hoy, anio, m, { cara = "plata", parte = "libre", diaReloj = null, recordar = false, instalar = false } = {}) {
+  const p = bd.panel(d, anio, m, hoy), titulo = nombreMes(anio, m), conTarjeta = bd.usaTarjeta(d), actual = hoy.slice(0, 7) === dom.clave(anio, m), porDia = cara === "dias";
+  const partes = partesDelMes(p, conTarjeta), vista = partes.find((x) => x.id === parte) ?? partes.find((x) => x.id === "libre"), quedan = dom.diasDelMes(anio, m) - dom.partes(hoy)[2] + 1;
+  const deHoy = Object.values(d.meses).flatMap((x) => x.extras).filter((x) => x.fecha === hoy), sumar = (tipo) => deHoy.filter((x) => x.tipo === tipo).reduce((s, x) => s + x.valor, 0);
+  const gastoHoy = sumar("gasto"), entroHoy = sumar("ingreso"), conLaTarjeta = d.compras.filter((x) => x.fecha === hoy).reduce((s, x) => s + x.valor, 0);
+  const tambien = actual && [conLaTarjeta > 0 && `pagaste ${pesos(conLaTarjeta)} con la tarjeta`, entroHoy > 0 && `entraron ${pesos(entroHoy)}`].filter(Boolean).join(" y ");
+  const deEsteDia = actual ? centroDeHoy(d, hoy, p, gastoHoy) : null, c = porDia && bd.calendario(d, hoy, [anio, m]), falta = redondear(p.resumen.libre) < 0;
+  const delMes = h`<small>${falta ? "Te faltan" : actual ? "Te quedan libres" : "Libre en el mes"}</small><strong class="${si(falta, "pasado")}">${pesos(Math.abs(p.resumen.libre))}</strong>${actual && gastoHoy > 0 && h`<small>hoy gastaste ${pesos(gastoHoy)}</small>`}`;
+  const cualCara = (id, texto) => h`<button type="button" data-clic="cara-inicio" data-cara="${id}" aria-pressed="${String((id === "dias") === porDia)}">${texto}</button>`;
+  const sigue = porDia || vista.id === "libre"; // con una parte elegida, su lista ocupa el lugar de «Lo que sigue»
+  const lista = () => {
+    if (!porDia) return DETALLE[vista.id](p, { d, hoy, anio, m, titulo, partes, conTarjeta, actual });
+    if (actual) return loQueSigue(d, hoy);
+    return c.dias.length ? h`<table class="por-dia"><tbody>${c.dias.map((x) => filaDia(x, hoy, diaReloj ?? 99))}</tbody></table>` : h`<p class="sin-datos">Este mes no tiene nada con fecha.</p>`;
+  };
+  return h`<header class="selector">${flecha("atras", deMes(...dom.sumarMeses(anio, m, -1)), "Mes anterior")}<div><h1>${titulo}</h1>${actual ? h`<small>${quedan === 1 ? "Es el último día del mes" : `Quedan ${quedan} días del mes`}</small>` : h`<a href="#/">Volver al mes actual</a>`}</div>${flecha("adelante", deMes(...dom.sumarMeses(anio, m, 1)), "Mes siguiente")}</header>
 ${AVISO}
-${!p.existe && h`<div class="nota"><p>Este mes todavía no está creado.</p><a role="button" href="#/mes">Empezar ${nombreMes(anio, mes)}</a></div>`}
+${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos ni gastos.</p><button data-clic="crear-mes">Crear mes copiando el anterior</button></article>`}
 ${instalar && h`<div class="nota"><p>Instala la app para abrirla desde tu pantalla de inicio y usarla sin internet.</p><a role="button" class="outline" href="#/ajustes/instalar">Instalar</a></div>`}
 ${recordar && h`<div class="nota"><p>${d.ultimaCopia ? `Tu última copia es del ${fecha(d.ultimaCopia)}.` : "Aún no tienes una copia de tus cuentas."} Si pierdes este dispositivo, se pierden con él.</p><button class="outline" data-clic="copia">Guardar copia</button></div>`}
-<div class="columnas del-inicio"><article class="tarjeta-hoy">${reloj(bd.calendario(d, hoy), hoy, diaReloj, centro)}
-  ${tambien && h`<p class="tambien"><small>Hoy también ${tambien}.</small></p>`}
-  <div class="cats">${masUsadas(d).map((c) => h`<button type="button" data-clic="anotar" data-cat="${c}">${bd.CATEGORIAS_DIA.gasto[c]}</button>`)}<button type="button" class="otra" data-clic="anotar">+ Otro</button></div></article>
-<article class="lo-que-sigue"><header><h2>Lo que sigue</h2></header>
-  ${siguen.length ? h`<ul class="proximos">${siguen.map((x) => h`<li><a href="${deMes(...(x.para ?? dom.partes(x.fecha).slice(0, 2)))}">${punto({ ...x, hecho: false })}<span>${x.nombre}<small class="${si(x.fecha < hoy, "tarde")}">${cuando(x.fecha, hoy)}${x.fecha > hoy && `, ${diaYMes(x.fecha)}`}</small></span><strong>${si(x.clase === "ingreso", "+ ")}${pesos(x.valor)}</strong></a></li>`)}</ul>`
-    : h`<p class="sin-datos">No tienes pagos con fecha en los próximos meses.</p>`}</article></div>
-${porDias(d, hoy, dias)}`;
+<div class="columnas del-mes"><section id="resumen" class="balance-mes"><div class="cual-cara">${cualCara("plata", "En qué se va")}${cualCara("dias", "Por días")}</div>
+  <div id="cara-${si(porDia, "dias", "plata")}">${porDia ? reloj(c, hoy, diaReloj, deEsteDia ?? delMes) : circulo(partes, vista, p.resumen, deEsteDia)}</div>
+  ${actual && h`<div class="cats anotar-rapido">${masUsadas(d).map((x) => h`<button type="button" data-clic="anotar" data-cat="${x}">+ ${bd.CATEGORIAS_DIA.gasto[x]}</button>`)}</div>`}
+  ${tambien && h`<p class="tambien"><small>Hoy también ${tambien}.</small></p>`}</section>
+<section id="detalle-mes" class="balance-mes" aria-live="polite"><header>${sigue ? h`<h2>${actual ? "Lo que sigue" : porDia ? "Día por día" : "Tu mes"}</h2>` : h`${emblema(vista.icono)}<h2>${vista.nombre}</h2>${vista.detalle && h`<small>${vista.detalle}</small>`}`}</header>
+<div id="parte-${porDia ? "dias" : vista.id}">${lista()}</div></section></div>
+<button class="fab" data-clic="anotar" data-fecha="${fechaParaAnotar(hoy, anio, m)}" aria-label="Anotar un gasto o ingreso en ${titulo}">+</button>`;
 }
 
-// --- Mes ---------------------------------------------------------------------
 const cabeza = (icono, nombre, detalle, total = null) => h`<summary>${emblema(icono)}<h2>${nombre}</h2><small>${detalle}</small>${total !== null && h`<strong>${pesos(total)}</strong>`}</summary>`;
 /** Barra de lo que entra: cada gasto ocupa su parte y lo que queda vacío es el dinero libre. */
 function reparto(r, conTarjeta) {
@@ -324,8 +347,9 @@ function partesDelMes(p, conTarjeta) {
     p.existe && { id: "ingresos", icono: "destello", nombre: "Ingresos", valor: r.ingresos, detalle: `${p.ingresos.length + p.ingresosExtra.length} en total` },
   ].filter(Boolean);
 }
-/** El mes como un círculo: todo es lo que entró y cada color, a dónde se fue. Tocar una parte la muestra en el centro y su lista al lado. */
-function circulo(partes, vista, r) {
+/** El mes como un círculo: todo es lo que entró y cada color, a dónde se fue. Tocar una parte la muestra en el centro y su lista al lado.
+ *  `deHoy` va en el centro cuando no hay una parte elegida. */
+function circulo(partes, vista, r, deHoy = null) {
   const radio = 85, largo = 2 * Math.PI * radio, con = partes.filter((x) => x.id !== "ingresos" && x.valor >= 1), total = con.reduce((s, x) => s + x.valor, 0) || 1;
   const corte = con.length > 1 ? 3 : 0, entera = ["libre", "ingresos"].includes(vista.id), falta = vista.id === "libre" && redondear(r.libre) < 0;
   let desde = 0;
@@ -336,7 +360,7 @@ function circulo(partes, vista, r) {
   });
   const abajo = vista.id === "ingresos" ? "entraron este mes" : vista.id === "libre" ? (r.ingresos ? `de ${pesos(r.ingresos)} que entraron` : "este mes no tiene ingresos") : r.ingresos ? `${porcentaje(vista.valor / r.ingresos)} de lo que entró` : "";
   return h`<div class="circulo"><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="fondo" cx="100" cy="100" r="${radio}"/>${arcos}</svg>
-    <button type="button" class="centro-circulo${si(falta, " negativo")}${si(vista.id === "libre" && !falta, " positivo")}" data-clic="parte-mes" data-parte="libre"><small>${falta ? "Te faltan" : vista.id === "libre" ? "Te quedan libres" : vista.nombre}</small><strong>${pesos(Math.abs(vista.valor))}</strong><small>${abajo}</small></button></div>
+    <button type="button" class="centro-circulo${si(falta, " negativo")}${si(vista.id === "libre" && !falta, " positivo")}" data-clic="parte-mes" data-parte="libre">${vista.id === "libre" && deHoy ? deHoy : h`<small>${falta ? "Te faltan" : vista.id === "libre" ? "Te quedan libres" : vista.nombre}</small><strong>${pesos(Math.abs(vista.valor))}</strong><small>${abajo}</small>`}</button></div>
   <div class="fichas-mes">${partes.map((x) => h`<button type="button" class="s-${x.id}" data-clic="parte-mes" data-parte="${x.id}" aria-pressed="${String(x === vista)}" aria-controls="detalle-mes" aria-label="${x.nombre}, ${pesos(x.valor)}${x.falta > 0 && `, ${x.falta} por marcar`}"><i></i>${x.nombre}${x.falta > 0 && h`<b>${x.falta}</b>`}</button>`)}</div>`;
 }
 /** La lista de la parte elegida: aquí se corrige, se marca y se elimina. */
@@ -354,28 +378,15 @@ const DETALLE = {
     : h`<p class="sin-datos">No hay cuotas este mes.</p>`,
   deudas: (p) => h`<table><tbody>${p.deudas.map(filaDeuda)}</tbody></table><p class="agregar"><a href="#/deudas">Ver mis deudas</a></p>`,
   ahorros: (p) => p.aportes.length ? h`<table><tbody>${p.aportes.map(filaAporte)}</tbody></table>` : h`<p class="sin-datos">No hay ahorros programados este mes.</p>`,
-  libre: (p, { partes, conTarjeta }) => {
+  libre: (p, { d, hoy, partes, conTarjeta, actual }) => {
     const r = p.resumen, fila = (id, nombre, detalle, valor, clase = "") => h`<li><button type="button" class="anotado${clase}" data-clic="parte-mes" data-parte="${id}"><span>${nombre}<small>${detalle}</small></span><strong>${valor}</strong></button></li>`;
-    return h`<ul class="anotados">${partes.filter((x) => x.falta > 0).map((x) => fila(x.id, x.nombre, `${x.falta} por marcar`, pesos(x.valor), " por-marcar"))}
-      ${p.existe && fila("ingresos", "Entró este mes", "Toca para ver tus ingresos", pesos(r.ingresos))}</ul>
+    // en el mes actual, lo que falta por marcar ya se ve en los botones del círculo
+    return h`${actual ? loQueSigue(d, hoy) : h`<ul class="anotados">${partes.filter((x) => x.falta > 0).map((x) => fila(x.id, x.nombre, `${x.falta} por marcar`, pesos(x.valor), " por-marcar"))}
+      ${p.existe && fila("ingresos", "Entró este mes", "Toca para ver tus ingresos", pesos(r.ingresos))}</ul>`}
       <p class="linea-mes"><span>Ya tiene destino</span><strong>− ${pesos(r.ingresos - r.libre)}</strong></p>
-      ${conTarjeta && h`<p class="cupo-mes ${p.cupo.alerta}">${si(p.proyectado, "Podrás gastar con la tarjeta", "Puedes gastar con la tarjeta")} <strong>${pesos(p.cupo.disponible)}</strong> <small>${si(p.proyectado, "al empezar el mes, si no compras más", `hoy, de un cupo de ${pesos(p.cupo.total)}`)}</small></p>`}`;
+      ${conTarjeta && h`<p class="cupo-mes ${p.cupo.alerta}">${si(p.proyectado, "Podrás gastar con la tarjeta", "Puedes gastar con la tarjeta")} <strong>${pesos(p.cupo.disponible)}</strong> <small>${si(p.proyectado, "al empezar el mes, si no compras más", `hoy, de un cupo de ${pesos(p.cupo.total).replace(" ", "\u00a0")}`)}</small></p>`}`;
   },
 };
-
-/** `parte` es la del círculo que se está viendo; si ese mes no la tiene, se ve lo que queda libre. */
-export function mes(d, hoy, anio, m, parte = "libre") {
-  const p = bd.panel(d, anio, m, hoy), titulo = nombreMes(anio, m), conTarjeta = bd.usaTarjeta(d);
-  const actual = hoy.slice(0, 7) === dom.clave(anio, m), partes = partesDelMes(p, conTarjeta), vista = partes.find((x) => x.id === parte) ?? partes.find((x) => x.id === "libre");
-  return h`<header class="selector">${flecha("atras", deMes(...dom.sumarMeses(anio, m, -1)), "Mes anterior")}<h1>${titulo}</h1>${flecha("adelante", deMes(...dom.sumarMeses(anio, m, 1)), "Mes siguiente")}
-  ${!actual && h`<a href="#/mes" class="ir-hoy">Volver al mes actual</a>`}</header>
-${AVISO}
-${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos ni gastos.</p><button data-clic="crear-mes">Crear mes copiando el anterior</button></article>`}
-<div class="columnas del-mes"><section id="resumen" class="balance-mes">${circulo(partes, vista, p.resumen)}</section>
-<section id="detalle-mes" class="balance-mes" aria-live="polite"><header>${emblema(vista.icono)}<h2>${si(vista.id === "libre", "Tu mes", vista.nombre)}</h2>${vista.id !== "libre" && vista.detalle && h`<small>${vista.detalle}</small>`}</header>
-<div id="parte-${vista.id}">${DETALLE[vista.id](p, { d, hoy, anio, m, titulo, partes, conTarjeta })}</div></section></div>
-<button class="fab" data-clic="anotar" data-fecha="${fechaParaAnotar(hoy, anio, m)}" aria-label="Anotar un gasto o ingreso en ${titulo}">+</button>`;
-}
 
 // --- Tarjeta -----------------------------------------------------------------
 const mesCorto = (f) => { const [a, m] = dom.partes(f); return `${MESES[m - 1].slice(0, 3)} ${a}`; };
@@ -771,7 +782,7 @@ function ajustesFijos(d, hoy) {
   // al pasar de mensual a quincenal se propone la mitad; al revés, la suma
   const sueldo = ingresos.filter((c) => c.pago !== null).reduce((s, c) => s + (d.meses[hoy.slice(0, 7)]?.mov[c.id] ?? c.valor), 0);
   const propuesto = (tipo) => (tipo === bd.frecuencia(d.conf) ? null : sueldo ? miles(tipo === "quincenal" ? sueldo / 2 : sueldo) : "");
-  return h`<p><small>Lo que se repite cada mes. Si algo pasa una sola vez, agrégalo en <a href="#/mes">tu mes</a>. Si te prestaron plata y la pagas por meses, va en <a href="#/deudas">Deudas</a>.</small></p>
+  return h`<p><small>Lo que se repite cada mes. Si algo pasa una sola vez, agrégalo en <a href="#/">Inicio</a>. Si te prestaron plata y la pagas por meses, va en <a href="#/deudas">Deudas</a>.</small></p>
 <article class="fijos" id="salario"><details name="editar" id="dias-pago"><summary><span>¿Cada cuánto te pagan?<small>${diasDePago(d.conf)}</small></span><span class="accion">Cambiar</span></summary>
   <form id="form-salario" data-enviar="salario" autocomplete="off">${camposSalario(d.conf, hoy, propuesto)}<p><small>Si cambias entre mensual y quincenal, se aplica desde los próximos pagos, o desde el mes que elijas si ya pasó. Los meses anteriores no cambian.</small></p><button>Guardar</button></form></details></article>
 <div class="columnas">${grupoFijos(d, "ingreso", hoy, meses)}${grupoFijos(d, "gasto_fijo", hoy, meses)}</div>

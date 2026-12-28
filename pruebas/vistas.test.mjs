@@ -20,7 +20,7 @@ test("lo que escribe la persona nunca se vuelve HTML", () => {
   const x = b.guardarDeuda(d, null, { nombre: MALO, valor: "5", meses: "2", inicio: "2026-12-10", tasa: "2" });
   b.pagarDeuda(d, x, { valor: "1", fecha: HOY });
   Object.assign(d.categorias.find((x) => x.nombre === MALO), { medios: [{ desde: "2026-11", dia: 5 }] }); // también como cobro de la tarjeta
-  const pantallas = [...PARTES.map((x) => v.mes(d, HOY, 2026, 12, x)), v.inicio(d, HOY, {}), v.tarjeta(d, HOY), v.tarjeta(d, HOY, { paso: 1 }), v.detalleCompra(d, HOY, b.compra(d, c)), v.formCompra(d, HOY, b.compra(d, c)),
+  const pantallas = [...PARTES.map((x) => v.inicio(d, HOY, 2026, 12, { parte: x })), v.inicio(d, HOY, 2026, 12, { cara: "dias" }), v.inicio(d, HOY, 2027, 1, { cara: "dias" }), v.calendario(d, HOY), v.tarjeta(d, HOY), v.tarjeta(d, HOY, { paso: 1 }), v.detalleCompra(d, HOY, b.compra(d, c)), v.formCompra(d, HOY, b.compra(d, c)),
     v.planes(d, HOY), v.detalleAhorro(d, HOY, b.ahorro(d, a)), v.formAhorro(b.ahorro(d, a)), v.planes(d, HOY, { deudas: true, paso: 0 }), v.detalleDeuda(d, HOY, b.deuda(d, x)), v.formDeuda(HOY, b.deuda(d, x)), v.formDeuda(HOY), v.proyeccion(d, HOY), v.ajustes(d, HOY, AJUSTES)].map(String);
   for (const html of pantallas) {
     assert.ok(!html.includes("<img src=x") && !html.includes('onerror="'));
@@ -31,20 +31,20 @@ test("lo que escribe la persona nunca se vuelve HTML", () => {
 
 test("sin tarjeta no se muestra nada de la tarjeta", () => {
   const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "15", "mes-mensual-0": "12", "anio-mensual-0": "2026" }, HOY);
-  const html = [v.menu(d, "mes"), v.inicio(d, HOY, {}), ...PARTES.map((x) => v.mes(d, HOY, 2026, 12, x)), v.proyeccion(d, HOY, { valor: 500000 })].join("");
+  const html = [v.menu(d, "inicio"), v.calendario(d, HOY), v.inicio(d, HOY, 2026, 12, { cara: "dias" }), ...PARTES.map((x) => v.inicio(d, HOY, 2026, 12, { parte: x })), v.proyeccion(d, HOY, { valor: 500000 })].join("");
   assert.ok(!/tarjeta</i.test(html) && !html.includes("#/tarjeta"));
 });
 
-test("el calendario del inicio pasa de un mes a otro", () => {
+test("el calendario pasa de un mes a otro", () => {
   const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "15", "mes-mensual-0": "12", "anio-mensual-0": "2026" }, HOY);
   for (const n of [7, 15, 31]) for (const visto of [0, 1, 12]) {
-    const html = String(v.inicio(d, HOY, { dias: { dia: null, n, desde: null, visto } }));
+    const html = String(v.calendario(d, HOY, { dia: null, n, desde: null, visto }));
     assert.ok(!/undefined|NaN|Infinity|\[object|>(true|false)</.test(html));
     assert.equal(html.includes("Volver a hoy"), visto > 0);
     assert.equal(/Mes siguiente" disabled/.test(html), visto === 12);
     assert.ok(/Mes anterior" disabled/.test(html) === (visto === 0));
   }
-  assert.ok(String(v.inicio(d, HOY, { dias: { visto: 1 } })).includes("<strong>enero 2027</strong>"));
+  assert.ok(String(v.calendario(d, HOY, { visto: 1 })).includes("<strong>enero 2027</strong>"));
 });
 
 test("la gráfica muestra los días que rodean a hoy sin salirse del mes", () => {
@@ -56,26 +56,26 @@ test("sw.js está al día (si falla: npm run version)", () => {
   assert.equal(readFileSync(new URL("../sw.js", import.meta.url), "utf8").replaceAll("\r\n", "\n"), generar());
 });
 
-test("el círculo de Mes reparte lo que entró y muestra la parte elegida", () => {
+test("el círculo de Inicio reparte lo que entró y muestra la parte elegida", () => {
   const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "30", "mes-mensual-0": "12", "anio-mensual-0": "2026", tema: "neon" }, HOY);
   const [anio, m] = Object.keys(d.meses).sort()[0].split("-").map(Number), fecha = `${anio}-${String(m).padStart(2, "0")}-10`;
   b.guardarCategoria(d, null, { nombre: "Casa", valor: "250.000", tipo: "gasto_fijo" });
   d.meses[`${anio}-${String(m).padStart(2, "0")}`].mov[d.categorias.find((x) => x.nombre === "Casa").id] = 250000;
   b.anotar(d, null, { tipo: "gasto", valor: "50.000", cat: "comida", nota: "", fecha });
   b.guardarDeuda(d, null, { nombre: "Prima", valor: "100.000", meses: "1", inicio: fecha });
-  const ver = (parte) => String(v.mes(d, fecha, anio, m, parte)), arcos = (html) => [...html.matchAll(/<circle class="(s-[a-z]+)([^"]*)"[^>]*stroke-dasharray="([\d.]+) ([\d.]+)"/g)];
+  const ver = (parte) => String(v.inicio(d, fecha, anio, m, { parte })), arcos = (html) => [...html.matchAll(/<circle class="(s-[a-z]+)([^"]*)"[^>]*stroke-dasharray="([\d.]+) ([\d.]+)"/g)];
   const p = b.panel(d, anio, m, fecha), html = ver();
   const suma = arcos(html).reduce((s, x) => s + Number(x[3]) + 3, 0), vuelta = Number(arcos(html)[0][4]);
   assert.ok(Math.abs(suma - vuelta) < 0.1, `${suma} de ${vuelta}`); // con los espacios entre partes, da la vuelta completa
   assert.deepEqual(arcos(html).map((x) => x[1]), ["s-dia", "s-fijos", "s-deudas", "s-libre"]); // las partes en cero no se dibujan
   assert.equal(p.resumen.libre, p.resumen.ingresos - 400000);
-  assert.ok(html.includes('id="parte-libre"') && html.includes("Te quedan libres") && html.includes("1 por marcar"));
+  assert.ok(html.includes('id="parte-libre"') && html.includes("Hoy te pasaste") && html.includes("Lo que sigue") && html.includes("1 por marcar"));
   assert.match(ver("deudas"), /id="parte-deudas"[\s\S]*Prima/);
   assert.match(ver("deudas"), /s-deudas elegida/);
   b.anotar(d, null, { tipo: "gasto", valor: "9.000.000", cat: "otro", nota: "", fecha });
   assert.ok(ver().includes("Te faltan") && !arcos(ver()).some((x) => x[1] === "s-libre"));
   const [a2, m2] = [anio + 3, m]; // un mes sin crear no se cae
-  for (const x of PARTES) assert.ok(!/undefined|NaN/.test(v.mes(d, fecha, a2, m2, x)));
+  for (const x of PARTES) assert.ok(!/undefined|NaN/.test(v.inicio(d, fecha, a2, m2, { parte: x })));
 });
 
 test("el reloj del inicio: un pedazo por día y el centro según el día elegido", () => {
@@ -85,7 +85,7 @@ test("el reloj del inicio: un pedazo por día y el centro según el día elegido
   const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "30", "mes-mensual-0": "12", "anio-mensual-0": "2026", tema: "neon" }, HOY);
   b.anotar(d, null, { tipo: "gasto", valor: "20.000", cat: "comida", nota: "Almuerzo", fecha: "2026-12-04" });
   for (const x of ["10.000", "15.000"]) b.anotar(d, null, { tipo: "gasto", valor: x, cat: "otro", nota: `Cosa ${x}`, fecha: "2026-12-05" });
-  const ver = (diaReloj) => String(v.inicio(d, HOY, { diaReloj })).split('class="lo-que-sigue"')[0];
+  const ver = (diaReloj) => String(v.inicio(d, HOY, 2026, 12, { cara: "dias", diaReloj })).split('id="detalle-mes"')[0];
   assert.equal(ver(null).match(/<path class="(pasado|hoy|falta)/g).length, 31);
   assert.equal(ver(null).match(/<path class="pasado/g).length, 5);
   assert.ok(/Hoy (puedes gastar|gastaste|te pasaste)/.test(ver(null)) && !ver(null).includes("Volver a hoy"));
@@ -168,4 +168,20 @@ test("las montañas dejan probar una compra sin guardarla", () => {
   assert.deepEqual([0, 0.05, 0.5, 1, 2].map(v.mesEnMonte), [0, 0, 6, 11, 11]);
   assert.ok(v.PRECIOS.every((p, i) => !i || p > v.PRECIOS[i - 1]));
   for (let i = 0; i < 12; i++) for (const y of [d, sin]) assert.ok(!/undefined|NaN/.test(ver({ elegido: i, valor: i * 700000 }, y)));
+});
+
+test("Inicio une la plata y los días, también en otros meses", () => {
+  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "30", "mes-mensual-0": "11", "anio-mensual-0": "2026", tema: "neon" }, HOY);
+  b.guardarDeuda(d, null, { nombre: "Prima", valor: "200.000", meses: "2", inicio: "2026-12-28" });
+  const ver = (a, m, x) => String(v.inicio(d, HOY, a, m, x)), detalle = (html) => html.split('id="detalle-mes"')[1];
+  assert.ok(detalle(ver(2026, 12)).includes("Lo que sigue") && detalle(ver(2026, 12)).includes("Prima"));
+  assert.ok(!detalle(ver(2026, 12, { parte: "ingresos" })).includes("Lo que sigue")); // una sola lista a la vez
+  const enero = ver(2027, 1, { cara: "dias" });
+  assert.equal(enero.match(/<path class="falta/g).length, 31);
+  assert.ok(enero.includes("Día por día") && /Libre en el mes|Te faltan/.test(enero) && !enero.includes("Hoy puedes gastar") && !enero.includes("anotar-rapido"));
+  assert.equal(ver(2026, 11, { cara: "dias" }).match(/<path class="pasado/g).length, 30);
+  assert.ok(ver(2027, 1, { cara: "dias", diaReloj: 28 }).includes("Ver todo el mes"));
+  for (const [a, m] of [[2000, 1], [2026, 11], [2027, 2], [2100, 12]]) for (const x of [{}, { cara: "dias" }, { cara: "dias", diaReloj: 31 }]) assert.ok(!/undefined|NaN|Infinity|>(true|false)</.test(ver(a, m, x)));
+  const menu = String(v.menu(d, "calendario"));
+  assert.ok(menu.includes("#/calendario") && !menu.includes("#/mes"));
 });
