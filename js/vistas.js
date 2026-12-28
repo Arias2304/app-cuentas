@@ -177,7 +177,7 @@ const diaYMes = (f) => { const [, m, x] = dom.partes(f); return `${x} de ${MESES
 function anillo({ ingresos, libre }) {
   const largo = 2 * Math.PI * 52, parte = Math.max(0, Math.min(1, libre / ingresos)), falta = redondear(libre) < 0;
   return h`<div class="anillo${si(falta, " pasado")}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/>${parte > 0 && h`<circle class="queda" cx="60" cy="60" r="52" stroke-dasharray="${(largo * parte).toFixed(1)} ${largo.toFixed(1)}"/>`}</svg>
-    <p><small>${falta ? "Te faltan" : "Te quedan libres"}</small><strong>${pesos(Math.abs(libre))}</strong><small>${falta ? "entraron" : "de"} ${pesos(ingresos)}</small></p></div>`;
+    <p><small>${falta ? "Te faltan" : "Te quedan libres"}</small><strong>${pesos(Math.abs(libre))}</strong><small>${falta ? "entraron" : "de"} ${pesos(ingresos)}${!falta && h`<br>que entraron`}</small></p></div>`;
 }
 function semana(dias, hoy) {
   return h`<div class="semana">${dias.map((x, i) => {
@@ -187,24 +187,25 @@ function semana(dias, hoy) {
 }
 
 export function inicio(d, hoy, { recordar, instalar, dias }) {
-  const [anio, mes] = dom.partes(hoy), p = bd.panel(d, anio, mes, hoy), libre = p.resumen.libre;
+  const [anio, mes] = dom.partes(hoy), p = bd.panel(d, anio, mes, hoy);
   const conTarjeta = bd.usaTarjeta(d), conLaTarjeta = d.compras.filter((c) => c.fecha === hoy).reduce((s, c) => s + c.valor, 0);
   const deHoy = Object.values(d.meses).flatMap((x) => x.extras).filter((x) => x.fecha === hoy), gastoHoy = deHoy.filter((x) => x.tipo === "gasto").reduce((s, x) => s + x.valor, 0);
   const entroHoy = deHoy.filter((x) => x.tipo === "ingreso").reduce((s, x) => s + x.valor, 0);
-  const g = dom.gastoDeHoy(libre, gastoHoy, hoy), sigue = bd.loQueSigue(d, hoy), quedan = redondear(g.quedan);
+  const g = dom.gastoDeHoy(p.resumen.libre, gastoHoy, hoy), sigue = bd.loQueSigue(d, hoy), quedan = redondear(g.quedan), alcanza = p.existe && g.tope > 0;
+  const junto = (n) => h`<span class="junto">${pesos(n)}</span>`; // para que el signo no quede en otra línea
+  const deHoyTexto = h`${gastoHoy > 0 ? h`ya gastaste ${junto(gastoHoy)}` : "aún no has gastado"}${entroHoy > 0 && h` y entraron ${junto(entroHoy)}`}`;
   const dato = (nombre, valor, detalle) => h`<li><small>${nombre}</small><strong>${valor}</strong>${detalle && h`<small>${detalle}</small>`}</li>`;
   return h`<header class="portada baja"><h1>${nombreMes(anio, mes)}</h1>
-  ${p.existe ? h`<p>Te quedan libres</p><p class="cifra libre ${si(libre < 0, "negativo", "positivo")}"><strong>${pesos(libre)}</strong></p>`
-    : h`<p>Este mes todavía no está creado.</p><p class="cobro"><a role="button" href="#/mes">Empezar ${nombreMes(anio, mes)}</a></p>`}
-  ${conTarjeta && h`<p class="cobro">Cupo de la tarjeta: <strong>${pesos(p.cupo.disponible)}</strong></p>`}</header>
+  ${p.existe ? h`<p>${g.dias === 1 ? "Es el último día del mes" : `Quedan ${g.dias} días del mes`}</p>`
+    : h`<p>Este mes todavía no está creado.</p><p class="cobro"><a role="button" href="#/mes">Empezar ${nombreMes(anio, mes)}</a></p>`}</header>
 ${AVISO}
 ${instalar && h`<div class="nota"><p>Instala la app para abrirla desde tu pantalla de inicio y usarla sin internet.</p><a role="button" class="outline" href="#/ajustes/instalar">Instalar</a></div>`}
 ${recordar && h`<div class="nota"><p>${d.ultimaCopia ? `Tu última copia es del ${fecha(d.ultimaCopia)}.` : "Aún no tienes una copia de tus cuentas."} Si pierdes este dispositivo, se pierden con él.</p><button class="outline" data-clic="copia">Guardar copia</button></div>`}
 <div class="columnas del-inicio"><article class="tarjeta-hoy"><header><h2>Tu mes</h2></header>
-  <div class="hoy-cifras">${p.existe && p.resumen.ingresos > 0 && anillo(p.resumen)}<ul>${p.existe && dato("Ingresos del mes", pesos(p.resumen.ingresos), entroHoy > 0 && `hoy entraron ${pesos(entroHoy)}`)}
-    ${dato("Gastaste hoy", pesos(gastoHoy), p.existe && g.tope > 0 && (quedan < 0 ? `te pasaste ${pesos(-quedan)} de lo de hoy` : `puedes gastar ${pesos(quedan)} más`))}${conLaTarjeta > 0 && dato("Con la tarjeta", pesos(conLaTarjeta), "se descuenta cuando la pagas")}
-    ${sigue.ingreso && dato("Te llega plata", cuando(sigue.ingreso.fecha, hoy), `${sigue.ingreso.nombre}, ${pesos(sigue.ingreso.valor)}`)}</ul></div>
-  <p><small>${p.existe && g.tope > 0 ? (g.dias === 1 ? "Lo de hoy es todo tu dinero libre: es el último día del mes." : `Lo de hoy es tu dinero libre repartido en los ${g.dias} días que faltan del mes.`) : p.existe ? "Este mes no te queda dinero libre para gastar." : "Toca una categoría para anotar lo que gastes hoy."}</small></p>
+  <div class="hoy-cifras">${p.existe && p.resumen.ingresos > 0 && anillo(p.resumen)}<ul>${alcanza ? dato(quedan < 0 ? "Hoy te pasaste" : "Hoy puedes gastar", pesos(Math.abs(quedan)), deHoyTexto) : dato("Gastaste hoy", pesos(gastoHoy), p.existe ? "no te queda dinero libre" : null)}
+    ${conLaTarjeta > 0 && dato("Hoy con la tarjeta", pesos(conLaTarjeta), "se descuenta cuando la pagas")}
+    ${sigue.ingreso && dato("Te llega plata", cuando(sigue.ingreso.fecha, hoy), h`${sigue.ingreso.nombre}, ${junto(sigue.ingreso.valor)}`)}
+    ${conTarjeta && dato("Cupo de la tarjeta", pesos(p.cupo.disponible))}</ul></div>
   <div class="cats">${masUsadas(d).map((c) => h`<button type="button" data-clic="anotar" data-cat="${c}">${bd.CATEGORIAS_DIA.gasto[c]}</button>`)}<button type="button" class="otra" data-clic="anotar">+ Otro</button></div></article>
 <article class="lo-que-sigue"><header><h2>Lo que sigue</h2></header>
   ${semana(sigue.semana, hoy)}

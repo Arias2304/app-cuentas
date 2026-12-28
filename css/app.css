@@ -750,8 +750,9 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .cual-mes .volver { width: auto; margin: 0; padding: .15rem .5rem; border: 0; background: none; box-shadow: none; color: var(--oro); font-size: .9rem; text-decoration: underline; }
 
 /* Inicio: portada más baja, lo que se puede gastar hoy y lo que sigue */
-.portada.baja { min-height: 14rem; padding-block: 1.5rem; }
-.portada.baja h1 { margin-bottom: .5rem; }
+.portada.baja { min-height: 12rem; padding-block: 1.5rem; }
+.portada.baja h1 { margin-bottom: .25rem; font-size: 1.6rem; }
+.junto { white-space: nowrap; }
 .portada.baja .cobro { margin-top: .5rem; }
 .del-inicio { margin-top: 1.1rem; }
 .del-inicio > article, .del-inicio > .tarjeta-hoy { margin: 0; }
@@ -788,9 +789,9 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .proximos .tarde { color: var(--magenta-texto); }
 .proximos strong { white-space: nowrap; }
 @media (max-width: 700px) {
-  .portada.baja { min-height: 19.5rem; padding: 1.1rem 1.25rem; }
-  .portada.baja .cifra strong { font-size: 2.1rem; }
-  .portada.baja .cobro { font-size: .95rem; }
+  .portada.baja { min-height: 14rem; padding: 1.1rem 1.25rem; }
+  .portada.baja h1 { font-size: 1.35rem; }
+  html[data-imagen] .portada.baja { min-height: 20rem; }
 }
 
 /* Futuro: el camino de los próximos meses */
