@@ -16,6 +16,9 @@ export function sumarMeses(a, m, n) {
   const t = a * 12 + (m - 1) + n;
   return [Math.floor(t / 12), (t % 12) + 1];
 }
+/** Días desde `a` hasta `b`; negativo si `b` va antes. */
+export const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+export const sumarDias = (f, n) => new Date(Date.parse(f) + n * 864e5).toISOString().slice(0, 10);
 const suma = (lista, f = (x) => x) => lista.reduce((s, x) => s + f(x), 0);
 
 // --- Tarjeta -----------------------------------------------------------------
@@ -199,6 +202,13 @@ export function resumenMes(anio, mes, ingresos, gastos, ahorros, compras, p, hoy
   const t = resumenTarjeta(...mesDeCobro(anio, mes, p), compras, p);
   const r = { ingresos, gastos, ahorros: ahorrosDelMes(ahorros, anio, mes, hoy), tarjeta: t.aPagar, deudas: deudasDelMes(deudas, anio, mes, hoy) };
   return { ...r, libre: r.ingresos - r.gastos - r.ahorros - r.tarjeta - r.deudas };
+}
+
+/** Cuánto se puede gastar hoy: el dinero libre con el que empezó el día, repartido entre los días que quedan del mes con hoy.
+ *  `libre` ya tiene restado lo `gastado` hoy. Si se gasta menos o más, los días que siguen se reajustan. */
+export function gastoDeHoy(libre, gastado, hoy) {
+  const [a, m, dia] = partes(hoy), dias = diasDelMes(a, m) - dia + 1, tope = Math.max(0, libre + gastado) / dias;
+  return { dias, tope, quedan: tope - gastado };
 }
 
 /** El mismo mes sin lo que fue de una sola vez y con los cambios de valor que ya rijan.

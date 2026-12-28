@@ -77,8 +77,8 @@ const volverAHoy = () => { verDias = { ...verDias, dia: null, desde: null, visto
 /** Marca la cara que se está viendo y deja el alto justo para ella, porque la tabla suele ser más larga que el calendario. */
 function ajustarCaras() {
   const caras = document.getElementById("caras");
-  if (!caras) return;
-  const cara = caras.children[Math.round(caras.scrollLeft / (caras.clientWidth || 1))] ?? caras.children[0];
+  if (!caras?.clientWidth) return; // cerrado: al abrirse cambia de tamaño y se vuelve a llamar
+  const cara = caras.children[Math.round(caras.scrollLeft / (caras.clientWidth))] ?? caras.children[0];
   caras.style.height = `${cara.offsetHeight}px`;
   principal.querySelectorAll("[data-clic=cara]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.id === cara.id)));
 }
@@ -288,6 +288,13 @@ const CLICS = { // al tocar un botón
     principal.querySelectorAll(".del-dia").forEach((x) => { x.open = abrir; });
   },
   "cuantos-dias": (e) => { verDias = { ...verDias, n: Number(e.dataset.n), desde: null }; },
+  "dia-semana": (e) => { // abre el calendario en ese día, que puede ser del mes de al lado
+    const [a, m, dia] = partes(e.dataset.fecha), [ha, hm] = partes(hoy), x = document.getElementById("mes-por-dias");
+    verDias = { ...verDias, dia, desde: null, visto: (a - ha) * 12 + m - hm };
+    pintar(false);
+    x.querySelectorAll(".del-dia").forEach((y) => { y.open = true; });
+    return CLICS.abrir({ dataset: { id: x.id } });
+  },
   "mover-mes": (e) => { verDias = { ...verDias, dia: null, desde: null, visto: Number(e.dataset.n) }; },
   "mover-dias": (e) => { verDias = { ...verDias, desde: Number(e.dataset.n) }; },
   abrir: (e) => { // las partes del reparto del mes abren su sección

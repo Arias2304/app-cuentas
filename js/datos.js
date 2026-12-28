@@ -107,6 +107,18 @@ export function panel(d, anio, mes, hoy) {
   };
 }
 
+/** Lo que pasa en el camino de los próximos meses: `i` es el mes. */
+function hitos(d, meses, hoy) {
+  const en = ([a, m]) => meses.findIndex((x) => x.anio === a && x.mes === m), ultima = meses.findLastIndex((x) => x.tarjeta > 0);
+  return [
+    ...d.cambios.filter((x) => d.categorias.some((c) => c.id === x.cat && c.activa) && dom.clave(x.anio, x.mes) > hoy.slice(0, 7))
+      .map((x) => ({ i: en([x.anio, x.mes]), tipo: "cambio", nombre: buscar(d.categorias, x.cat).nombre, valor: x.valor })),
+    { i: ultima < meses.length - 1 ? ultima : -1, tipo: "tarjeta" }, // si el último mes también tiene cuotas, no se sabe cuál es la última
+    ...d.deudas.filter((x) => !dom.saldada(x, hoy)).map((x) => ({ i: en(dom.finDeuda(x)), tipo: "deuda", nombre: x.nombre })),
+    ...d.ahorros.filter((a) => !dom.esIdea(a) && dom.faltaAhorrar(a) > 0).map((a) => ({ i: en(dom.partes(dom.finAhorro(a)).slice(0, 2)), tipo: "ahorro", nombre: a.objetivo })),
+  ].filter((x) => x.i >= 0).sort((x, y) => x.i - y.i);
+}
+
 export function proyeccion(d, hoy) {
   const conocidos = Object.fromEntries(Object.entries(d.meses).map(([k, x]) => [k, movimientosDe(d, x)]));
   const activas = d.categorias.filter((c) => c.activa);
@@ -116,7 +128,7 @@ export function proyeccion(d, hoy) {
   const tipos = Object.fromEntries(activas.map((c) => [c.id, c.tipo]));
   const inicio = dom.partes(hoy).slice(0, 2), compras = previstas(d, hoy, ...dom.sumarMeses(...inicio, 11)), yaCargadas = cargadas(d, hoy);
   const meses = dom.proyectar(...inicio, 12, conocidos, defecto, d.ahorros, compras, d.conf, hoy, cambios, tipos, (a, m, gastos) => fijosConTarjeta(d, a, m, gastos), d.deudas);
-  return { meses, fin: dom.finDeTarjeta(yaCargadas, d.conf), deuda: dom.deudaTotal(yaCargadas, d.conf),
+  return { meses, hitos: hitos(d, meses, hoy), fin: dom.finDeTarjeta(yaCargadas, d.conf), deuda: dom.deudaTotal(yaCargadas, d.conf),
     // un peso o menos es solo el redondeo de los pagos
     ajustado: meses.reduce((a, b) => (b.libre < a.libre - 1 ? b : a)) };
 }
@@ -166,6 +178,16 @@ export function calendario(d, hoy, [anio, mes] = dom.partes(hoy)) {
   const orden = ["ingreso", "gasto", "tarjeta", "deuda", "ahorro"];
   dias.sort((x, y) => x.fecha.localeCompare(y.fecha) || !!x.info - !!y.info || orden.indexOf(x.clase) - orden.indexOf(y.clase));
   return { anio, mes, cantidad: dom.diasDelMes(anio, mes), dias, sinDia, estimado: !fila };
+}
+
+/** Para el inicio: los próximos pagos (y los de este mes que pasaron sin marcarse), cuándo llega plata y la semana de hoy, de lunes a domingo. */
+export function loQueSigue(d, hoy, cuantos = 3) {
+  const actual = dom.partes(hoy).slice(0, 2), lunes = dom.sumarDias(hoy, -((new Date(Date.parse(hoy)).getUTCDay() + 6) % 7));
+  const [previo, ...meses] = [-1, 0, 1, 2].map((i) => calendario(d, hoy, dom.sumarMeses(...actual, i)).dias), dias = meses.flat();
+  // un gasto fijo se da por pagado al llegar su día, pero ese día todavía sirve verlo
+  const porPagar = dias.filter((x) => x.clase !== "ingreso" && !x.info && (!x.hecho || (x.fijo && x.fecha === hoy)));
+  return { pagos: porPagar.slice(0, cuantos), ingreso: dias.find((x) => x.clase === "ingreso" && x.fecha >= hoy) ?? null,
+    semana: Array.from({ length: 7 }, (_, i) => { const f = dom.sumarDias(lunes, i); return { fecha: f, movs: [...previo, ...dias].filter((x) => x.fecha === f) }; }) };
 }
 
 // --- Mes ---------------------------------------------------------------------

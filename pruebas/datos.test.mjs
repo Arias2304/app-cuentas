@@ -437,3 +437,38 @@ test("las copias de la versión 7 quedan sin día en los fijos, y la 8 lo conser
   assert.deepEqual(b.leerCopia(JSON.stringify(vieja)).categorias.map((c) => c.dia), [null, null]);
   assert.throws(() => b.leerCopia(JSON.stringify({ ...d, categorias: d.categorias.map((c) => ({ ...c, dia: 40 })) })), /dañado/);
 });
+
+test("lo que se puede gastar hoy: el dinero libre repartido en los días que faltan", () => {
+  assert.deepEqual(dom.gastoDeHoy(500000, 0, "2026-12-22"), { dias: 10, tope: 50000, quedan: 50000 });
+  assert.deepEqual(dom.gastoDeHoy(480000, 20000, "2026-12-22"), { dias: 10, tope: 50000, quedan: 30000 }); // lo de hoy ya está restado del libre
+  assert.deepEqual(dom.gastoDeHoy(430000, 70000, "2026-12-22"), { dias: 10, tope: 50000, quedan: -20000 });
+  assert.deepEqual(dom.gastoDeHoy(30000, 0, "2027-02-28"), { dias: 1, tope: 30000, quedan: 30000 });
+  assert.deepEqual(dom.gastoDeHoy(-5000, 0, "2026-12-31"), { dias: 1, tope: 0, quedan: 0 });
+  assert.deepEqual([dom.sumarDias("2026-12-31", 1), dom.sumarDias("2027-03-01", -1), dom.diasEntre("2026-12-30", "2027-01-02")], ["2027-01-01", "2027-02-28", 3]);
+});
+
+test("lo que sigue: próximos pagos, plata que llega y la semana, aunque cambie el mes", () => {
+  const d = listo(), casa = d.categorias.find((c) => c.tipo === "gasto_fijo").id;
+  b.guardarFijo(d, casa, { ...FIJO, nombre: "Casa", valor: "450.000", diaMes: "5" });
+  b.guardarDeuda(d, null, { nombre: "Prima", valor: "200.000", meses: "2", inicio: "2026-12-04" });
+  b.guardarCompra(d, null, { ...COMPRA, fecha: "2026-12-02" });
+  const nombres = (hoy) => b.loQueSigue(d, hoy).pagos.map((x) => `${x.nombre} ${x.fecha}`);
+  assert.deepEqual(nombres(HOY), ["Prima 2026-12-04", "Pago de la tarjeta 2026-12-30", "Prima 2027-01-04"]); // la primera quedó sin marcar
+  assert.deepEqual(nombres("2026-12-05")[1], "Casa 2026-12-05"); // el mismo día todavía se ve
+  assert.equal(b.loQueSigue(d, HOY).ingreso.fecha, "2026-12-30");
+  assert.equal(b.loQueSigue(d, "2026-12-31").ingreso.fecha, "2027-01-30");
+  const s = b.loQueSigue(d, "2027-01-01").semana; // viernes
+  assert.deepEqual([s.length, s[0].fecha, s[6].fecha, s[2].movs.map((x) => x.nombre)], [7, "2026-12-28", "2027-01-03", ["Salario", "Pago de la tarjeta"]]);
+});
+
+test("el camino marca lo que pasa en los próximos meses", () => {
+  const d = listo(), salario = d.categorias.find((c) => c.tipo === "ingreso").id;
+  b.guardarCompra(d, null, { ...COMPRA, fecha: "2026-12-02" }); // se paga del 30 de diciembre al 28 de febrero: cuentas de enero a marzo
+  b.guardarDeuda(d, null, { nombre: "Prima", valor: "200.000", meses: "2", inicio: "2026-12-04" });
+  b.guardarAhorro(d, null, { objetivo: "Viaje", valor: "300.000", inicio: "2026-12-15", meses: "5" });
+  b.guardarAhorro(d, null, { objetivo: "Idea", valor: "1.000" });
+  b.guardarAhorro(d, null, { objetivo: "Lejos", valor: "1.000.000", inicio: "2026-12-15", meses: "40" });
+  b.registrarCambio(d, salario, 2027, 6, 2500000);
+  assert.deepEqual(b.proyeccion(d, HOY).hitos.map((x) => [x.i, x.tipo, x.nombre]), [[1, "deuda", "Prima"], [3, "tarjeta", undefined], [4, "ahorro", "Viaje"], [6, "cambio", "Salario"]]);
+  assert.deepEqual(b.proyeccion(listo(), HOY).hitos, []);
+});

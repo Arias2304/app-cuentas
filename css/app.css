@@ -671,10 +671,7 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .pago-total p + p strong { color: var(--esmeralda); }
 
 /* Inicio: el mes por días. Dos caras que se deslizan; app.js ajusta el alto a la que se ve */
-.por-dias { margin: 1.1rem 0 0; }
-.por-dias > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; margin: 0 0 .9rem; padding: 0; border: 0; background: none; }
-.por-dias h2 { margin: 0; font-size: 1.05rem; }
-.cual-cara { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; border-radius: 2rem; background: var(--violeta-claro); }
+.cual-cara { display: grid; width: max-content; margin: 0 auto .9rem; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; border-radius: 2rem; background: var(--violeta-claro); }
 .cual-cara button { width: auto; margin: 0; padding: .4rem .9rem; border: 0; border-radius: 2rem; background: none; box-shadow: none; color: var(--marfil); font-size: .9rem; }
 .cual-cara button[aria-pressed=true] { background: var(--oro); color: var(--pico-primary-inverse); font-weight: 700; }
 .caras { position: relative; display: flex; align-items: flex-start; gap: 1rem; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; transition: height .2s ease; }
@@ -751,3 +748,82 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .cual-mes strong { font-size: 1.05rem; }
 .cual-mes small { color: var(--lavanda); }
 .cual-mes .volver { width: auto; margin: 0; padding: .15rem .5rem; border: 0; background: none; box-shadow: none; color: var(--oro); font-size: .9rem; text-decoration: underline; }
+
+/* Inicio: portada más baja, lo que se puede gastar hoy y lo que sigue */
+.portada.baja { min-height: 14rem; padding-block: 1.5rem; }
+.portada.baja h1 { margin-bottom: .5rem; }
+.portada.baja .cobro { margin-top: .5rem; }
+.del-inicio { margin-top: 1.1rem; }
+.del-inicio > article, .del-inicio > .tarjeta-hoy { margin: 0; }
+.del-inicio + .por-dias { margin-top: 1.1rem; }
+.lo-que-sigue > header { margin: 0 0 .6rem; padding: 0; border: 0; background: none; }
+.lo-que-sigue h2, .el-camino h2 { margin: 0; font-size: 1.05rem; }
+.hoy-cifras { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin: .5rem 0 .75rem; }
+.hoy-cifras ul { flex: 1 1 8rem; min-width: 0; margin: 0; padding: 0; }
+.hoy-cifras li { margin: 0; padding: .4rem 0; list-style: none; line-height: 1.3; }
+.hoy-cifras li + li { border-top: 1px solid var(--linea); }
+.hoy-cifras small { display: block; color: var(--lavanda); }
+.hoy-cifras li strong { font-size: 1.15rem; }
+.anillo { position: relative; flex: none; width: 9.5rem; height: 9.5rem; }
+.anillo svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.anillo circle { fill: none; stroke: var(--linea); stroke-width: 9; }
+.anillo .queda { stroke: var(--esmeralda); stroke-linecap: round; }
+.anillo.pasado circle { stroke: var(--magenta); }
+.anillo p { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; margin: 0; text-align: center; line-height: 1.3; }
+.anillo small { font-size: .78rem; }
+.anillo strong { font-size: 1.3rem; white-space: nowrap; }
+.anillo.pasado strong { color: var(--magenta-texto); }
+.semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .2rem; }
+.semana small { color: var(--lavanda); font-weight: 400; }
+.semana .dia-cal.hoy { background: var(--oro); color: var(--pico-primary-inverse); }
+.semana .hoy small { color: inherit; }
+.semana .hoy .punto { --c: var(--pico-primary-inverse); }
+.proximos { margin: .6rem 0 0; padding: 0; }
+.proximos li { margin: 0; list-style: none; border-top: 1px solid var(--linea); }
+.proximos a { display: flex; align-items: center; gap: .7rem; padding: .6rem .25rem; color: inherit; text-decoration: none; }
+.proximos a:hover { background: var(--violeta-claro); }
+.proximos a:focus-visible { outline: 2px solid var(--oro); outline-offset: -2px; }
+.proximos span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.proximos small { display: block; color: var(--lavanda); }
+.proximos .tarde { color: var(--magenta-texto); }
+.proximos strong { white-space: nowrap; }
+@media (max-width: 700px) {
+  .portada.baja { min-height: 19.5rem; padding: 1.1rem 1.25rem; }
+  .portada.baja .cifra strong { font-size: 2.1rem; }
+  .portada.baja .cobro { font-size: .95rem; }
+}
+
+/* Futuro: el camino de los próximos meses */
+.el-camino { margin: 0 0 1.1rem; padding: 1.1rem 1rem; background: var(--violeta); border: 1px solid var(--pico-card-border-color); border-radius: 1.5rem; box-shadow: var(--pico-card-box-shadow); }
+.el-camino > p { margin: 0 0 .75rem; color: var(--lavanda); }
+.camino { position: relative; }
+.camino.de-6 { display: none; }
+.camino svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.camino path { fill: none; stroke: var(--violeta-claro); stroke-width: 16px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.camino .raya { stroke: var(--oro-viejo); stroke-width: 2px; stroke-dasharray: 2 8; }
+.parada { position: absolute; display: flex; flex-direction: column; align-items: center; width: 33%; padding-top: .46rem; transform: translateX(-50%); color: inherit; font-size: .85rem; line-height: 1.25; text-align: center; text-decoration: none; }
+.parada i { display: grid; place-items: center; width: 1.1rem; height: 1.1rem; margin: 1rem 0 1rem; border: 3px solid var(--oro); border-radius: 50%; background: var(--violeta); }
+.parada.en-rojo i { border-color: var(--magenta); }
+.parada.con-hito i { width: 2.2rem; height: 2.2rem; margin: .45rem 0; border-width: 2px; }
+.parada.con-hito i img { width: 1.6rem; height: 1.6rem; }
+.parada.aqui i { width: 3.1rem; height: 3.1rem; margin: 0; overflow: hidden; }
+.parada.aqui i img { width: 100%; height: 100%; object-fit: cover; }
+.parada span { color: var(--lavanda); }
+.parada strong { white-space: nowrap; }
+.parada small { color: var(--oro); font-size: .72rem; }
+.parada.en-rojo strong { color: var(--magenta-texto); }
+.parada:hover strong { text-decoration: underline; }
+.parada:focus-visible { outline: 2px solid var(--oro); border-radius: .75rem; }
+.hitos { margin: 0; padding: 0; }
+.hitos li { display: flex; align-items: center; gap: .75rem; margin: 0; padding: .5rem 0; list-style: none; line-height: 1.3; }
+.hitos li + li { border-top: 1px solid var(--linea); }
+.hitos img { flex: none; width: 1.8rem; height: 1.8rem; }
+.hitos span { min-width: 0; overflow-wrap: anywhere; }
+.hitos small { display: block; color: var(--lavanda); }
+#d-meses .meses-futuro { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+#d-meses .fila-mes { padding-inline: .25rem; }
+@media (min-width: 701px) {
+  .camino.de-3 { display: none; }
+  .camino.de-6 { display: block; }
+  .de-6 .parada { width: 16.6%; }
+}

@@ -1,7 +1,7 @@
 // Pantallas como texto HTML. `h` escapa todo lo que se interpola; aquí no se cambia ningún dato.
 import * as bd from "./datos.js";
 import * as dom from "./dominio.js";
-import { MESES, fecha, miles, nombreMes, pesos, porcentaje } from "./formato.js";
+import { MESES, fecha, miles, nombreMes, pesos, porcentaje, redondear } from "./formato.js";
 import { LADOS } from "./imagen.js";
 
 class Html { constructor(t) { this.t = t; } toString() { return this.t; } }
@@ -165,9 +165,25 @@ function porDias(d, hoy, { dia = null, n = 31, desde = null, visto = 0 } = {}) {
   ${vistos.length ? h`<details class="plegable" id="todos-los-dias"><summary>Todo, del ${primero} al ${ultimo}<small>${cuantos(vistos)}</small></summary><table class="por-dia"><thead><tr><th class="num">Día</th><th>Qué</th><th class="dinero">Valor</th></tr></thead><tbody>${vistos.map((x) => filaDia(x, hoy, elegido))}</tbody></table>${vistos.some((x) => x.info) && h`<p><small>Las compras con la tarjeta no se suman: la plata sale el día que pagas la tarjeta.</small></p>`}</details>` : h`<p class="sin-datos">No hay nada en estos días.</p>`}</div>`;
   const meses = bd.mesesParaElegir(d, hoy), [k, primerMes, ultimoMes] = [[c.anio, c.mes], meses[0], meses.at(-1)].map((x) => dom.clave(...x));
   const selector = h`<div class="rango cual-mes">${mover("atras", visto - 1, "Mes anterior", k > primerMes, "mover-mes")}<span><strong>${nombreMes(c.anio, c.mes)}</strong>${visto !== 0 && h`<button type="button" class="volver" data-clic="mover-mes" data-n="0">Volver a hoy</button>`}${visto > 0 && c.estimado && h`<small>estimado con tus valores de ahora</small>`}</span>${mover("adelante", visto + 1, "Mes siguiente", k < ultimoMes, "mover-mes")}</div>`;
-  return h`<article class="por-dias"><header><h2>Tu mes por días</h2><div class="cual-cara"><button type="button" data-clic="cara" data-id="cara-calendario" aria-pressed="true">Calendario</button><button type="button" data-clic="cara" data-id="cara-grafica" aria-pressed="false">Gráfica</button></div></header>
+  return h`<details class="desplegable por-dias" id="mes-por-dias">${cabeza("destello", "Calendario y gráfica", "Tu mes, día por día")}<div class="cual-cara"><button type="button" data-clic="cara" data-id="cara-calendario" aria-pressed="true">Calendario</button><button type="button" data-clic="cara" data-id="cara-grafica" aria-pressed="false">Gráfica</button></div>
   ${selector}
-  <div class="caras" id="caras">${calendario}${grafica}</div></article>`;
+  <div class="caras" id="caras">${calendario}${grafica}</div></details>`;
+}
+
+/** «hoy», «mañana», «en 3 días»… */
+const cuando = (f, hoy) => { const n = dom.diasEntre(hoy, f); return n === 0 ? "hoy" : n === 1 ? "mañana" : n > 1 ? `en ${n} días` : n === -1 ? "ayer, sin marcar" : `hace ${-n} días, sin marcar`; };
+const diaYMes = (f) => { const [, m, x] = dom.partes(f); return `${x} de ${MESES[m - 1]}`; };
+/** El anillo del mes: la parte de lo que entró que queda libre. */
+function anillo({ ingresos, libre }) {
+  const largo = 2 * Math.PI * 52, parte = Math.max(0, Math.min(1, libre / ingresos)), falta = redondear(libre) < 0;
+  return h`<div class="anillo${si(falta, " pasado")}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/>${parte > 0 && h`<circle class="queda" cx="60" cy="60" r="52" stroke-dasharray="${(largo * parte).toFixed(1)} ${largo.toFixed(1)}"/>`}</svg>
+    <p><small>${falta ? "Te faltan" : "Te quedan libres"}</small><strong>${pesos(Math.abs(libre))}</strong><small>${falta ? "entraron" : "de"} ${pesos(ingresos)}</small></p></div>`;
+}
+function semana(dias, hoy) {
+  return h`<div class="semana">${dias.map((x, i) => {
+    const n = Number(x.fecha.slice(8)), clases = Object.keys(CLASES).map((c) => x.movs.filter((y) => y.clase === c)).filter((y) => y.length);
+    return h`<button type="button" class="dia-cal${si(x.fecha === hoy, " hoy")}" data-clic="dia-semana" data-fecha="${x.fecha}" aria-label="${DIAS[(i + 1) % 7]} ${n}${si(x.fecha === hoy, ", hoy")}${x.movs.length > 0 && `: ${x.movs.map((y) => y.nombre).join(", ")}`}"><small>${"LMMJVSD"[i]}</small>${n}<span>${clases.map((y) => punto({ clase: y[0].clase, hecho: y.every((z) => z.hecho) }))}</span></button>`;
+  })}</div>`;
 }
 
 export function inicio(d, hoy, { recordar, instalar, dias }) {
@@ -175,17 +191,26 @@ export function inicio(d, hoy, { recordar, instalar, dias }) {
   const conTarjeta = bd.usaTarjeta(d), conLaTarjeta = d.compras.filter((c) => c.fecha === hoy).reduce((s, c) => s + c.valor, 0);
   const deHoy = Object.values(d.meses).flatMap((x) => x.extras).filter((x) => x.fecha === hoy), gastoHoy = deHoy.filter((x) => x.tipo === "gasto").reduce((s, x) => s + x.valor, 0);
   const entroHoy = deHoy.filter((x) => x.tipo === "ingreso").reduce((s, x) => s + x.valor, 0);
-  return h`<header class="portada"><h1>${nombreMes(anio, mes)}</h1>
+  const g = dom.gastoDeHoy(libre, gastoHoy, hoy), sigue = bd.loQueSigue(d, hoy), quedan = redondear(g.quedan);
+  const dato = (nombre, valor, detalle) => h`<li><small>${nombre}</small><strong>${valor}</strong>${detalle && h`<small>${detalle}</small>`}</li>`;
+  return h`<header class="portada baja"><h1>${nombreMes(anio, mes)}</h1>
   ${p.existe ? h`<p>Te quedan libres</p><p class="cifra libre ${si(libre < 0, "negativo", "positivo")}"><strong>${pesos(libre)}</strong></p>`
     : h`<p>Este mes todavía no está creado.</p><p class="cobro"><a role="button" href="#/mes">Empezar ${nombreMes(anio, mes)}</a></p>`}
-  ${conTarjeta && h`<p class="cobro">Te quedan <strong>${pesos(p.cupo.disponible)}</strong> de cupo en la tarjeta</p>`}</header>
+  ${conTarjeta && h`<p class="cobro">Cupo de la tarjeta: <strong>${pesos(p.cupo.disponible)}</strong></p>`}</header>
 ${AVISO}
 ${instalar && h`<div class="nota"><p>Instala la app para abrirla desde tu pantalla de inicio y usarla sin internet.</p><a role="button" class="outline" href="#/ajustes/instalar">Instalar</a></div>`}
 ${recordar && h`<div class="nota"><p>${d.ultimaCopia ? `Tu última copia es del ${fecha(d.ultimaCopia)}.` : "Aún no tienes una copia de tus cuentas."} Si pierdes este dispositivo, se pierden con él.</p><button class="outline" data-clic="copia">Guardar copia</button></div>`}
-${porDias(d, hoy, dias)}
-<article class="tarjeta-hoy"><header><h2>Hoy</h2><strong>${pesos(gastoHoy)}</strong></header>
-  <p><small>${deHoy.length || conLaTarjeta ? [gastoHoy ? "de tu dinero libre" : "no has gastado de tu dinero libre", conLaTarjeta && `${pesos(conLaTarjeta)} con la tarjeta`, entroHoy && `entraron ${pesos(entroHoy)}`].filter(Boolean).join(" · ") : "Toca una categoría para anotar lo que gastes hoy"}</small></p>
-  <div class="cats">${masUsadas(d).map((c) => h`<button type="button" data-clic="anotar" data-cat="${c}">${bd.CATEGORIAS_DIA.gasto[c]}</button>`)}<button type="button" class="otra" data-clic="anotar">+ Otro</button></div></article>`;
+<div class="columnas del-inicio"><article class="tarjeta-hoy"><header><h2>Tu mes</h2></header>
+  <div class="hoy-cifras">${p.existe && p.resumen.ingresos > 0 && anillo(p.resumen)}<ul>${p.existe && dato("Ingresos del mes", pesos(p.resumen.ingresos), entroHoy > 0 && `hoy entraron ${pesos(entroHoy)}`)}
+    ${dato("Gastaste hoy", pesos(gastoHoy), p.existe && g.tope > 0 && (quedan < 0 ? `te pasaste ${pesos(-quedan)} de lo de hoy` : `puedes gastar ${pesos(quedan)} más`))}${conLaTarjeta > 0 && dato("Con la tarjeta", pesos(conLaTarjeta), "se descuenta cuando la pagas")}
+    ${sigue.ingreso && dato("Te llega plata", cuando(sigue.ingreso.fecha, hoy), `${sigue.ingreso.nombre}, ${pesos(sigue.ingreso.valor)}`)}</ul></div>
+  <p><small>${p.existe && g.tope > 0 ? (g.dias === 1 ? "Lo de hoy es todo tu dinero libre: es el último día del mes." : `Lo de hoy es tu dinero libre repartido en los ${g.dias} días que faltan del mes.`) : p.existe ? "Este mes no te queda dinero libre para gastar." : "Toca una categoría para anotar lo que gastes hoy."}</small></p>
+  <div class="cats">${masUsadas(d).map((c) => h`<button type="button" data-clic="anotar" data-cat="${c}">${bd.CATEGORIAS_DIA.gasto[c]}</button>`)}<button type="button" class="otra" data-clic="anotar">+ Otro</button></div></article>
+<article class="lo-que-sigue"><header><h2>Lo que sigue</h2></header>
+  ${semana(sigue.semana, hoy)}
+  ${sigue.pagos.length ? h`<ul class="proximos">${sigue.pagos.map((x) => h`<li><a href="${deMes(...(x.para ?? dom.partes(x.fecha).slice(0, 2)))}">${punto({ ...x, hecho: false })}<span>${x.nombre}<small class="${si(x.fecha < hoy, "tarde")}">${cuando(x.fecha, hoy)}${x.fecha > hoy && `, ${diaYMes(x.fecha)}`}</small></span><strong>${pesos(x.valor)}</strong></a></li>`)}</ul>`
+    : h`<p class="sin-datos">No tienes pagos con fecha en los próximos meses.</p>`}</article></div>
+${porDias(d, hoy, dias)}`;
 }
 
 // --- Mes ---------------------------------------------------------------------
@@ -588,6 +613,28 @@ export function formDeuda(hoy, x) {
 }
 
 // --- Proyección --------------------------------------------------------------
+const PARADAS = { cambio: ["destello", (x) => `«${x.nombre}» pasa a ${pesos(x.valor)}`], tarjeta: ["flecha", (x, fin) => `Última cuota de la tarjeta${fin ? ` (se cobra el ${fecha(fin)})` : ""}`],
+  deuda: ["estrella", (x) => `Terminas de pagar «${x.nombre}»`], ahorro: ["estrella-azul", (x) => `Completas «${x.nombre}»`] };
+/** Los próximos meses como un camino que va y vuelve, con lo que pasa en cada uno. Se dibuja para pantalla angosta y ancha; el CSS muestra uno. */
+function camino({ meses, hitos, ajustado, fin }) {
+  const cambia = meses.some((x) => Math.abs(x.libre - meses[0].libre) > 1), corto = (x) => `${MESES[x.mes - 1].slice(0, 3)}${x.mes === 1 || x === meses[0] ? ` ${x.anio}` : ""}`;
+  const dibujo = (columnas) => {
+    const filas = Math.ceil(meses.length / columnas), x = (i) => { const j = i % columnas; return ((Math.floor(i / columnas) % 2 ? columnas - 1 - j : j) + 0.5) / columnas * 100; }, y = (f) => f * 100 + 28;
+    const via = Array.from({ length: filas }, (_, f) => {
+      const fin = x(f * columnas + columnas - 1), afuera = fin + (f % 2 ? -1 : 1) * 60 / columnas;
+      return `${f ? "" : `M${x(0)} ${y(0)}`}H${fin}${f < filas - 1 ? `C${afuera} ${y(f)} ${afuera} ${y(f + 1)} ${fin} ${y(f + 1)}` : ""}`;
+    }).join("");
+    return h`<div class="camino de-${columnas}" style="height:${filas * 7}rem"><svg viewBox="0 0 100 ${filas * 100}" preserveAspectRatio="none" aria-hidden="true"><path d="${via}"/><path class="raya" d="${via}"/></svg>
+    ${meses.map((m, i) => {
+      const suyos = hitos.filter((q) => q.i === i), apretado = cambia && m === ajustado;
+      return h`<a class="parada${si(!i, " aqui")}${si(suyos.length, " con-hito")}${si(m.libre < 0, " en-rojo")}" style="left:${x(i).toFixed(2)}%;top:${Math.floor(i / columnas) * 7}rem" href="${deMes(m.anio, m.mes)}"><i>${!i ? h`<img src="img/panel.svg" alt="">` : suyos.length ? emblema(PARADAS[suyos[0].tipo][0]) : ""}</i>
+      <span>${corto(m)}</span><strong>${pesos(m.libre)}</strong>${!i ? h`<small>aquí vas</small>` : apretado && h`<small>el más apretado</small>`}</a>`;
+    })}</div>`;
+  };
+  return h`<section class="el-camino"><h2>El camino</h2><p><small>Lo que te queda libre cada mes. Toca uno para verlo.</small></p>${dibujo(3)}${dibujo(6)}
+  ${hitos.length > 0 && h`<h3 class="dia">En el camino</h3><ul class="hitos">${hitos.map((q) => h`<li>${emblema(PARADAS[q.tipo][0])}<span>${PARADAS[q.tipo][1](q, fin)}<small>${nombreMes(meses[q.i].anio, meses[q.i].mes)}</small></span></li>`)}</ul>`}</section>`;
+}
+
 export function proyeccion(d, p) {
   const conDeudas = p.meses.some((x) => x.deudas > 0), conTarjeta = bd.usaTarjeta(d), meses = p.meses, c = (n) => h`<td class="dinero">${pesos(n)}</td>`;
   const cambia = meses.some((x) => Math.abs(x.libre - meses[0].libre) > 1), ultima = conTarjeta ? meses.findLastIndex((x) => x.tarjeta > 0) : -1;
@@ -601,9 +648,10 @@ export function proyeccion(d, p) {
   return h`<header class="titulo"><h1>${medalla("proyeccion")}Próximos 12 meses</h1></header>
 <section class="franja">${conTarjeta && h`${dato("Terminas la tarjeta", p.fin ? fecha(p.fin) : "No debes nada")}${p.deuda > 0 && dato("Debes en la tarjeta", pesos(p.deuda))}`}
   ${cambia ? dato(`Mes más apretado: ${nombreMes(p.ajustado.anio, p.ajustado.mes)}`, pesos(p.ajustado.libre), si(p.ajustado.libre < 0, "negativo")) : dato("Libre cada mes", pesos(meses[0].libre), si(meses[0].libre < 0, "negativo"))}</section>
-<h2 class="aparte">Mes a mes</h2>
+${camino(p)}
+<details class="desplegable" id="d-meses">${cabeza("mariquita", "Mes a mes", "En qué se va la plata de cada mes")}
 <ul class="leyenda" aria-hidden="true"><li><i class="r-gastos"></i>Gastos</li>${conTarjeta && h`<li><i class="r-tarjeta"></i>Tarjeta</li>`}${conDeudas && h`<li><i class="r-deudas"></i>Deudas</li>`}<li><i class="r-ahorros"></i>Ahorros</li><li><i class="r-libre"></i>Libre</li></ul>
-<ul class="meses-futuro">${meses.map(filaMes)}</ul>
+<ul class="meses-futuro">${meses.map(filaMes)}</ul></details>
 <details class="desplegable" id="d-detalle">${cabeza("estrella", "Detalle", "Todos los números de cada mes")}
   <div class="ancha" tabindex="0" role="region" aria-label="Detalle por mes"><table><thead><tr><th>Mes</th><th class="dinero">Libre</th><th class="dinero">Ingresos</th><th class="dinero">Gastos</th>${conTarjeta && h`<th class="dinero">Tarjeta</th>`}${conDeudas && h`<th class="dinero">Deudas</th>`}<th class="dinero">Ahorros</th></tr></thead>
   <tbody>${meses.map(fila)}</tbody></table></div></details>
