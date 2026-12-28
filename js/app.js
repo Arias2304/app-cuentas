@@ -280,7 +280,11 @@ const CLICS = { // al tocar un botón
     caras.scrollTo({ left: document.getElementById(e.dataset.id).offsetLeft - caras.offsetLeft, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     return false;
   },
-  "ver-dia": (e) => { verDias = { ...verDias, dia: Number(e.dataset.n) }; },
+  "ver-dia": (e) => { // abre el detalle de ese día; si ya se está viendo, lo cierra
+    const abrir = e.getAttribute("aria-pressed") !== "true" || !e.closest(".cara").querySelector(".del-dia").open;
+    verDias = { ...verDias, dia: Number(e.dataset.n) };
+    principal.querySelectorAll(".del-dia").forEach((x) => { x.open = abrir; });
+  },
   "cuantos-dias": (e) => { verDias = { ...verDias, n: Number(e.dataset.n), desde: null }; },
   "mover-dias": (e) => { verDias = { ...verDias, desde: Number(e.dataset.n) }; },
   abrir: (e) => { // las partes del reparto del mes abren su sección

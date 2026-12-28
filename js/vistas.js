@@ -128,11 +128,14 @@ function porDias(d, hoy, { dia = null, n = 31, desde = null } = {}) {
     return h`<button type="button" class="dia-cal${si(k === hoyEs, " hoy")}" data-clic="ver-dia" data-n="${k}" aria-pressed="${String(k === elegido)}" aria-label="${k} de ${mes}${si(k === hoyEs, ", hoy")}${suyos.length > 0 && `: ${suyos.map((x) => x.nombre).join(", ")}`}">${k}<span>${puntos.map(punto)}</span></button>`;
   };
   const suyos = del(elegido), fijos = c.sinDia.filter((x) => x.fijo);
+  // empiezan cerradas para que no quede largo; tocar un día abre la suya (`ver-dia` en app.js)
+  const cuantos = (x) => (x.length === 1 ? "1 movimiento" : x.length ? `${x.length} movimientos` : "sin movimientos");
+  const delDia = (cara) => h`<details class="plegable del-dia" id="dia-${cara}"><summary>${elegido} de ${mes}${si(elegido === hoyEs, ", hoy")}<small>${cuantos(suyos)}</small></summary>
+    ${suyos.length ? h`<table class="por-dia"><tbody>${suyos.map((x) => filaDia(x, hoy))}</tbody></table>` : h`<p><small>No hay nada este día.</small></p>`}</details>`;
   const calendario = h`<div class="cara" id="cara-calendario"><div class="calendario"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>${Array.from({ length: vacios }, () => h`<b></b>`)}${todos.map(casilla)}</div>
   ${leyenda}<p class="ayuda"><small>Punto lleno: ya pasó. Vacío: falta.</small></p>
-  <div class="del-dia" aria-live="polite"><h3 class="dia">${elegido} de ${mes}${si(elegido === hoyEs, ", hoy")}</h3>
-  ${suyos.length ? h`<table class="por-dia"><tbody>${suyos.map((x) => filaDia(x, hoy))}</tbody></table>` : h`<p><small>No hay nada este día.</small></p>`}</div>
-  ${c.sinDia.length > 0 && h`<details class="sin-fecha" id="sin-fecha"><summary>${c.sinDia.length} sin día este mes</summary>
+  ${delDia("calendario")}
+  ${c.sinDia.length > 0 && h`<details class="plegable" id="sin-fecha"><summary>Sin día este mes<small>${c.sinDia.length}</small></summary>
     <ul>${c.sinDia.map((x) => h`<li><span>${punto(x)}${x.nombre}</span><strong>${pesos(x.valor)}</strong></li>`)}</ul>
     ${fijos.length > 0 && h`<p><a href="#/ajustes/${si(fijos.some((x) => x.clase === "gasto"), "gastos", "ingresos")}">Ponerles el día en Ajustes</a></p>`}</details>`}</div>`;
 
@@ -141,7 +144,15 @@ function porDias(d, hoy, { dia = null, n = 31, desde = null } = {}) {
   const dias = todos.slice(primero - 1, ultimo), tope = (f) => Math.max(0, ...dias.map((k) => suma(f(k)))), masEntra = tope(entra), masSale = tope(sale), total = masEntra + masSale || 1;
   const alto = (v) => `height:${(v / total * 10).toFixed(2)}rem`; // arriba y abajo con la misma escala, y cada lado solo con el alto que necesita
   const barras = (lista) => lista.map((x) => h`<i class="c-${x.clase}${si(x.hecho, " hecho")}" style="${alto(x.valor)}"></i>`);
-  const columna = (k) => h`<button type="button" class="columna${si(k === hoyEs, " hoy")}" data-clic="ver-dia" data-n="${k}" aria-pressed="${String(k === elegido)}" aria-label="${k} de ${mes}: entra ${pesos(suma(entra(k)))}, sale ${pesos(suma(sale(k)))}" title="${k} de ${mes}: entra ${pesos(suma(entra(k)))}, sale ${pesos(suma(sale(k)))}"><span class="sube" style="${alto(masEntra)}">${barras(entra(k))}</span><span class="baja" style="${alto(masSale)}">${barras(sale(k))}</span><small>${si(dias.length <= 15 || k === 1 || k % 5 === 0, k)}</small></button>`;
+  // con muchos días solo caben algunos números: hoy y el elegido siempre, y los de 5 en 5 que no los tapen
+  const libre = dias.length > 15 ? (hoyEs === primero || hoyEs === ultimo ? 5 : 3) : dias.length > 7 ? 2 : 1; // lo que ocupa la etiqueta de hoy
+  const rotulo = (k) => {
+    if (k === hoyEs) return "Hoy";
+    if (Math.abs(k - hoyEs) < libre) return "";
+    return dias.length <= 15 || k === elegido || ((k === 1 || k % 5 === 0) && Math.abs(k - elegido) > 1) ? k : "";
+  };
+  const orilla = (k) => si(k === primero, " primera", si(k === ultimo, " ultima"));
+  const columna = (k) => h`<button type="button" class="columna${si(k === hoyEs, " hoy")}${orilla(k)}" data-clic="ver-dia" data-n="${k}" aria-pressed="${String(k === elegido)}" aria-label="${k} de ${mes}${si(k === hoyEs, ", hoy")}: entra ${pesos(suma(entra(k)))}, sale ${pesos(suma(sale(k)))}" title="${k} de ${mes}: entra ${pesos(suma(entra(k)))}, sale ${pesos(suma(sale(k)))}"><span class="sube" style="${alto(masEntra)}">${barras(entra(k))}</span><span class="baja" style="${alto(masSale)}">${barras(sale(k))}</span><small>${rotulo(k)}</small></button>`;
   const mover = (lado, a, texto, activo) => h`<button type="button" class="outline secondary flecha" data-clic="mover-dias" data-n="${a}" aria-label="${texto}"${si(!activo, h` disabled`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${CHEVRON[lado]}"/></svg></button>`;
   const largo = ultimo - primero + 1, movs = vistos.filter((x) => !x.info);
   const grafica = h`<div class="cara" id="cara-grafica"><div class="rapidas">${DIAS_GRAFICA.map((x) => h`<button type="button" class="outline secondary" data-clic="cuantos-dias" data-n="${x}" aria-pressed="${String(x === n)}">${x === 31 ? "Todo el mes" : `${x} días`}</button>`)}</div>
@@ -149,8 +160,8 @@ function porDias(d, hoy, { dia = null, n = 31, desde = null } = {}) {
   <p class="totales"><span>Entra <strong>${pesos(suma(movs.filter((x) => x.clase === "ingreso")))}</strong></span><span>Sale <strong>${pesos(suma(movs.filter((x) => x.clase !== "ingreso")))}</strong></span></p>
   <div class="barras" style="grid-template-columns:repeat(${dias.length},minmax(0,1fr))">${dias.map(columna)}</div>
   ${leyenda}
-  ${vistos.length ? h`<table class="por-dia"><thead><tr><th class="num">Día</th><th>Qué</th><th class="dinero">Valor</th></tr></thead><tbody>${vistos.map((x) => filaDia(x, hoy, elegido))}</tbody></table>` : h`<p class="sin-datos">No hay nada en estos días.</p>`}
-  ${vistos.some((x) => x.info) && h`<p><small>Las compras con la tarjeta no se suman: la plata sale el día que pagas la tarjeta.</small></p>`}</div>`;
+  ${delDia("grafica")}
+  ${vistos.length ? h`<details class="plegable" id="todos-los-dias"><summary>Todo, del ${primero} al ${ultimo}<small>${cuantos(vistos)}</small></summary><table class="por-dia"><thead><tr><th class="num">Día</th><th>Qué</th><th class="dinero">Valor</th></tr></thead><tbody>${vistos.map((x) => filaDia(x, hoy, elegido))}</tbody></table>${vistos.some((x) => x.info) && h`<p><small>Las compras con la tarjeta no se suman: la plata sale el día que pagas la tarjeta.</small></p>`}</details>` : h`<p class="sin-datos">No hay nada en estos días.</p>`}</div>`;
   return h`<article class="por-dias"><header><h2>Tu mes por días</h2><div class="cual-cara"><button type="button" data-clic="cara" data-id="cara-calendario" aria-pressed="true">Calendario</button><button type="button" data-clic="cara" data-id="cara-grafica" aria-pressed="false">Gráfica</button></div></header>
   <div class="caras" id="caras">${calendario}${grafica}</div></article>`;
 }

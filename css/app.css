@@ -694,6 +694,7 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .dia-cal:hover, .columna:hover { background: var(--violeta-claro); }
 .dia-cal.hoy { border-color: var(--oro); font-weight: 700; }
 .dia-cal[aria-pressed=true], .columna[aria-pressed=true] { background: var(--violeta-claro); }
+.columna[aria-pressed=true] > small { color: var(--marfil); font-weight: 700; }
 .dia-cal:focus-visible, .columna:focus-visible, .cual-cara button:focus-visible { outline: 2px solid var(--oro); outline-offset: -1px; }
 .cara .leyenda { margin: .8rem 0 0; }
 .cara .leyenda .punto { width: .55rem; height: .55rem; }
@@ -706,30 +707,42 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .por-dia td small { display: block; }
 .por-dia .info .dinero { color: var(--lavanda); }
 .por-dia .elegido td { background: var(--violeta-claro); }
-.sin-fecha { margin: .8rem 0 0; }
-.sin-fecha summary { color: var(--oro); font-size: .95rem; }
-.sin-fecha ul { margin: 0; padding: 0; }
-.sin-fecha li { display: flex; justify-content: space-between; gap: 1rem; margin: 0; padding: .3rem 0; list-style: none; }
-.sin-fecha li span { min-width: 0; overflow-wrap: anywhere; }
-.sin-fecha li strong { white-space: nowrap; }
-.sin-fecha .punto { margin-right: .5rem; }
+.plegable { margin: 0; padding: .7rem 0; border-top: 1px solid var(--linea); }
+.cara .leyenda + .plegable, .ayuda + .plegable { margin-top: .7rem; }
+.plegable:last-child { padding-bottom: 0; }
+.plegable summary { display: flex; align-items: center; gap: .75rem; margin: 0; color: var(--oro); font-size: .95rem; line-height: 1.4; }
+.plegable summary small { margin-left: auto; white-space: nowrap; }
+.plegable summary::after { flex: none; margin: 0; }
+.plegable summary:focus-visible { outline: 2px solid var(--oro); outline-offset: 2px; border-radius: .4rem; }
+.plegable ul { margin: 0; padding: 0; }
+.plegable li { display: flex; justify-content: space-between; gap: 1rem; margin: 0; padding: .3rem 0; list-style: none; }
+.plegable li span { min-width: 0; overflow-wrap: anywhere; }
+.plegable li strong { white-space: nowrap; }
+.plegable .punto { margin-right: .5rem; }
 .rango { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: .6rem 0 0; font-size: .95rem; }
 .rango .flecha { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; margin: 0; padding: 0; border-radius: 50%; }
 .rango .flecha svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .cara .totales { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; color: var(--lavanda); font-size: .95rem; }
 .totales strong { color: var(--marfil); white-space: nowrap; }
 .barras { display: grid; margin: .6rem 0 0; }
-.columna { display: flex; flex-direction: column; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: .4rem; background: none; box-shadow: none; }
+.columna { position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: .4rem; background: none; box-shadow: none; }
 .columna > span { display: flex; flex-direction: column; align-items: center; gap: 2px; box-sizing: content-box; }
 .columna .sube { justify-content: flex-end; border-bottom: 1px solid var(--borde); padding: .75rem 0 1px; }
 .columna .baja { padding: 1px 0 .75rem; }
 .columna i { flex: none; width: calc(100% - 2px); max-width: 1.5rem; min-height: 3px; border: 1px solid var(--c); border-radius: 3px; }
 .columna i.hecho { background: var(--c); }
 .columna > small { height: 1.2rem; font-size: .7rem; line-height: 1.2rem; white-space: nowrap; }
-.columna.hoy > small { color: var(--oro); font-weight: 700; }
+/* Hoy: una columna de luz con su línea punteada y la etiqueta, que se ve aunque los días sean angostos */
+.columna.hoy { background: linear-gradient(to top, rgba(var(--brillo), .38), rgba(var(--brillo), .06)); border-radius: 1rem 1rem .4rem .4rem; }
+.columna.hoy::before { content: ""; position: absolute; inset: .3rem auto 1.5rem 50%; border-left: 2px dotted var(--oro); transform: translateX(-50%); }
+.columna.hoy > span { position: relative; }
+.columna.hoy > small { align-self: center; padding: 0 .35rem; border-radius: 1rem; background: var(--oro); color: var(--pico-primary-inverse); font-weight: 700; }
+.columna.hoy.primera > small { align-self: flex-start; }
+.columna.hoy.ultima > small { align-self: flex-end; }
 .fijos .medio:has([value=tarjeta]:checked) ~ .dia-mes { display: none; }
 .dia-mes input { max-width: 9rem; }
 .dia-mes small, .form-compra label > small { display: block; margin: .35rem 0 0; color: var(--lavanda); }
 @media (prefers-reduced-motion: reduce) { .caras { transition: none; } }
 .form-compra label > input:has(+ small) { margin-bottom: 0; }
 .form-compra label > small { margin-bottom: 1rem; }
+@media (max-width: 360px) { .columna.hoy > small { padding: 0 .25rem; font-size: .62rem; } }
