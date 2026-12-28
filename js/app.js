@@ -48,7 +48,7 @@ function vista() {
   const uno = (lista) => lista.find((c) => c.id === Number(x));
   if (seccion === "mes") return ["mes", v.mes(d, hoy, ...mesVisto(), verParte)];
   if (seccion === "tarjeta") {
-    if (!x || x === "ver") return ["tarjeta", v.tarjeta(d, hoy, y)];
+    if (!x || x === "ver") return ["tarjeta", v.tarjeta(d, hoy, verTarjeta)];
     if (x === "nueva") return ["tarjeta", v.formCompra(d, hoy)];
     const c = uno(d.compras);
     return ["tarjeta", !c ? v.noExiste() : y === "editar" ? v.formCompra(d, hoy, c) : v.detalleCompra(d, hoy, c)];
@@ -71,6 +71,7 @@ function vista() {
   return ["inicio", v.inicio(d, hoy, { recordar, instalar: !instalada() && !recordar && innerWidth < 800, dias: verDias, diaReloj })];
 }
 
+let verTarjeta = { paso: 0, elegida: null }; // el control de los meses y la compra que se está viendo en Tarjeta
 let verParte = "libre"; // la parte del círculo de Mes que se está viendo; se conserva al cambiar de mes
 
 // --- Inicio: calendario y gráfica que se deslizan ----------------------------
@@ -117,8 +118,6 @@ function actualizar(viejo, nuevo) {
 }
 
 const abiertas = new Set(JSON.parse(sessionStorage.getItem("abiertas") || "[]"));
-// Las que empiezan abiertas (data-abierta) se recuerdan al revés: cuáles cerró la persona
-const cerradas = new Set(JSON.parse(sessionStorage.getItem("cerradas") || "[]"));
 function pintar(entera = true) {
   const [seccion, html] = vista();
   menu.hidden = !d;
@@ -127,7 +126,7 @@ function pintar(entera = true) {
   if (entera) principal.innerHTML = String(html);
   else { const t = document.createElement("main"); t.innerHTML = String(html); actualizar(principal, t); }
   principal.querySelectorAll("details.desplegable").forEach((x) => {
-    x.open = "abierta" in x.dataset ? !cerradas.has(x.id) : abiertas.has(x.id);
+    x.open = abiertas.has(x.id);
   });
   medidas.disconnect();
   principal.querySelectorAll(".cara").forEach((x) => medidas.observe(x));
@@ -138,15 +137,15 @@ function pintar(entera = true) {
 }
 document.addEventListener("toggle", (e) => {
   if (!e.target.matches?.("details.desplegable") || !e.target.isConnected) return;
-  const x = e.target, [lista, abrir] = "abierta" in x.dataset ? [cerradas, !x.open] : [abiertas, x.open];
-  if (abrir) lista.add(x.id); else lista.delete(x.id);
+  const x = e.target;
+  if (x.open) abiertas.add(x.id); else abiertas.delete(x.id);
   sessionStorage.setItem("abiertas", JSON.stringify([...abiertas]));
-  sessionStorage.setItem("cerradas", JSON.stringify([...cerradas]));
 }, true);
 
 function navegar() {
   volverAHoy();
   if (ruta()[0] !== "mes") verParte = "libre";
+  if (ruta()[0] !== "tarjeta") verTarjeta = { paso: 0, elegida: null };
   if (ruta()[0] === "anotar") { // acceso directo desde el ícono de la app
     history.replaceState(null, "", "#/mes");
     pintar();
@@ -294,6 +293,7 @@ const CLICS = { // al tocar un botón
   "dia-reloj": (e) => { verReloj(Number(e.dataset.n)); return false; },
   "mover-mes": (e) => { verDias = { ...verDias, dia: null, desde: null, visto: Number(e.dataset.n) }; },
   "mover-dias": (e) => { verDias = { ...verDias, desde: Number(e.dataset.n) }; },
+  "ver-compra": (e) => { verTarjeta = { ...verTarjeta, elegida: Number(e.dataset.id) }; },
   "parte-mes": (e) => { verParte = e.dataset.parte; },
   abrir: (e) => { // abre una sección plegable y la deja a la vista
     const x = document.getElementById(e.dataset.id);
@@ -366,6 +366,12 @@ document.addEventListener("submit", (ev) => {
 document.addEventListener("click", (ev) => {
   const e = ev.target.closest("[data-clic]");
   if (e && (!e.dataset.confirmar || confirm(e.dataset.confirmar))) hacer(() => CLICS[e.dataset.clic](e));
+});
+// El control de Tarjeta: la tarjeta se vacía mientras se mueve
+document.addEventListener("input", (ev) => {
+  if (ev.target.dataset.mover !== "tarjeta") return;
+  verTarjeta = { ...verTarjeta, paso: Number(ev.target.value) };
+  pintar(false);
 });
 // El reloj del inicio: se toca un día o se arrastra el dedo por el borde. El centro no cuenta, para poder bajar la página desde ahí.
 function verReloj(dia) {

@@ -171,21 +171,8 @@ details { margin-top: 1.25rem; }
 .desplegable > summary h2 { grid-area: 1 / 2; margin: 0; font-size: 1.05rem; }
 .desplegable > summary small { grid-area: 2 / 2; color: var(--lavanda); }
 .desplegable > summary strong { grid-area: 1 / 3 / 3 / 4; font-size: 1.15rem; white-space: nowrap; color: var(--marfil); }
-.cupo + .desplegable { margin-top: 1.1rem; }
-@media (prefers-reduced-motion: reduce) { .desplegable > summary::after { transition: none; } }
-
-.libre.positivo strong { color: var(--esmeralda); }
-.libre.negativo strong, strong.negativo { color: var(--magenta-texto); }
-.cupo.media { border-color: var(--magenta-texto); }
-.cupo-mes.media strong, .cupo.media .alerta { color: var(--magenta-texto); }
-.cupo.alta { border-color: var(--rojo); }
-.cupo > small { color: var(--lavanda); }
-.cupo .disponible { margin: 0; }
-.cupo .disponible strong { font-size: 2rem; line-height: 1.2; white-space: nowrap; }
-.cupo .uso { margin: 0; color: var(--lavanda); font-size: .9rem; }
-.cupo .uso strong { color: var(--pico-color); }
-.cupo + .nota { margin-top: 0; margin-bottom: 1.1rem; }
-.cupo-mes.alta strong, .cupo.alta .alerta { color: var(--rojo); }
+.cupo-mes.media strong { color: var(--magenta-texto); }
+.cupo-mes.alta strong { color: var(--rojo); }
 
 /* La estrella marca lo que salió bien */
 .libre.positivo strong::before, .estado.pagado::before, .meta::before { content: "★ "; content: "★ " / ""; }
@@ -228,12 +215,6 @@ progress, progress::-webkit-progress-bar { border-radius: 1rem; overflow: hidden
 progress::-webkit-progress-value { border-radius: 1rem; transition: inline-size .4s ease, background-color .4s ease; }
 progress::-moz-progress-bar { border-radius: 1rem; transition: background-color .4s ease; }
 progress.cumplida { --pico-progress-color: var(--esmeralda); }
-.cupo.media progress { --pico-progress-color: var(--magenta); }
-.cupo.alta progress { --pico-progress-color: var(--rojo); }
-.energia { position: relative; margin: .5rem 0 1.4rem; }
-.energia progress { display: block; width: 100%; margin: 0; }
-.energia span { position: absolute; top: 0; height: 1rem; border-left: 1px solid var(--lavanda); opacity: .7; }
-.energia span small { position: absolute; top: 1.05rem; left: 0; transform: translateX(-50%); color: var(--lavanda); font-size: .7rem; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { progress::-webkit-progress-value, progress::-moz-progress-bar { transition: none; } }
 
 /* Encabezados y acciones */
@@ -492,21 +473,6 @@ button.como-enlace { width: auto; margin: 0; padding: .2rem 0; border: 0; backgr
 #borrar summary { color: var(--lavanda); }
 
 /* Tarjeta: próximo cobro, compras con su avance por cuotas, detalle y formulario */
-.cobro-tarjeta { margin: 0 0 .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--linea); }
-.cobro-tarjeta strong { font-size: 1.15rem; }
-.cobro-tarjeta p { margin: 0; }
-.cobro-tarjeta small { color: var(--lavanda); }
-.pagos-mes details { margin: 0; }
-.mes-pago { padding: 0; border-bottom: 1px solid var(--linea); }
-.mes-pago:last-child { border-bottom: 0; }
-.mes-pago > summary { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; align-items: baseline; padding: .7rem 0; color: var(--marfil); }
-.mes-pago > summary::after { display: none; }
-.mes-pago > summary span::first-letter { text-transform: uppercase; }
-.mes-pago > summary span { display: block; }
-.mes-pago > summary i { grid-column: 1 / -1; height: .5rem; min-width: 4px; border-radius: 1rem; background: var(--magenta); }
-.mes-pago > summary small { grid-column: 1 / -1; color: var(--lavanda); }
-.mes-pago td small { display: block; color: var(--lavanda); }
-.cupo .uso { margin-top: .25rem; }
 .cabeza-lista { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 1.5rem 0 .6rem; }
 .cabeza-lista h2 { margin: 0; }
 .cabeza-lista [role=button] { width: auto; margin: 0; padding: .35rem .9rem; }
@@ -651,14 +617,7 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .balance-mes.compra > progress { margin: .6rem 0 0; }
 .grupo-compras .lista { margin-top: .4rem; }
 .grupo-compras .lista li:last-child { margin-bottom: 0; }
-.pestanas + .grupo-compras { margin-top: 1rem; }
-.pago-total { margin: .9rem 0 0; padding-top: .8rem; border-top: 1px solid var(--linea); }
-.pago-total p { margin: 0; }
-.pago-total p:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
-.pago-total p:first-child small { color: var(--lavanda); }
-.pago-total p:first-child strong { font-size: 1.25rem; white-space: nowrap; }
-.pago-total p + p { margin-top: .3rem; color: var(--lavanda); line-height: 1.35; }
-.pago-total p + p strong { color: var(--esmeralda); }
+#pago-total p strong { color: var(--esmeralda); }
 
 /* Inicio: el mes por días. Dos caras que se deslizan; app.js ajusta el alto a la que se ve */
 .cual-cara { display: grid; width: max-content; margin: 0 auto .9rem; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; border-radius: 2rem; background: var(--violeta-claro); }
@@ -862,3 +821,49 @@ html[data-imagen] main .centro-reloj img[src] { content: var(--mi-imagen); objec
   .fichas-mes button { padding-inline: .65rem; font-size: .85rem; }
 }
 @media (prefers-reduced-motion: reduce) { .circulo circle { transition: none; } }
+
+/* Tarjeta: la tarjeta que se vacía al mover los meses. La parte oscura (clara en los temas claros) es lo usado */
+.plastico { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 1.85; margin: 0 0 1rem; padding: 1.1rem 1.25rem; border-radius: 1.4rem; background: var(--oro-viejo); background: color-mix(in srgb, var(--oro-viejo) 62%, var(--noche)); box-shadow: 0 0 0 1px var(--oro-viejo), var(--pico-card-box-shadow); color: var(--marfil); }
+.plastico .usado { position: absolute; inset: 0 auto 0 0; z-index: -1; background: var(--violeta-claro); background: color-mix(in srgb, var(--oro-viejo) 18%, var(--noche)); transition: width .3s ease; }
+.plastico.media .usado { box-shadow: 3px 0 0 var(--magenta-texto); }
+.plastico.alta .usado { box-shadow: 3px 0 0 var(--rojo); }
+.plastico img { position: absolute; top: 1rem; right: 1.1rem; width: 4.2rem; height: 4.2rem; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 2px var(--oro-viejo); }
+[data-tema^=dulce] .plastico img { background: var(--cielo); }
+.plastico p { margin: 0; line-height: 1.2; }
+.plastico strong { font-size: clamp(1.7rem, 8.5vw, 2.3rem); white-space: nowrap; }
+/* Dentro de la tarjeta, para que el control no se mueva bajo el dedo cuando aparece o se va */
+.alerta-cupo { position: absolute; top: 1rem; left: 1.1rem; max-width: calc(100% - 7.2rem); padding: .2rem .7rem; border-radius: 1rem; background: var(--violeta); color: var(--magenta-texto); font-size: .85rem; font-weight: 700; line-height: 1.3; }
+.alta .alerta-cupo { color: var(--rojo); }
+.mover-tarjeta label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .75rem; margin: 0; }
+.mover-tarjeta label strong { font-size: 1.25rem; white-space: nowrap; }
+.nota:has(+ .de-tarjeta) { margin-bottom: 1.1rem; }
+.mover-tarjeta input[type=range] { --pico-range-border-color: var(--borde); --pico-range-active-border-color: var(--borde); --pico-range-thumb-color: var(--oro); --pico-range-thumb-active-color: var(--oro); --pico-range-thumb-border-color: var(--violeta); flex: 1 0 100%; height: 2.75rem; margin: .2rem 0 0; cursor: pointer; touch-action: pan-y; }
+.mover-tarjeta ::-webkit-slider-runnable-track { height: .5rem; border-radius: 1rem; }
+.mover-tarjeta ::-moz-range-track { height: .5rem; border-radius: 1rem; }
+.mover-tarjeta ::-webkit-slider-thumb { width: 1.75rem; height: 1.75rem; margin-top: -.625rem; }
+.mover-tarjeta ::-moz-range-thumb { width: 1.75rem; height: 1.75rem; }
+.mover-tarjeta p { margin: 0; }
+.mover-tarjeta small { color: var(--lavanda); }
+.orillas { display: flex; justify-content: space-between; }
+.que-pasa { min-height: 1.6rem; }
+.mover-tarjeta .corte { margin-top: .7rem; padding-top: .7rem; border-top: 1px solid var(--linea); line-height: 1.4; }
+.de-tarjeta article { margin: 0 0 1.1rem; }
+.a-cuotas h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
+.aros { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); gap: .5rem; }
+.aros button { display: flex; flex-direction: column; align-items: center; gap: .35rem; width: 100%; margin: 0; padding: .6rem .3rem; border: 1px solid var(--linea); border-radius: 1.1rem; background: none; box-shadow: none; color: var(--marfil); font-size: .85rem; line-height: 1.2; }
+.aros button:hover { background: var(--violeta-claro); }
+.aros button:focus-visible { outline: 2px solid var(--oro); outline-offset: 2px; }
+.aros [aria-pressed=true] { border-color: var(--oro); background: var(--violeta-claro); }
+.aros button > span:last-child { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.aro { position: relative; display: grid; place-items: center; width: 3.9rem; height: 3.9rem; }
+.aro svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.aro circle { fill: none; stroke: var(--linea); stroke-width: 7; transition: stroke .2s; }
+.aros [aria-pressed=true] circle { stroke: var(--borde); }
+.aros .aro .hecha { stroke: var(--s); }
+.aro-0 { --s: var(--s-ahorros); } .aro-1 { --s: var(--s-deudas); } .aro-2 { --s: var(--s-tarjeta); } .aro-3 { --s: var(--s-fijos); } .aro-4 { --s: var(--s-dia); }
+.compra-vista { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: .75rem; padding: .7rem .25rem 0; border-top: 1px solid var(--linea); color: inherit; text-decoration: none; line-height: 1.35; }
+.compra-vista:hover strong { text-decoration: underline; }
+.compra-vista span { min-width: 0; overflow-wrap: anywhere; }
+.compra-vista span:last-child { flex: none; text-align: right; }
+.compra-vista small { display: block; color: var(--lavanda); }
+@media (prefers-reduced-motion: reduce) { .plastico .usado, .aro circle { transition: none; } }

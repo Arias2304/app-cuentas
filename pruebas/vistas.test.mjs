@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { generar } from "../herramientas/version.mjs";
 import * as b from "../js/datos.js";
+import * as dom from "../js/dominio.js";
 import * as v from "../js/vistas.js";
 
 const HOY = "2026-12-06", MALO = `<img src=x onerror="alert('1')">`;
@@ -19,7 +20,7 @@ test("lo que escribe la persona nunca se vuelve HTML", () => {
   const x = b.guardarDeuda(d, null, { nombre: MALO, valor: "5", meses: "2", inicio: "2026-12-10", tasa: "2" });
   b.pagarDeuda(d, x, { valor: "1", fecha: HOY });
   Object.assign(d.categorias.find((x) => x.nombre === MALO), { medios: [{ desde: "2026-11", dia: 5 }] }); // también como cobro de la tarjeta
-  const pantallas = [...PARTES.map((x) => v.mes(d, HOY, 2026, 12, x)), v.inicio(d, HOY, {}), v.tarjeta(d, HOY, "todas"), v.detalleCompra(d, HOY, b.compra(d, c)), v.formCompra(d, HOY, b.compra(d, c)),
+  const pantallas = [...PARTES.map((x) => v.mes(d, HOY, 2026, 12, x)), v.inicio(d, HOY, {}), v.tarjeta(d, HOY), v.tarjeta(d, HOY, { paso: 1 }), v.detalleCompra(d, HOY, b.compra(d, c)), v.formCompra(d, HOY, b.compra(d, c)),
     v.ahorros(d, HOY), v.detalleAhorro(d, HOY, b.ahorro(d, a)), v.formAhorro(b.ahorro(d, a)), v.deudas(d, HOY), v.detalleDeuda(d, HOY, b.deuda(d, x)), v.formDeuda(HOY, b.deuda(d, x)), v.formDeuda(HOY), v.proyeccion(d, b.proyeccion(d, HOY)), v.ajustes(d, HOY, AJUSTES)].map(String);
   for (const html of pantallas) {
     assert.ok(!html.includes("<img src=x") && !html.includes('onerror="'));
@@ -92,4 +93,25 @@ test("el reloj del inicio: un pedazo por día y el centro según el día elegido
   assert.ok(ver(5).includes("2 movimientos") && ver(5).includes("Cosa 10.000") && ver(5).includes("Cosa 15.000"));
   assert.ok(ver(20).includes("Nada este día"));
   assert.ok(!/undefined|NaN/.test(ver(31)));
+});
+
+test("la tarjeta se vacía al mover el control y muestra la compra elegida", () => {
+  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "30", "mes-mensual-0": "12", "anio-mensual-0": "2026", tema: "neon" }, HOY);
+  Object.assign(d.conf, { cupo: 1000000, cuotaManejo: 0, diaCorte: 15, diaPago: 30 });
+  assert.ok(String(v.tarjeta(d, HOY)).includes("Aún no tienes compras")); // sin compras no se cae
+  const una = b.guardarCompra(d, null, { nombre: "Nevera", valor: "600.000", cuotas: "3", fecha: "2026-12-01", sinInteres: "on", notas: "" });
+  const dos = b.guardarCompra(d, null, { nombre: "Tenis", valor: "200.000", cuotas: "2", fecha: "2026-12-03", sinInteres: "on", notas: "" });
+  const larga = b.guardarCompra(d, null, { nombre: "Viaje", valor: "24.000", cuotas: "24", fecha: "2026-12-04", sinInteres: "on", notas: "" });
+  const pasos = dom.pasosTarjeta(d.compras, d.conf, HOY);
+  assert.deepEqual(pasos.slice(0, 4).map((x) => Math.round(x.cupo.utilizado)), [824000, 523000, 222000, 21000]);
+  assert.deepEqual([pasos.length, Math.round(pasos.at(-1).cupo.utilizado)], [25, 0]);
+  assert.deepEqual([pasos[2].terminan, pasos[3].terminan, pasos.at(-1).terminan], [["Tenis"], ["Nevera"], ["Viaje"]]);
+  assert.deepEqual(d.compras.map((c) => c.pagos.length), [0, 0, 0]); // mirar no registra pagos
+  const ver = (x) => String(v.tarjeta(d, HOY, x));
+  assert.ok(ver().includes("Puedes gastar") && ver().includes("$ 176.000") && ver().includes("Ojo: pasaste del 70 %"));
+  assert.ok(ver({ paso: 2 }).includes("Terminas de pagar Tenis") && ver({ paso: 2 }).includes("$ 778.000"));
+  assert.ok(ver({ paso: 99 }).includes("No debes nada")); // si hay menos meses, se queda en el último
+  assert.match(ver({ elegida: una }), new RegExp(`compra-vista" href="#/tarjeta/${una}"`));
+  assert.match(ver({ elegida: dos }), new RegExp(`compra-vista" href="#/tarjeta/${dos}"`));
+  assert.ok(!/undefined|NaN/.test(ver({ paso: 5, elegida: larga })));
 });

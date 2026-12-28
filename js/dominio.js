@@ -102,6 +102,16 @@ export function pagosPorMes(compras, p, hoy) {
     return { anio, mes, fecha, cuotas, manejo: p.cuotaManejo, total: suma(cuotas, (x) => x.valor) + p.cuotaManejo };
   });
 }
+/** Cómo se vacía la tarjeta si no se compra nada más: hoy y después de cada pago, con el cupo y las cuotas pagadas de cada compra.
+ *  Las cuotas vencidas sin marcar siguen ocupando cupo. */
+export function pasosTarjeta(compras, p, hoy) {
+  const pagadas = Object.fromEntries(compras.map((c) => [c.id, c.pagos.length]));
+  const paso = (mes, terminan = []) => ({ mes, terminan, pagadas: { ...pagadas }, cupo: datosCupo(p.cupo, suma(compras, (c) => (c.valor * Math.max(0, c.cuotas - pagadas[c.id])) / c.cuotas)) });
+  return [paso(null), ...pagosPorMes(compras, p, hoy).map((mes) => {
+    for (const x of mes.cuotas) pagadas[x.id]++;
+    return paso(mes, mes.cuotas.filter((x) => pagadas[x.id] >= x.de).map((x) => x.nombre));
+  })];
+}
 export const finDeTarjeta = (compras, p) =>
   compras.flatMap((c) => sinPagar(c).map((n) => fechaCuota(c, n, p))).sort().at(-1) ?? null;
 

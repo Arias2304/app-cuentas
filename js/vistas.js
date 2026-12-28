@@ -378,7 +378,6 @@ ${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos n
 }
 
 // --- Tarjeta -----------------------------------------------------------------
-const FILTROS = { activas: "Activas", todas: "Todas", pagado: "Pagadas" };
 const mesCorto = (f) => { const [a, m] = dom.partes(f); return `${MESES[m - 1].slice(0, 3)} ${a}`; };
 /** Una casilla por cuota; llenas las pagadas. */
 const barraCuotas = (c) => h`<span class="barra-cuotas${si(c.cuotas > 12, " muchas")}" aria-hidden="true">${Array.from({ length: c.cuotas }, (_, i) => h`<i class="${si(i < c.pagos.length, "hecha")}"></i>`)}</span>`;
@@ -386,55 +385,52 @@ const sinInteresDe = (c, p) => c.cuotas > 1 && !dom.tasaCompra(c, p);
 
 /** Un gasto fijo que se cobra a la tarjeta no es una compra guardada: se cambia en Ajustes. */
 const enlaceCompra = (id) => (String(id).startsWith("fijo-") ? "#/ajustes/gastos" : `#/tarjeta/${id}`);
-const MESES_A_LA_VISTA = 6;
-/** Cuánto se va en la tarjeta cada mes que viene; al abrir un mes se ven sus cuotas. */
-function pagosMes(meses) {
-  const mayor = Math.max(...meses.map((x) => x.total)), fila = (x) => h`<details class="mes-pago" id="mp-${dom.clave(x.anio, x.mes)}"><summary><span>${nombreMes(x.anio, x.mes)}</span><strong>${pesos(x.total)}</strong>
-    <i style="width:${(x.total / mayor * 100).toFixed(2)}%" aria-hidden="true"></i><small>el ${fecha(x.fecha)} · ${x.cuotas.length === 1 ? "1 compra" : `${x.cuotas.length} compras`}</small></summary>
-    <table><tbody>${x.cuotas.map((c) => h`<tr><td><a href="${enlaceCompra(c.id)}">${c.nombre}</a><small>${c.n === c.de ? (c.de === 1 ? "cuota única" : `última cuota, la ${c.n} de ${c.de}`) : `cuota ${c.n} de ${c.de}`}</small></td><td class="dinero">${pesos(c.valor)}</td></tr>`)}
-    ${x.manejo > 0 && h`<tr><td>Cuota de manejo</td><td class="dinero">${pesos(x.manejo)}</td></tr>`}</tbody></table></details>`;
-  const resto = meses.slice(MESES_A_LA_VISTA);
-  return h`<article class="pagos-mes" id="pagos-mes"><header><h2>Lo que pagas cada mes</h2><p><small>Si no compras nada más. Toca un mes para ver qué incluye.</small></p></header>
-  ${meses.slice(0, MESES_A_LA_VISTA).map(fila)}${resto.length > 0 && h`<details class="mas-datos" id="mp-resto"><summary>${resto.length === 1 ? "Ver 1 mes más" : `Ver ${resto.length} meses más`}</summary>${resto.map(fila)}</details>`}</article>`;
+/** Las cuotas de una compra en un círculo: un pedazo por cuota o, si son muchas, un solo arco. */
+function aroCuotas(c, pagadas) {
+  const largo = 2 * Math.PI * 25, uno = largo / c.cuotas;
+  const arcos = c.cuotas <= 12 ? Array.from({ length: c.cuotas }, (_, i) => h`<circle class="${si(i < pagadas, "hecha")}" cx="30" cy="30" r="25" stroke-dasharray="${(uno - 2.5).toFixed(2)} ${largo.toFixed(2)}" stroke-dashoffset="${(-i * uno).toFixed(2)}"/>`)
+    : h`<circle cx="30" cy="30" r="25"/><circle class="hecha" cx="30" cy="30" r="25" stroke-dasharray="${(pagadas * uno).toFixed(2)} ${largo.toFixed(2)}"/>`;
+  return h`<span class="aro"><svg viewBox="0 0 60 60" aria-hidden="true">${arcos}</svg><span>${pagadas}/${c.cuotas}</span></span>`;
 }
+const enumerar = (x) => (x.length > 1 ? `${x.slice(0, -1).join(", ")} y ${x.at(-1)}` : x[0]);
 
-export function tarjeta(d, hoy, filtro) {
-  const p = d.conf, compras = bd.cargadas(d, hoy), cupo = dom.cupo(compras, p, hoy), n = bd.vencidas(d, hoy);
-  const { fecha: cobro } = dom.proximoCobro(compras, p, hoy), porMes = dom.pagosPorMes(compras, p, hoy), aPagar = porMes[0]?.fecha === cobro ? porMes[0].total : 0;
+/** `paso` es cuántos pagos se adelantó la persona con el control (0 = hoy) y `elegida`, la compra que está viendo. */
+export function tarjeta(d, hoy, { paso = 0, elegida = null } = {}) {
+  const p = d.conf, compras = bd.cargadas(d, hoy), n = bd.vencidas(d, hoy), pasos = dom.pasosTarjeta(compras, p, hoy), i = Math.min(paso, pasos.length - 1);
+  const { mes, terminan, pagadas, cupo } = pasos[i], { fecha: cobro } = dom.proximoCobro(compras, p, hoy), primero = pasos[1]?.mes, aPagar = primero?.fecha === cobro ? primero.total : 0;
   const { hasta } = dom.cicloDePago(...dom.partes(cobro).slice(0, 2), p);
   // Pago total: lo que falta de capital, sin los intereses de las cuotas que aún no llegan
   const capital = Math.round(compras.reduce((s, c) => s + dom.saldoCapital(c, p), 0)), deudaTotal = Math.round(dom.deudaTotal(compras, p)), ahorro = deudaTotal - capital;
-  if (!(filtro in FILTROS)) filtro = "activas";
-  const lista = compras.filter((c) => filtro === "todas" || (dom.estado(c) === "PAGADO") === (filtro === "pagado"))
-    .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
-  // Las de varias cuotas arriba y abiertas; las de una cuota aparte, cerradas, para que la lista no se alargue
-  const aCuotas = lista.filter((c) => c.cuotas > 1), unaCuota = lista.filter((c) => c.cuotas === 1 && !c.fijo), fijos = lista.filter((c) => c.fijo);
-  const alMes = aCuotas.filter((c) => c.pagos.length < c.cuotas).reduce((s, c) => s + dom.cuotaMensual(c, p), 0);
-  const grupos = [["cuotas", "A cuotas", "flecha", aCuotas, alMes ? `${pesos(alMes)} al mes` : "", true],
-    ["una", "De una cuota", "destello", unaCuota, pesos(unaCuota.reduce((s, c) => s + c.valor, 0)), false],
-    ["fijos", "Gastos fijos", "mariquita", fijos, pesos(fijos.reduce((s, c) => s + c.valor, 0)), false]];
-  const compra = (c) => {
-    const pagada = c.pagos.length >= c.cuotas;
-    return h`<li><a href="${enlaceCompra(c.id)}"><span class="nombre-compra"><strong>${c.nombre}</strong>${sinInteresDe(c, p) && h`<span class="etiqueta">sin interés</span>`}</span><strong>${pesos(dom.cuotaMensual(c, p))}</strong>
-    <span class="avance">${barraCuotas(c)}<small>${pagada ? "★ Pagada" : `${c.pagos.length} de ${c.cuotas} · termina ${mesCorto(dom.fechaCuota(c, c.cuotas, p))}`}</small></span></a></li>`;
-  };
-  return h`<header class="titulo"><h1>${medalla("tarjeta")}Tarjeta de crédito</h1></header>${AVISO}
-<article class="cupo ${cupo.alerta}"><div class="cobro-tarjeta"><p>${aPagar ? h`El ${fecha(cobro)} pagas <strong>${pesos(aPagar)}</strong>${quincena(p)}` : h`No tienes nada que pagar el ${fecha(cobro)}`}</p>
-    <p><small>${hoy <= hasta ? `Lo que compres hasta el corte del ${fecha(hasta)} se suma a este pago.` : `El corte fue el ${fecha(hasta)}: lo que compres hoy lo pagas el ${fecha(dom.fechaCuota({ fecha: hoy }, 1, p))}.`}</small></p></div>
-  <small>Puedes gastar</small><p class="disponible"><strong>${pesos(cupo.disponible)}</strong></p>
-  <div class="energia"><progress value="${Math.round(cupo.utilizado)}" max="${cupo.total || 1}" aria-label="Cupo utilizado"></progress><span style="left:70%" aria-hidden="true"><small>70 %</small></span><span style="left:90%" aria-hidden="true"><small>90 %</small></span></div>
-  <p class="uso">Usado <strong>${pesos(cupo.utilizado)}</strong> de ${pesos(cupo.total)} (${porcentaje(cupo.porcentaje)})</p>
-  ${capital > 0 && h`<div class="pago-total"><p><small>Pago total para dejarla en $ 0</small><strong>${pesos(capital)}</strong></p>
-    <p><small>${ahorro >= 1 ? h`Si sigues en cuotas pagarás ${pesos(deudaTotal)}. Pagando todo hoy te ahorras <strong>${pesos(ahorro)}</strong> en intereses.` : "Tus compras pendientes no tienen intereses: pagarlas antes no te ahorra nada."}
-    Es un cálculo aproximado; el valor exacto sale en el extracto o en la app del banco.</small></p></div>`}
-  ${cupo.alerta && h`<div class="alerta"><strong>${si(cupo.alerta === "alta", "Cuidado: pasaste del 90 % del cupo", "Ojo: pasaste del 70 % del cupo")}</strong></div>`}</article>
+  const recientes = [...compras].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id), pendiente = (c) => dom.pendientes(c) > 0;
+  const aCuotas = recientes.filter((c) => c.cuotas > 1 && pendiente(c)), vista = aCuotas.find((c) => c.id === elegida) ?? aCuotas[0];
+  const sumar = (cs) => pesos(cs.reduce((s, c) => s + c.valor, 0)), cuantas = (cs) => (cs.length === 1 ? "1 compra" : `${cs.length} compras`);
+  const compra = (c) => h`<li><a href="${enlaceCompra(c.id)}"><span class="nombre-compra"><strong>${c.nombre}</strong>${sinInteresDe(c, p) && h`<span class="etiqueta">sin interés</span>`}</span><strong>${pesos(dom.cuotaMensual(c, p))}</strong>
+    <span class="avance">${barraCuotas(c)}<small>${pendiente(c) ? `${c.pagos.length} de ${c.cuotas} · termina ${mesCorto(dom.fechaCuota(c, c.cuotas, p))}` : "★ Pagada"}</small></span></a></li>`;
+  const una = recientes.filter((c) => c.cuotas === 1 && !c.fijo && pendiente(c)), fijos = recientes.filter((c) => c.fijo && pendiente(c)), listas = recientes.filter((c) => !c.fijo && !pendiente(c));
+  const grupos = [["una", "De una cuota", "destello", una, sumar(una)], ["fijos", "Gastos fijos", "mariquita", fijos, sumar(fijos)], ["pagadas", "Pagadas", "estrella", listas, ""]];
+  const faltan = vista && vista.cuotas - pagadas[vista.id];
+  return h`<header class="titulo"><h1>Tarjeta de crédito</h1><a role="button" class="outline" href="#/tarjeta/nueva">+ Nueva</a></header>${AVISO}
 ${n > 0 && h`<div class="nota"><p>${n === 1 ? "Tienes 1 cuota vencida sin marcar como pagada." : `Tienes ${n} cuotas vencidas sin marcar como pagadas.`}</p><button class="outline" data-clic="vencidas" data-confirmar="¿Registrar como pagadas ${n} cuota(s) vencida(s)?">Marcar como pagadas</button></div>`}
-${porMes.length > 0 && pagosMes(porMes)}
-<div class="cabeza-lista"><h2>Compras</h2><a role="button" class="outline" href="#/tarjeta/nueva">+ Nueva</a></div>
-<nav class="pestanas" aria-label="Qué compras ver">${Object.entries(FILTROS).map(([k, t]) => h`<a href="#/tarjeta/ver/${k}"${si(k === filtro, h` aria-current="true"`)}>${t}</a>`)}</nav>
-${lista.length ? grupos.map(([k, nombre, icono, cs, total, abierta]) => cs.length > 0 && h`<details class="desplegable grupo-compras" id="g-${k}-${filtro}"${si(abierta, h` data-abierta`)}>
-  ${h`<summary>${emblema(icono)}<h2>${nombre}</h2><small>${cs.length === 1 ? "1 compra" : `${cs.length} compras`}</small><strong>${total}</strong></summary>`}<ul class="lista compras">${cs.map(compra)}</ul></details>`)
-  : h`<p class="sin-datos">No hay compras en esta lista.</p>`}`;
+<div class="columnas de-tarjeta"><div>
+<section class="plastico ${cupo.alerta}"><i class="usado" style="width:${Math.max(0, Math.min(100, cupo.porcentaje * 100)).toFixed(2)}%" aria-hidden="true"></i><img src="img/tarjeta.svg" alt="">
+  ${cupo.alerta && h`<span class="alerta-cupo">${mes ? `Seguirías con más del ${si(cupo.alerta === "alta", "90", "70")} % del cupo usado` : si(cupo.alerta === "alta", "Cuidado: pasaste del 90 % del cupo", "Ojo: pasaste del 70 % del cupo")}</span>`}
+  <small>${mes ? "Podrás gastar" : "Puedes gastar"}</small><p><strong>${pesos(cupo.disponible)}</strong></p>
+  <small>${cupo.utilizado >= 1 ? `Usado ${pesos(cupo.utilizado)} de ${pesos(cupo.total)} (${porcentaje(cupo.porcentaje)})` : `No debes nada. Tu cupo es de ${pesos(cupo.total)}`}</small></section>
+<article class="mover-tarjeta">
+  ${pasos.length > 1 ? h`<label><span>${mes ? `El ${fecha(mes.fecha)} pagas` : aPagar ? `El ${fecha(cobro)} pagas` : `Nada que pagar el ${fecha(cobro)}`}</span>${(mes || aPagar > 0) && h`<strong>${pesos(mes ? mes.total : aPagar)}</strong>`}
+    <input type="range" id="paso-tarjeta" min="0" max="${pasos.length - 1}" value="${i}" data-mover="tarjeta" aria-valuetext="${mes ? `Después del pago del ${fecha(mes.fecha)}` : "Hoy"}"></label>
+  <p class="orillas" aria-hidden="true"><small>Hoy</small><small>${mesCorto(pasos.at(-1).mes.fecha)}</small></p>
+  <p class="que-pasa" aria-live="polite"><small>${!mes ? "Mueve el control para ver cómo se vacía." : terminan.length ? `★ Terminas de pagar ${enumerar(terminan)}` : "Así queda después de ese pago, si no compras nada más."}</small></p>
+  ${mes && h`<details class="mas-datos" id="que-incluye"><summary>Qué incluye ese pago</summary><table><tbody>${mes.cuotas.map((c) => h`<tr><td><a href="${enlaceCompra(c.id)}">${c.nombre}</a><small>${c.n === c.de ? (c.de === 1 ? "cuota única" : `última cuota, la ${c.n} de ${c.de}`) : `cuota ${c.n} de ${c.de}`}</small></td><td class="dinero">${pesos(c.valor)}</td></tr>`)}
+    ${mes.manejo > 0 && h`<tr><td>Cuota de manejo</td><td class="dinero">${pesos(mes.manejo)}</td></tr>`}</tbody></table></details>`}` : h`<p>No tienes nada que pagar el ${fecha(cobro)}.</p>`}
+  <p class="corte"><small>${hoy <= hasta ? `Lo que compres hasta el corte del ${fecha(hasta)} se suma al pago del ${fecha(cobro)}${quincena(p) || ""}.` : `El corte fue el ${fecha(hasta)}: lo que compres hoy lo pagas el ${fecha(dom.fechaCuota({ fecha: hoy }, 1, p))}.`}</small></p></article>
+</div><div>
+${vista && h`<article class="a-cuotas"><h2>A cuotas</h2><div class="aros">${aCuotas.map((c) => h`<button type="button" class="aro-${[...aCuotas].sort((a, b) => a.id - b.id).indexOf(c) % 5}" data-clic="ver-compra" data-id="${c.id}" aria-pressed="${String(c === vista)}" aria-label="${c.nombre}: ${pagadas[c.id]} de ${c.cuotas} cuotas pagadas">${aroCuotas(c, pagadas[c.id])}<span>${c.nombre}</span></button>`)}</div>
+  <a class="compra-vista" href="${enlaceCompra(vista.id)}"><span><strong>${vista.nombre}</strong><small>${faltan > 0 ? `${faltan === 1 ? "falta 1 cuota" : `faltan ${faltan} cuotas`}, termina ${mesCorto(dom.fechaCuota(vista, vista.cuotas, p))}` : "★ Pagada"}${sinInteresDe(vista, p) && ", sin interés"}</small></span><span><strong>${pesos(dom.cuotaMensual(vista, p))}</strong><small>al mes ›</small></span></a></article>`}
+${!recientes.length && h`<p class="sin-datos">Aún no tienes compras con la tarjeta.</p>`}
+${grupos.map(([k, nombre, icono, cs, total]) => cs.length > 0 && h`<details class="desplegable grupo-compras" id="g-${k}"><summary>${emblema(icono)}<h2>${nombre}</h2><small>${cuantas(cs)}</small>${total && h`<strong>${total}</strong>`}</summary><ul class="lista compras">${cs.map(compra)}</ul></details>`)}
+${capital > 0 && h`<details class="desplegable" id="pago-total">${cabeza("flecha", "Pagar todo hoy", ahorro >= 1 ? `te ahorras ${pesos(ahorro)}` : "para dejarla en $ 0", capital)}<p>${ahorro >= 1 ? h`Si sigues en cuotas pagarás ${pesos(deudaTotal)}. Pagando todo hoy te ahorras <strong>${pesos(ahorro)}</strong> en intereses.` : "Tus compras pendientes no tienen intereses: pagarlas antes no te ahorra nada."}</p>
+  <p><small>Es un cálculo aproximado; el valor exacto sale en el extracto o en la app del banco.</small></p></details>`}</div></div>`;
 }
 
 export function detalleCompra(d, hoy, c) {
