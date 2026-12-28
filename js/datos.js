@@ -121,28 +121,30 @@ export function proyeccion(d, hoy) {
     ajustado: meses.reduce((a, b) => (b.libre < a.libre - 1 ? b : a)) };
 }
 
-// --- Calendario del mes de hoy -----------------------------------------------
-/** Todo lo que entra y sale en el mes de hoy, por la fecha en que pasa (no por el mes en que se gasta: el salario que llega
+// --- Calendario de un mes ----------------------------------------------------
+/** Todo lo que entra y sale en un mes (si no se dice cuál, el de hoy), por la fecha en que pasa (no por el mes en que se gasta: el salario que llega
  *  el 30 para el mes siguiente sale el 30, con `para`). Cada uno: `clase`, `nombre`, `valor`, `fecha` y `hecho`.
  *  `info` son las compras con la tarjeta: no suman, porque la plata sale cuando se paga la tarjeta. `sinDia`, lo que no tiene fecha. */
-export function calendario(d, hoy) {
-  const [anio, mes] = dom.partes(hoy), k = dom.clave(anio, mes), p = d.conf, dias = [], sinDia = [];
+export function calendario(d, hoy, [anio, mes] = dom.partes(hoy)) {
+  const k = dom.clave(anio, mes), p = d.conf, dias = [], sinDia = [];
   const enMes = (f) => f?.startsWith(k);
   const poner = (x) => {
     if (redondear(x.valor) <= 0) return;
     const y = { ...x, hecho: x.hecho ?? (x.fecha !== null && x.fecha <= hoy) };
     if (x.fecha === null) sinDia.push(y); else if (enMes(x.fecha)) dias.push(y);
   };
-  // el salario de este mes o de los que siguen que llega en este
-  for (let i = 0; i < 12; i++) {
+  // el salario que llega en este mes: el suyo, el de los que siguen o el del anterior si llegó tarde.
+  // Los demás ingresos llegan su día o, si no lo tienen, con el último pago (como en `pagoDe`)
+  const conPago = (c) => c.tipo === "ingreso" && !(c.pago === null && c.dia);
+  for (let i = -1; i < 12; i++) {
     const a = dom.sumarMeses(anio, mes, i), fila = d.meses[dom.clave(...a)], valores = fila ? fila.mov : valoresEn(d, ...a);
-    for (const c of d.categorias.filter((x) => x.pago !== null && (fila || x.activa))) {
-      const fecha = fila ? fila.fechas[c.pago] || null : dom.fechaSalario(...a, p.pagos[c.pago]);
+    for (const c of d.categorias.filter((x) => conPago(x) && (fila || x.activa))) {
+      const fecha = fila ? (c.pago === null ? fila.fechas.at(-1) : fila.fechas[c.pago]) || null : dom.fechaSalario(...a, pagoDe(d, c));
       if (fecha || !i) poner({ clase: "ingreso", nombre: c.nombre, valor: valores[c.id] ?? 0, fecha, para: i ? a : null });
     }
   }
   const fila = d.meses[k], valores = fila ? fila.mov : valoresEn(d, anio, mes);
-  for (const c of d.categorias.filter((x) => x.pago === null && (fila || x.activa) && !medioEn(x, k)))
+  for (const c of d.categorias.filter((x) => !conPago(x) && (fila || x.activa) && !medioEn(x, k)))
     poner({ clase: c.tipo === "ingreso" ? "ingreso" : "gasto", nombre: c.nombre, valor: valores[c.id] ?? 0, fecha: c.dia ? dom.conDia(anio, mes, c.dia) : null, fijo: true });
   for (const x of fila?.extras ?? []) poner({ clase: x.tipo, nombre: nombreAnotado(x), valor: x.valor, fecha: x.fecha });
   // la tarjeta: lo que se compra este mes (solo informa) y lo que se paga
@@ -151,7 +153,8 @@ export function calendario(d, hoy) {
   let para = 0;
   while (para < 12 && dom.clave(...dom.mesDeCobro(...dom.sumarMeses(anio, mes, para), p)) !== k) para++;
   poner({ clase: "tarjeta", nombre: "Pago de la tarjeta", valor: dom.resumenTarjeta(anio, mes, compras, p).aPagar, fecha: dom.cicloDePago(anio, mes, p).pago,
-    para: para % 12 ? dom.sumarMeses(anio, mes, para) : null, hecho: suyas.every(([c, n]) => c.pagos.some((x) => x.n === n)) });
+    para: para % 12 ? dom.sumarMeses(anio, mes, para) : null,
+    cuotas: suyas.map(([c, n]) => ({ nombre: c.nombre, n, de: c.cuotas })), hecho: suyas.every(([c, n]) => c.pagos.some((x) => x.n === n)) });
   // ahorros y deudas: lo que se registró, en su fecha; si no hay nada, lo que toca el mismo día del primero
   const plan = (clase, nombre, inicio, hechos, toca) => {
     const suyos = hechos.filter((x) => enMes(x.fecha));
@@ -162,7 +165,7 @@ export function calendario(d, hoy) {
   for (const x of d.deudas) plan("deuda", x.nombre, x.inicio, x.pagos, dom.deudaEnMes(x, anio, mes, hoy));
   const orden = ["ingreso", "gasto", "tarjeta", "deuda", "ahorro"];
   dias.sort((x, y) => x.fecha.localeCompare(y.fecha) || !!x.info - !!y.info || orden.indexOf(x.clase) - orden.indexOf(y.clase));
-  return { anio, mes, cantidad: dom.diasDelMes(anio, mes), dias, sinDia };
+  return { anio, mes, cantidad: dom.diasDelMes(anio, mes), dias, sinDia, estimado: !fila };
 }
 
 // --- Mes ---------------------------------------------------------------------

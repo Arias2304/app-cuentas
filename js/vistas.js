@@ -113,12 +113,13 @@ export function ventana(cantidad, n, hoyEs, desde = null) {
 const punto = (x) => h`<i class="punto c-${x.clase}${si(x.hecho, " hecho")}" aria-hidden="true"></i>`;
 const diaDe = (x) => Number(x.fecha.slice(8));
 function filaDia(x, hoy, elegido) { // sin `elegido` no se pone el día: ya está en el título
-  const notas = [x.info && "compra: se paga con la tarjeta", x.para && `para ${nombreMes(...x.para)}`, !x.hecho && x.fecha < hoy && "sin marcar como pagado"].filter(Boolean).join(" · ");
+  const notas = [x.info && "compra: se paga con la tarjeta", x.para && `para ${nombreMes(...x.para)}`, x.cuotas?.length > 0 && `incluye ${x.cuotas.map((c) => (c.de > 1 ? `${c.nombre} (${c.n} de ${c.de})` : c.nombre)).join(", ")}`, !x.hecho && x.fecha < hoy && "sin marcar como pagado"].filter(Boolean).join(" · ");
   return h`<tr class="${si(x.info, "info")}${si(diaDe(x) === elegido, " elegido")}">${elegido && h`<td class="num">${diaDe(x)}</td>`}<td>${punto(x)}${x.nombre}${notas && h`<small>${notas}</small>`}</td><td class="dinero">${x.clase === "ingreso" ? `+ ${pesos(x.valor)}` : pesos(x.valor)}</td></tr>`;
 }
 /** Dos caras que se deslizan: el calendario del mes y la misma información en barras por día, con su tabla. */
-function porDias(d, hoy, { dia = null, n = 31, desde = null } = {}) {
-  const c = bd.calendario(d, hoy), hoyEs = Number(hoy.slice(8)), mes = MESES[c.mes - 1], elegido = Math.min(dia ?? hoyEs, c.cantidad);
+function porDias(d, hoy, { dia = null, n = 31, desde = null, visto = 0 } = {}) {
+  const actual = dom.partes(hoy).slice(0, 2), c = bd.calendario(d, hoy, dom.sumarMeses(...actual, visto)), mes = MESES[c.mes - 1];
+  const hoyEs = visto ? Infinity : Number(hoy.slice(8)), elegido = Math.min(dia ?? (visto ? diaDe(c.dias.find((x) => !x.info) ?? { fecha: hoy.slice(0, 8) + "01" }) : hoyEs), c.cantidad); // otro mes no tiene hoy
   const todos = Array.from({ length: c.cantidad }, (_, i) => i + 1), del = (k) => c.dias.filter((x) => diaDe(x) === k);
   const vacios = (new Date(Date.UTC(c.anio, c.mes - 1, 1)).getUTCDay() + 6) % 7; // la semana empieza el lunes
   const clases = Object.entries(CLASES).filter(([k]) => ["ingreso", "gasto"].includes(k) || [...c.dias, ...c.sinDia].some((x) => x.clase === k));
@@ -139,7 +140,7 @@ function porDias(d, hoy, { dia = null, n = 31, desde = null } = {}) {
     <ul>${c.sinDia.map((x) => h`<li><span>${punto(x)}${x.nombre}</span><strong>${pesos(x.valor)}</strong></li>`)}</ul>
     ${fijos.length > 0 && h`<p><a href="#/ajustes/${si(fijos.some((x) => x.clase === "gasto"), "gastos", "ingresos")}">Ponerles el día en Ajustes</a></p>`}</details>`}</div>`;
 
-  const { primero, ultimo } = ventana(c.cantidad, n, hoyEs, desde), vistos = c.dias.filter((x) => diaDe(x) >= primero && diaDe(x) <= ultimo);
+  const { primero, ultimo } = ventana(c.cantidad, n, visto ? 1 : hoyEs, desde), vistos = c.dias.filter((x) => diaDe(x) >= primero && diaDe(x) <= ultimo);
   const suma = (lista) => lista.reduce((s, x) => s + x.valor, 0), entra = (k) => del(k).filter((x) => x.clase === "ingreso"), sale = (k) => del(k).filter((x) => x.clase !== "ingreso" && !x.info);
   const dias = todos.slice(primero - 1, ultimo), tope = (f) => Math.max(0, ...dias.map((k) => suma(f(k)))), masEntra = tope(entra), masSale = tope(sale), total = masEntra + masSale || 1;
   const alto = (v) => `height:${(v / total * 10).toFixed(2)}rem`; // arriba y abajo con la misma escala, y cada lado solo con el alto que necesita
@@ -153,16 +154,19 @@ function porDias(d, hoy, { dia = null, n = 31, desde = null } = {}) {
   };
   const orilla = (k) => si(k === primero, " primera", si(k === ultimo, " ultima"));
   const columna = (k) => h`<button type="button" class="columna${si(k === hoyEs, " hoy")}${orilla(k)}" data-clic="ver-dia" data-n="${k}" aria-pressed="${String(k === elegido)}" aria-label="${k} de ${mes}${si(k === hoyEs, ", hoy")}: entra ${pesos(suma(entra(k)))}, sale ${pesos(suma(sale(k)))}" title="${k} de ${mes}: entra ${pesos(suma(entra(k)))}, sale ${pesos(suma(sale(k)))}"><span class="sube" style="${alto(masEntra)}">${barras(entra(k))}</span><span class="baja" style="${alto(masSale)}">${barras(sale(k))}</span><small>${rotulo(k)}</small></button>`;
-  const mover = (lado, a, texto, activo) => h`<button type="button" class="outline secondary flecha" data-clic="mover-dias" data-n="${a}" aria-label="${texto}"${si(!activo, h` disabled`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${CHEVRON[lado]}"/></svg></button>`;
+  const mover = (lado, a, texto, activo, clic = "mover-dias") => h`<button type="button" class="outline secondary flecha" data-clic="${clic}" data-n="${a}" aria-label="${texto}"${si(!activo, h` disabled`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${CHEVRON[lado]}"/></svg></button>`;
   const largo = ultimo - primero + 1, movs = vistos.filter((x) => !x.info);
   const grafica = h`<div class="cara" id="cara-grafica"><div class="rapidas">${DIAS_GRAFICA.map((x) => h`<button type="button" class="outline secondary" data-clic="cuantos-dias" data-n="${x}" aria-pressed="${String(x === n)}">${x === 31 ? "Todo el mes" : `${x} días`}</button>`)}</div>
-  <div class="rango">${mover("atras", primero - largo, "Días anteriores", primero > 1)}<span>Del ${primero} al ${ultimo} de ${mes}</span>${mover("adelante", ultimo + 1, "Días siguientes", ultimo < c.cantidad)}</div>
+  ${n < 31 && h`<div class="rango">${mover("atras", primero - largo, "Días anteriores", primero > 1)}<span>Del ${primero} al ${ultimo} de ${mes}</span>${mover("adelante", ultimo + 1, "Días siguientes", ultimo < c.cantidad)}</div>`}
   <p class="totales"><span>Entra <strong>${pesos(suma(movs.filter((x) => x.clase === "ingreso")))}</strong></span><span>Sale <strong>${pesos(suma(movs.filter((x) => x.clase !== "ingreso")))}</strong></span></p>
   <div class="barras" style="grid-template-columns:repeat(${dias.length},minmax(0,1fr))">${dias.map(columna)}</div>
   ${leyenda}
   ${delDia("grafica")}
   ${vistos.length ? h`<details class="plegable" id="todos-los-dias"><summary>Todo, del ${primero} al ${ultimo}<small>${cuantos(vistos)}</small></summary><table class="por-dia"><thead><tr><th class="num">Día</th><th>Qué</th><th class="dinero">Valor</th></tr></thead><tbody>${vistos.map((x) => filaDia(x, hoy, elegido))}</tbody></table>${vistos.some((x) => x.info) && h`<p><small>Las compras con la tarjeta no se suman: la plata sale el día que pagas la tarjeta.</small></p>`}</details>` : h`<p class="sin-datos">No hay nada en estos días.</p>`}</div>`;
+  const meses = bd.mesesParaElegir(d, hoy), [k, primerMes, ultimoMes] = [[c.anio, c.mes], meses[0], meses.at(-1)].map((x) => dom.clave(...x));
+  const selector = h`<div class="rango cual-mes">${mover("atras", visto - 1, "Mes anterior", k > primerMes, "mover-mes")}<span><strong>${nombreMes(c.anio, c.mes)}</strong>${visto !== 0 && h`<button type="button" class="volver" data-clic="mover-mes" data-n="0">Volver a hoy</button>`}${visto > 0 && c.estimado && h`<small>estimado con tus valores de ahora</small>`}</span>${mover("adelante", visto + 1, "Mes siguiente", k < ultimoMes, "mover-mes")}</div>`;
   return h`<article class="por-dias"><header><h2>Tu mes por días</h2><div class="cual-cara"><button type="button" data-clic="cara" data-id="cara-calendario" aria-pressed="true">Calendario</button><button type="button" data-clic="cara" data-id="cara-grafica" aria-pressed="false">Gráfica</button></div></header>
+  ${selector}
   <div class="caras" id="caras">${calendario}${grafica}</div></article>`;
 }
 
@@ -620,8 +624,8 @@ const campoMedio = (dia) => h`<fieldset class="medio"><p class="elige">¿Con qu�
   <div class="tipo-anotar" role="radiogroup" aria-label="¿Con qué lo pagas?"><label><input type="radio" name="medio" value="libre"${marcado(!dia)}> Dinero libre</label><label><input type="radio" name="medio" value="tarjeta"${marcado(dia)}> Tarjeta</label></div>
   <div class="dia-cobro"><label>Día del mes en que lo cobran <input name="dia" inputmode="numeric" maxlength="2" autocomplete="off" value="${dia ?? 1}"></label>
   <p><small>Ese día baja tu cupo. Se descuenta de tu dinero libre cuando pagas la tarjeta.</small></p></div></fieldset>`;
-/** El día en que llega o se paga con el dinero libre. Es opcional: sin él sale en el inicio bajo «sin día». */
-const campoDia = (dia, ingreso) => h`<label class="dia-mes">${ingreso ? "¿Qué día te llega?" : "¿Qué día lo pagas?"} <input name="diaMes" inputmode="numeric" maxlength="2" autocomplete="off" value="${dia ?? ""}" placeholder="Del 1 al 31"><small>Opcional. Es para verlo en el calendario del inicio, en todos los meses.</small></label>`;
+/** El día en que llega o se paga con el dinero libre. Es opcional: sin él, un gasto sale en el inicio bajo «sin día» y un ingreso, con el último pago. */
+const campoDia = (dia, ingreso) => h`<label class="dia-mes">${ingreso ? "¿Qué día te llega?" : "¿Qué día lo pagas?"} <input name="diaMes" inputmode="numeric" maxlength="2" autocomplete="off" value="${dia ?? ""}" placeholder="Del 1 al 31"><small>Opcional, para el calendario del inicio. ${ingreso ? "Si lo dejas vacío, sale con tu último pago del mes." : "Vale para todos los meses."}</small></label>`;
 function camposFijo(meses, pago, nombre, valor, desde) {
   return h`<label>Nombre <input name="nombre" value="${nombre}" maxlength="50" required></label>${campoPesos("valor", "Valor al mes", valor, OBLIGATORIO)}
   <label>¿Desde qué mes? <select name="desde">${meses.map(([a, m]) => h`<option value="${dom.clave(a, m)}"${elegido(dom.clave(a, m) === desde)}>${nombreMes(a, m)}${pago && ` (pago del ${fecha(dom.fechaSalario(a, m, pago))})`}</option>`)}</select></label>`;

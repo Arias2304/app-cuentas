@@ -72,7 +72,8 @@ function vista() {
 }
 
 // --- Inicio: calendario y gráfica que se deslizan ----------------------------
-let verDias = { dia: null, n: 31, desde: null }; // el día tocado y los días de la gráfica; null = según hoy
+let verDias = { dia: null, n: 31, desde: null, visto: 0 }; // el día tocado y los días de la gráfica (null = según hoy) y a cuántos meses de hoy
+const volverAHoy = () => { verDias = { ...verDias, dia: null, desde: null, visto: 0 }; };
 /** Marca la cara que se está viendo y deja el alto justo para ella, porque la tabla suele ser más larga que el calendario. */
 function ajustarCaras() {
   const caras = document.getElementById("caras");
@@ -142,6 +143,7 @@ document.addEventListener("toggle", (e) => {
 }, true);
 
 function navegar() {
+  volverAHoy();
   if (ruta()[0] === "anotar") { // acceso directo desde el ícono de la app
     history.replaceState(null, "", "#/mes");
     pintar();
@@ -286,6 +288,7 @@ const CLICS = { // al tocar un botón
     principal.querySelectorAll(".del-dia").forEach((x) => { x.open = abrir; });
   },
   "cuantos-dias": (e) => { verDias = { ...verDias, n: Number(e.dataset.n), desde: null }; },
+  "mover-mes": (e) => { verDias = { ...verDias, dia: null, desde: null, visto: Number(e.dataset.n) }; },
   "mover-dias": (e) => { verDias = { ...verDias, desde: Number(e.dataset.n) }; },
   abrir: (e) => { // las partes del reparto del mes abren su sección
     const x = document.getElementById(e.dataset.id);
@@ -444,7 +447,7 @@ function alDia() {
   if (d && (!d.pagosHasta || d.pagosHasta < hoy)) cambiar((c) => bd.pagarAutomatico(c, hoy));
 }
 // Al volver a la app otro día, o si se cambió algo en otra pestaña
-document.addEventListener("visibilitychange", () => { if (!document.hidden && hoy !== ahora()) { alDia(); verDias = { ...verDias, dia: null, desde: null }; pintar(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && hoy !== ahora()) { alDia(); volverAHoy(); pintar(); } });
 addEventListener("storage", (e) => { if (e.key === LLAVE || e.key === null) { cargar(); pintar(); } });
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); avisoInstalar = e; if (d && ruta()[0] === "ajustes") pintar(false); });
 

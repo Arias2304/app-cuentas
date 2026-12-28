@@ -33,6 +33,18 @@ test("sin tarjeta no se muestra nada de la tarjeta", () => {
   assert.ok(!/tarjeta</i.test(html) && !html.includes("#/tarjeta"));
 });
 
+test("el calendario del inicio pasa de un mes a otro", () => {
+  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "15", "mes-mensual-0": "12", "anio-mensual-0": "2026" }, HOY);
+  for (const n of [7, 15, 31]) for (const visto of [0, 1, 12]) {
+    const html = String(v.inicio(d, HOY, { dias: { dia: null, n, desde: null, visto } }));
+    assert.ok(!/undefined|NaN|Infinity|\[object|>(true|false)</.test(html));
+    assert.equal(html.includes("Volver a hoy"), visto > 0);
+    assert.equal(/Mes siguiente" disabled/.test(html), visto === 12);
+    assert.ok(/Mes anterior" disabled/.test(html) === (visto === 0));
+  }
+  assert.ok(String(v.inicio(d, HOY, { dias: { visto: 1 } })).includes("<strong>enero 2027</strong>"));
+});
+
 test("la gráfica muestra los días que rodean a hoy sin salirse del mes", () => {
   const r = (...x) => { const { primero, ultimo } = v.ventana(...x); return [primero, ultimo]; };
   assert.deepEqual([r(31, 7, 27), r(31, 7, 1), r(31, 7, 31), r(28, 31, 10), r(31, 7, 27, 17), r(31, 7, 27, -4), r(31, 15, 6)], [[24, 30], [1, 7], [25, 31], [1, 28], [17, 23], [1, 7], [1, 15]]);

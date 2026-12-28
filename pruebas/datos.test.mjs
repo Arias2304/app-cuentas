@@ -387,6 +387,31 @@ test("calendario: las compras informan y lo que sale es el pago de la tarjeta", 
   assert.equal(b.calendario(d, "2026-12-31").dias.find((x) => x.nombre === "Pago de la tarjeta").hecho, false);
 });
 
+test("calendario: un ingreso sin día llega con el último pago, y el salario atrasado sale cuando llegó", () => {
+  const d = listo();
+  b.guardarFijo(d, null, { desde: "2026-12", tipo: "ingreso", nombre: "Otro trabajo", valor: "300.000", diaMes: "" });
+  const c = b.calendario(d, HOY), x = c.dias.find((y) => y.nombre === "Otro trabajo");
+  assert.deepEqual([x.fecha, x.valor, x.para, c.sinDia.some((y) => y.clase === "ingreso")], ["2026-12-30", 300000, [2027, 1], false]);
+  b.guardarFechaSalario(d, 2026, 12, 0, "2027-01-02");
+  assert.deepEqual(b.calendario(d, HOY, [2027, 1]).dias.filter((y) => y.nombre === "Salario").map((y) => [y.fecha, y.para]), [["2027-01-02", [2026, 12]], ["2027-01-30", [2027, 2]]]);
+});
+
+test("calendario: los meses siguientes, sin crearlos", () => {
+  const d = listo(), casa = d.categorias.find((c) => c.tipo === "gasto_fijo").id;
+  b.guardarFijo(d, casa, { ...FIJO, nombre: "Casa", valor: "450.000", diaMes: "31" });
+  b.registrarCambio(d, casa, 2027, 2, 500000);
+  b.guardarCompra(d, null, { ...COMPRA, fecha: "2026-12-02" });
+  b.guardarDeuda(d, null, { nombre: "Prima", valor: "200.000", meses: "2", inicio: "2026-12-04" });
+  b.guardarAhorro(d, null, { objetivo: "Viaje", valor: "300.000", inicio: "2027-02-15", meses: "3" });
+  const antes = structuredClone(d), enero = b.calendario(d, HOY, [2027, 1]), febrero = b.calendario(d, HOY, [2027, 2]);
+  assert.deepEqual(d, antes);
+  assert.deepEqual([dia(enero, "Casa"), dia(enero, "Prima"), dia(enero, "Viaje"), enero.estimado], [[["2027-01-31", 450000, false]], [["2027-01-04", 100000, false]], [], true]);
+  assert.deepEqual([dia(febrero, "Casa"), dia(febrero, "Prima"), dia(febrero, "Viaje"), dia(febrero, "Salario")], [[["2027-02-28", 500000, false]], [], [["2027-02-15", 100000, false]], [["2027-02-28", 2000000, false]]]);
+  const pago = febrero.dias.find((x) => x.nombre === "Pago de la tarjeta");
+  assert.deepEqual([pago.fecha, pago.valor, pago.cuotas, pago.para], ["2027-02-28", 310000, [{ nombre: "Teclado", n: 3, de: 3 }], [2027, 3]]);
+  assert.equal(b.calendario(d, HOY, [2027, 3]).dias.some((x) => x.clase === "tarjeta"), false);
+});
+
 test("calendario: ahorros, deudas y día a día", () => {
   const d = listo(), a = b.guardarAhorro(d, null, { objetivo: "Viaje", valor: "300.000", inicio: "2026-11-15", meses: "3" });
   b.guardarAhorro(d, null, { objetivo: "Idea", valor: "1.000" });

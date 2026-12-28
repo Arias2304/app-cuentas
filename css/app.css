@@ -746,3 +746,8 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .form-compra label > input:has(+ small) { margin-bottom: 0; }
 .form-compra label > small { margin-bottom: 1rem; }
 @media (max-width: 360px) { .columna.hoy > small { padding: 0 .25rem; font-size: .62rem; } }
+.cual-mes { margin: 0 0 .6rem; }
+.cual-mes > span { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; line-height: 1.3; }
+.cual-mes strong { font-size: 1.05rem; }
+.cual-mes small { color: var(--lavanda); }
+.cual-mes .volver { width: auto; margin: 0; padding: .15rem .5rem; border: 0; background: none; box-shadow: none; color: var(--oro); font-size: .9rem; text-decoration: underline; }
