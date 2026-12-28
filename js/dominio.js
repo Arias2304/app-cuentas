@@ -18,7 +18,6 @@ export function sumarMeses(a, m, n) {
 }
 /** Días desde `a` hasta `b`; negativo si `b` va antes. */
 export const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
-export const sumarDias = (f, n) => new Date(Date.parse(f) + n * 864e5).toISOString().slice(0, 10);
 const suma = (lista, f = (x) => x) => lista.reduce((s, x) => s + f(x), 0);
 
 // --- Tarjeta -----------------------------------------------------------------

@@ -76,3 +76,20 @@ test("el círculo de Mes reparte lo que entró y muestra la parte elegida", () =
   const [a2, m2] = [anio + 3, m]; // un mes sin crear no se cae
   for (const x of PARTES) assert.ok(!/undefined|NaN/.test(v.mes(d, fecha, a2, m2, x)));
 });
+
+test("el reloj del inicio: un pedazo por día y el centro según el día elegido", () => {
+  const punto = (dia, n) => { const g = (dia - 0.5) / n * 2 * Math.PI; return [Math.sin(g) * 100, -Math.cos(g) * 100]; };
+  for (const n of [28, 29, 30, 31]) for (let k = 1; k <= n; k++) assert.equal(v.diaEnReloj(...punto(k, n), n), k);
+  assert.equal(v.diaEnReloj(0, -100, 31), 1); // justo arriba empieza el mes
+  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "30", "mes-mensual-0": "12", "anio-mensual-0": "2026", tema: "neon" }, HOY);
+  b.anotar(d, null, { tipo: "gasto", valor: "20.000", cat: "comida", nota: "Almuerzo", fecha: "2026-12-04" });
+  for (const x of ["10.000", "15.000"]) b.anotar(d, null, { tipo: "gasto", valor: x, cat: "otro", nota: `Cosa ${x}`, fecha: "2026-12-05" });
+  const ver = (diaReloj) => String(v.inicio(d, HOY, { diaReloj })).split('class="lo-que-sigue"')[0];
+  assert.equal(ver(null).match(/<path class="(pasado|hoy|falta)/g).length, 31);
+  assert.equal(ver(null).match(/<path class="pasado/g).length, 5);
+  assert.ok(/Hoy (puedes gastar|gastaste|te pasaste)/.test(ver(null)) && !ver(null).includes("Volver a hoy"));
+  assert.ok(ver(4).includes("viernes 4") && ver(4).includes("Almuerzo") && ver(4).includes("Volver a hoy"));
+  assert.ok(ver(5).includes("2 movimientos") && ver(5).includes("Cosa 10.000") && ver(5).includes("Cosa 15.000"));
+  assert.ok(ver(20).includes("Nada este día"));
+  assert.ok(!/undefined|NaN/.test(ver(31)));
+});

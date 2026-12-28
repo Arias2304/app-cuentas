@@ -173,43 +173,49 @@ function porDias(d, hoy, { dia = null, n = 31, desde = null, visto = 0 } = {}) {
 /** «hoy», «mañana», «en 3 días»… */
 const cuando = (f, hoy) => { const n = dom.diasEntre(hoy, f); return n === 0 ? "hoy" : n === 1 ? "mañana" : n > 1 ? `en ${n} días` : n === -1 ? "ayer, sin marcar" : `hace ${-n} días, sin marcar`; };
 const diaYMes = (f) => { const [, m, x] = dom.partes(f); return `${x} de ${MESES[m - 1]}`; };
-/** El anillo del mes: la parte de lo que entró que queda libre. */
-function anillo({ ingresos, libre }) {
-  const largo = 2 * Math.PI * 52, parte = Math.max(0, Math.min(1, libre / ingresos)), falta = redondear(libre) < 0;
-  return h`<div class="anillo${si(falta, " pasado")}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/>${parte > 0 && h`<circle class="queda" cx="60" cy="60" r="52" stroke-dasharray="${(largo * parte).toFixed(1)} ${largo.toFixed(1)}"/>`}</svg>
-    <p><small>${falta ? "Te faltan" : "Te quedan libres"}</small><strong>${pesos(Math.abs(libre))}</strong><small>${falta ? "entraron" : "de"} ${pesos(ingresos)}${!falta && h`<br>que entraron`}</small></p></div>`;
+const CENTRO = 145, RADIO = 104; // del dibujo del reloj, que mide 290
+const enReloj = (radio, giro) => `${(CENTRO + radio * Math.sin(giro)).toFixed(2)} ${(CENTRO - radio * Math.cos(giro)).toFixed(2)}`;
+/** Qué día del reloj queda en ese punto, medido desde el centro: el 1 empieza arriba y siguen como las manecillas. */
+export function diaEnReloj(x, y, cantidad) {
+  const vuelta = 2 * Math.PI;
+  return Math.min(cantidad, Math.floor((Math.atan2(x, -y) + vuelta) % vuelta / vuelta * cantidad) + 1);
 }
-function semana(dias, hoy) {
-  return h`<div class="semana">${dias.map((x, i) => {
-    const n = Number(x.fecha.slice(8)), clases = Object.keys(CLASES).map((c) => x.movs.filter((y) => y.clase === c)).filter((y) => y.length);
-    return h`<button type="button" class="dia-cal${si(x.fecha === hoy, " hoy")}" data-clic="dia-semana" data-fecha="${x.fecha}" aria-label="${DIAS[(i + 1) % 7]} ${n}${si(x.fecha === hoy, ", hoy")}${x.movs.length > 0 && `: ${x.movs.map((y) => y.nombre).join(", ")}`}"><small>${"LMMJVSD"[i]}</small>${n}<span>${clases.map((y) => punto({ clase: y[0].clase, hecho: y.every((z) => z.hecho) }))}</span></button>`;
-  })}</div>`;
+/** El mes como un reloj: un pedazo por día y, afuera, un punto por cada clase de movimiento. `centro` es lo de hoy; con otro día elegido se ve el suyo. */
+function reloj(c, hoy, dia, centro) {
+  const hoyEs = Number(hoy.slice(8)), elegido = Math.min(dia ?? hoyEs, c.cantidad), paso = 2 * Math.PI / c.cantidad;
+  const todos = Array.from({ length: c.cantidad }, (_, i) => i + 1), del = (k) => c.dias.filter((x) => diaDe(x) === k), suyos = del(elegido);
+  const pedazo = (k) => h`<path class="${si(k < hoyEs, "pasado", si(k === hoyEs, "hoy", "falta"))}${si(k === elegido, " elegido")}" d="M${enReloj(RADIO, (k - 1) * paso + 0.02)}A${RADIO} ${RADIO} 0 0 1 ${enReloj(RADIO, k * paso - 0.02)}"/>`;
+  const puntos = (k) => Object.keys(CLASES).map((q) => del(k).filter((x) => x.clase === q)).filter((x) => x.length).slice(0, 3).map((x, i) => {
+    const [cx, cy] = enReloj(123 + i * 9, (k - 0.5) * paso).split(" ");
+    return h`<circle class="c-${x[0].clase}${si(x.every((y) => y.hecho), " hecho")}" cx="${cx}" cy="${cy}" r="3.2"/>`;
+  });
+  const uno = suyos.length === 1 && suyos[0], nombre = `${DIAS[new Date(Date.UTC(c.anio, c.mes - 1, elegido)).getUTCDay()]} ${elegido}`;
+  const otro = (k, lado, texto) => h`<button type="button" class="outline secondary flecha" data-clic="dia-reloj" data-n="${k}" aria-label="${texto}"${si(k < 1 || k > c.cantidad, h` disabled`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${CHEVRON[lado]}"/></svg></button>`;
+  return h`<div class="reloj" id="reloj" data-cantidad="${c.cantidad}"><svg viewBox="0 0 290 290" aria-hidden="true">${todos.map(pedazo)}${todos.map(puntos)}<circle class="zona" cx="${CENTRO}" cy="${CENTRO}" r="112"/></svg>
+    <div class="centro-reloj" aria-live="polite">${elegido === hoyEs ? centro : h`<small>${nombre}</small>${uno ? h`<strong>${uno.clase === "ingreso" ? `+ ${pesos(uno.valor)}` : pesos(uno.valor)}</strong><small>${uno.nombre}</small>${!uno.hecho && uno.fecha < hoy && h`<small class="tarde">sin marcar</small>`}${uno.info && h`<small>compra con la tarjeta</small>`}`
+    : h`<strong class="texto">${suyos.length ? `${suyos.length} movimientos` : "Nada este día"}</strong>`}`}</div></div>
+  <div class="rango del-reloj">${otro(elegido - 1, "atras", "Día anterior")}<span>${elegido === hoyEs ? h`<small>Toca un día o arrastra el dedo</small>` : h`<button type="button" class="volver" data-clic="dia-reloj" data-n="${hoyEs}">Volver a hoy</button>`}</span>${otro(elegido + 1, "adelante", "Día siguiente")}</div>
+  ${elegido !== hoyEs && suyos.length > 1 && h`<table class="por-dia"><tbody>${suyos.map((x) => filaDia(x, hoy))}</tbody></table>`}`;
 }
 
-export function inicio(d, hoy, { recordar, instalar, dias }) {
-  const [anio, mes] = dom.partes(hoy), p = bd.panel(d, anio, mes, hoy);
-  const conTarjeta = bd.usaTarjeta(d), conLaTarjeta = d.compras.filter((c) => c.fecha === hoy).reduce((s, c) => s + c.valor, 0);
-  const deHoy = Object.values(d.meses).flatMap((x) => x.extras).filter((x) => x.fecha === hoy), gastoHoy = deHoy.filter((x) => x.tipo === "gasto").reduce((s, x) => s + x.valor, 0);
-  const entroHoy = deHoy.filter((x) => x.tipo === "ingreso").reduce((s, x) => s + x.valor, 0);
-  const g = dom.gastoDeHoy(p.resumen.libre, gastoHoy, hoy), sigue = bd.loQueSigue(d, hoy), quedan = redondear(g.quedan), alcanza = p.existe && g.tope > 0;
-  const junto = (n) => h`<span class="junto">${pesos(n)}</span>`; // para que el signo no quede en otra línea
-  const deHoyTexto = h`${gastoHoy > 0 ? h`ya gastaste ${junto(gastoHoy)}` : "aún no has gastado"}${entroHoy > 0 && h` y entraron ${junto(entroHoy)}`}`;
-  const dato = (nombre, valor, detalle) => h`<li><small>${nombre}</small><strong>${valor}</strong>${detalle && h`<small>${detalle}</small>`}</li>`;
-  return h`<header class="portada baja"><h1>${nombreMes(anio, mes)}</h1>
-  ${p.existe ? h`<p>${g.dias === 1 ? "Es el último día del mes" : `Quedan ${g.dias} días del mes`}</p>`
-    : h`<p>Este mes todavía no está creado.</p><p class="cobro"><a role="button" href="#/mes">Empezar ${nombreMes(anio, mes)}</a></p>`}</header>
+export function inicio(d, hoy, { recordar, instalar, dias, diaReloj = null }) {
+  const [anio, mes] = dom.partes(hoy), p = bd.panel(d, anio, mes, hoy), conLaTarjeta = d.compras.filter((c) => c.fecha === hoy).reduce((s, c) => s + c.valor, 0);
+  const deHoy = Object.values(d.meses).flatMap((x) => x.extras).filter((x) => x.fecha === hoy), sumar = (tipo) => deHoy.filter((x) => x.tipo === tipo).reduce((s, x) => s + x.valor, 0);
+  const gastoHoy = sumar("gasto"), entroHoy = sumar("ingreso"), g = dom.gastoDeHoy(p.resumen.libre, gastoHoy, hoy), quedan = redondear(g.quedan), alcanza = p.existe && g.tope > 0;
+  const { pagos, ingreso } = bd.loQueSigue(d, hoy), siguen = [...pagos, ingreso].filter(Boolean).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const [titulo, valor, nota] = alcanza ? [quedan < 0 ? "Hoy te pasaste" : "Hoy puedes gastar", Math.abs(quedan), gastoHoy > 0 && `ya gastaste ${pesos(gastoHoy)}`] : ["Hoy gastaste", gastoHoy, p.existe && "no te queda dinero libre"];
+  const centro = h`<img src="img/panel.svg" alt=""><small>${titulo}</small><strong class="${si(alcanza && quedan < 0, "pasado")}">${pesos(valor)}</strong>${nota && h`<small>${nota}</small>`}`;
+  const tambien = [conLaTarjeta > 0 && `pagaste ${pesos(conLaTarjeta)} con la tarjeta`, entroHoy > 0 && `entraron ${pesos(entroHoy)}`].filter(Boolean).join(" y ");
+  return h`<header class="titulo-inicio"><h1>${nombreMes(anio, mes)}</h1><p>${g.dias === 1 ? "Es el último día del mes" : `Quedan ${g.dias} días del mes`}</p></header>
 ${AVISO}
+${!p.existe && h`<div class="nota"><p>Este mes todavía no está creado.</p><a role="button" href="#/mes">Empezar ${nombreMes(anio, mes)}</a></div>`}
 ${instalar && h`<div class="nota"><p>Instala la app para abrirla desde tu pantalla de inicio y usarla sin internet.</p><a role="button" class="outline" href="#/ajustes/instalar">Instalar</a></div>`}
 ${recordar && h`<div class="nota"><p>${d.ultimaCopia ? `Tu última copia es del ${fecha(d.ultimaCopia)}.` : "Aún no tienes una copia de tus cuentas."} Si pierdes este dispositivo, se pierden con él.</p><button class="outline" data-clic="copia">Guardar copia</button></div>`}
-<div class="columnas del-inicio"><article class="tarjeta-hoy"><header><h2>Tu mes</h2></header>
-  <div class="hoy-cifras">${p.existe && p.resumen.ingresos > 0 && anillo(p.resumen)}<ul>${alcanza ? dato(quedan < 0 ? "Hoy te pasaste" : "Hoy puedes gastar", pesos(Math.abs(quedan)), deHoyTexto) : dato("Gastaste hoy", pesos(gastoHoy), p.existe ? "no te queda dinero libre" : null)}
-    ${conLaTarjeta > 0 && dato("Hoy con la tarjeta", pesos(conLaTarjeta), "se descuenta cuando la pagas")}
-    ${sigue.ingreso && dato("Te llega plata", cuando(sigue.ingreso.fecha, hoy), h`${sigue.ingreso.nombre}, ${junto(sigue.ingreso.valor)}`)}
-    ${conTarjeta && dato("Cupo de la tarjeta", pesos(p.cupo.disponible))}</ul></div>
+<div class="columnas del-inicio"><article class="tarjeta-hoy">${reloj(bd.calendario(d, hoy), hoy, diaReloj, centro)}
+  ${tambien && h`<p class="tambien"><small>Hoy también ${tambien}.</small></p>`}
   <div class="cats">${masUsadas(d).map((c) => h`<button type="button" data-clic="anotar" data-cat="${c}">${bd.CATEGORIAS_DIA.gasto[c]}</button>`)}<button type="button" class="otra" data-clic="anotar">+ Otro</button></div></article>
 <article class="lo-que-sigue"><header><h2>Lo que sigue</h2></header>
-  ${semana(sigue.semana, hoy)}
-  ${sigue.pagos.length ? h`<ul class="proximos">${sigue.pagos.map((x) => h`<li><a href="${deMes(...(x.para ?? dom.partes(x.fecha).slice(0, 2)))}">${punto({ ...x, hecho: false })}<span>${x.nombre}<small class="${si(x.fecha < hoy, "tarde")}">${cuando(x.fecha, hoy)}${x.fecha > hoy && `, ${diaYMes(x.fecha)}`}</small></span><strong>${pesos(x.valor)}</strong></a></li>`)}</ul>`
+  ${siguen.length ? h`<ul class="proximos">${siguen.map((x) => h`<li><a href="${deMes(...(x.para ?? dom.partes(x.fecha).slice(0, 2)))}">${punto({ ...x, hecho: false })}<span>${x.nombre}<small class="${si(x.fecha < hoy, "tarde")}">${cuando(x.fecha, hoy)}${x.fecha > hoy && `, ${diaYMes(x.fecha)}`}</small></span><strong>${si(x.clase === "ingreso", "+ ")}${pesos(x.valor)}</strong></a></li>`)}</ul>`
     : h`<p class="sin-datos">No tienes pagos con fecha en los próximos meses.</p>`}</article></div>
 ${porDias(d, hoy, dias)}`;
 }

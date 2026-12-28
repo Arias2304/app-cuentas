@@ -444,10 +444,10 @@ test("lo que se puede gastar hoy: el dinero libre repartido en los días que fal
   assert.deepEqual(dom.gastoDeHoy(430000, 70000, "2026-12-22"), { dias: 10, tope: 50000, quedan: -20000 });
   assert.deepEqual(dom.gastoDeHoy(30000, 0, "2027-02-28"), { dias: 1, tope: 30000, quedan: 30000 });
   assert.deepEqual(dom.gastoDeHoy(-5000, 0, "2026-12-31"), { dias: 1, tope: 0, quedan: 0 });
-  assert.deepEqual([dom.sumarDias("2026-12-31", 1), dom.sumarDias("2027-03-01", -1), dom.diasEntre("2026-12-30", "2027-01-02")], ["2027-01-01", "2027-02-28", 3]);
+  assert.equal(dom.diasEntre("2026-12-30", "2027-01-02"), 3);
 });
 
-test("lo que sigue: próximos pagos, plata que llega y la semana, aunque cambie el mes", () => {
+test("lo que sigue: próximos pagos y plata que llega, aunque cambie el mes", () => {
   const d = listo(), casa = d.categorias.find((c) => c.tipo === "gasto_fijo").id;
   b.guardarFijo(d, casa, { ...FIJO, nombre: "Casa", valor: "450.000", diaMes: "5" });
   b.guardarDeuda(d, null, { nombre: "Prima", valor: "200.000", meses: "2", inicio: "2026-12-04" });
@@ -457,8 +457,6 @@ test("lo que sigue: próximos pagos, plata que llega y la semana, aunque cambie 
   assert.deepEqual(nombres("2026-12-05")[1], "Casa 2026-12-05"); // el mismo día todavía se ve
   assert.equal(b.loQueSigue(d, HOY).ingreso.fecha, "2026-12-30");
   assert.equal(b.loQueSigue(d, "2026-12-31").ingreso.fecha, "2027-01-30");
-  const s = b.loQueSigue(d, "2027-01-01").semana; // viernes
-  assert.deepEqual([s.length, s[0].fecha, s[6].fecha, s[2].movs.map((x) => x.nombre)], [7, "2026-12-28", "2027-01-03", ["Salario", "Pago de la tarjeta"]]);
 });
 
 test("el camino marca lo que pasa en los próximos meses", () => {

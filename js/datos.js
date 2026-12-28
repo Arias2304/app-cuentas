@@ -180,14 +180,13 @@ export function calendario(d, hoy, [anio, mes] = dom.partes(hoy)) {
   return { anio, mes, cantidad: dom.diasDelMes(anio, mes), dias, sinDia, estimado: !fila };
 }
 
-/** Para el inicio: los próximos pagos (y los de este mes que pasaron sin marcarse), cuándo llega plata y la semana de hoy, de lunes a domingo. */
+/** Para el inicio: los próximos pagos (y los de este mes que pasaron sin marcarse) y cuándo llega plata. */
 export function loQueSigue(d, hoy, cuantos = 3) {
-  const actual = dom.partes(hoy).slice(0, 2), lunes = dom.sumarDias(hoy, -((new Date(Date.parse(hoy)).getUTCDay() + 6) % 7));
-  const [previo, ...meses] = [-1, 0, 1, 2].map((i) => calendario(d, hoy, dom.sumarMeses(...actual, i)).dias), dias = meses.flat();
+  const actual = dom.partes(hoy).slice(0, 2);
+  const dias = [0, 1, 2].flatMap((i) => calendario(d, hoy, dom.sumarMeses(...actual, i)).dias);
   // un gasto fijo se da por pagado al llegar su día, pero ese día todavía sirve verlo
   const porPagar = dias.filter((x) => x.clase !== "ingreso" && !x.info && (!x.hecho || (x.fijo && x.fecha === hoy)));
-  return { pagos: porPagar.slice(0, cuantos), ingreso: dias.find((x) => x.clase === "ingreso" && x.fecha >= hoy) ?? null,
-    semana: Array.from({ length: 7 }, (_, i) => { const f = dom.sumarDias(lunes, i); return { fecha: f, movs: [...previo, ...dias].filter((x) => x.fecha === f) }; }) };
+  return { pagos: porPagar.slice(0, cuantos), ingreso: dias.find((x) => x.clase === "ingreso" && x.fecha >= hoy) ?? null };
 }
 
 // --- Mes ---------------------------------------------------------------------

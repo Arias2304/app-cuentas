@@ -68,14 +68,15 @@ function vista() {
   if (seccion === "proyeccion") return ["proyeccion", v.proyeccion(d, bd.proyeccion(d, hoy))];
   if (seccion === "ajustes") return ["ajustes", v.ajustes(d, hoy, { instalar: !!avisoInstalar, instalada: instalada(), guia: GUIA, imagen: leerImagen(), parte: x })];
   const recordar = dias(d.ultimaCopia ?? d.creado) >= (d.ultimaCopia ? 30 : 3);
-  return ["inicio", v.inicio(d, hoy, { recordar, instalar: !instalada() && !recordar && innerWidth < 800, dias: verDias })];
+  return ["inicio", v.inicio(d, hoy, { recordar, instalar: !instalada() && !recordar && innerWidth < 800, dias: verDias, diaReloj })];
 }
 
 let verParte = "libre"; // la parte del círculo de Mes que se está viendo; se conserva al cambiar de mes
 
 // --- Inicio: calendario y gráfica que se deslizan ----------------------------
 let verDias = { dia: null, n: 31, desde: null, visto: 0 }; // el día tocado y los días de la gráfica (null = según hoy) y a cuántos meses de hoy
-const volverAHoy = () => { verDias = { ...verDias, dia: null, desde: null, visto: 0 }; };
+let diaReloj = null; // el día elegido en el reloj; null = hoy
+const volverAHoy = () => { verDias = { ...verDias, dia: null, desde: null, visto: 0 }; diaReloj = null; };
 /** Marca la cara que se está viendo y deja el alto justo para ella, porque la tabla suele ser más larga que el calendario. */
 function ajustarCaras() {
   const caras = document.getElementById("caras");
@@ -290,13 +291,7 @@ const CLICS = { // al tocar un botón
     principal.querySelectorAll(".del-dia").forEach((x) => { x.open = abrir; });
   },
   "cuantos-dias": (e) => { verDias = { ...verDias, n: Number(e.dataset.n), desde: null }; },
-  "dia-semana": (e) => { // abre el calendario en ese día, que puede ser del mes de al lado
-    const [a, m, dia] = partes(e.dataset.fecha), [ha, hm] = partes(hoy), x = document.getElementById("mes-por-dias");
-    verDias = { ...verDias, dia, desde: null, visto: (a - ha) * 12 + m - hm };
-    pintar(false);
-    x.querySelectorAll(".del-dia").forEach((y) => { y.open = true; });
-    return CLICS.abrir({ dataset: { id: x.id } });
-  },
+  "dia-reloj": (e) => { verReloj(Number(e.dataset.n)); return false; },
   "mover-mes": (e) => { verDias = { ...verDias, dia: null, desde: null, visto: Number(e.dataset.n) }; },
   "mover-dias": (e) => { verDias = { ...verDias, desde: Number(e.dataset.n) }; },
   "parte-mes": (e) => { verParte = e.dataset.parte; },
@@ -372,6 +367,21 @@ document.addEventListener("click", (ev) => {
   const e = ev.target.closest("[data-clic]");
   if (e && (!e.dataset.confirmar || confirm(e.dataset.confirmar))) hacer(() => CLICS[e.dataset.clic](e));
 });
+// El reloj del inicio: se toca un día o se arrastra el dedo por el borde. El centro no cuenta, para poder bajar la página desde ahí.
+function verReloj(dia) {
+  const nuevo = dia === Number(hoy.slice(8)) ? null : dia;
+  if (nuevo === diaReloj) return;
+  diaReloj = nuevo;
+  pintar(false);
+}
+let girando = false;
+function girar(ev) {
+  const x = document.getElementById("reloj"), r = x.getBoundingClientRect();
+  verReloj(v.diaEnReloj(ev.clientX - r.left - r.width / 2, ev.clientY - r.top - r.height / 2, Number(x.dataset.cantidad)));
+}
+document.addEventListener("pointerdown", (ev) => { if (ev.button === 0 && ev.target.matches?.(".reloj .zona")) { girando = true; ev.target.setPointerCapture(ev.pointerId); girar(ev); } });
+document.addEventListener("pointermove", (ev) => { if (girando && document.getElementById("reloj")) girar(ev); });
+for (const fin of ["pointerup", "pointercancel"]) document.addEventListener(fin, () => { girando = false; });
 // Puntos de miles mientras se escribe, sin mover el cursor de su sitio. Va primero (captura) para que los demás lean el valor ya puesto.
 document.addEventListener("input", (ev) => {
   const e = ev.target;

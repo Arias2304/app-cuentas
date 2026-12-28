@@ -622,9 +622,6 @@ h3.dia { margin: .9rem 0 .3rem; font-size: .85rem; color: var(--lavanda); text-t
 
 /* Inicio: la tarjeta Hoy */
 .tarjeta-hoy { margin: 1.1rem 0 0; }
-.tarjeta-hoy header { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: 0; border: 0; background: none; }
-.tarjeta-hoy h2 { margin: 0; font-size: 1.05rem; }
-.tarjeta-hoy header strong { font-size: 1.5rem; white-space: nowrap; }
 .tarjeta-hoy > p { margin: 0 0 .75rem; color: var(--lavanda); }
 .tarjeta-hoy .cats { margin: 0; }
 .tarjeta-hoy .cats .otra { background: none; color: var(--oro); border-color: var(--oro-viejo); }
@@ -740,38 +737,39 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .cual-mes > span { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; line-height: 1.3; }
 .cual-mes strong { font-size: 1.05rem; }
 .cual-mes small { color: var(--lavanda); }
-.cual-mes .volver { width: auto; margin: 0; padding: .15rem .5rem; border: 0; background: none; box-shadow: none; color: var(--oro); font-size: .9rem; text-decoration: underline; }
+.rango .volver { width: auto; margin: 0; padding: .15rem .5rem; border: 0; background: none; box-shadow: none; color: var(--oro); font-size: .9rem; text-decoration: underline; }
 
-/* Inicio: portada más baja, lo que se puede gastar hoy y lo que sigue */
-.portada.baja { min-height: 12rem; padding-block: 1.5rem; }
-.portada.baja h1 { margin-bottom: .25rem; font-size: 1.6rem; }
-.junto { white-space: nowrap; }
-.portada.baja .cobro { margin-top: .5rem; }
+/* Inicio: el reloj del mes y lo que sigue */
+.titulo-inicio { margin: 0; text-align: center; }
+.titulo-inicio h1 { margin: 0; font-size: 1.5rem; }
+.titulo-inicio p { margin: 0; color: var(--lavanda); }
 .del-inicio { margin-top: 1.1rem; }
 .del-inicio > article, .del-inicio > .tarjeta-hoy { margin: 0; }
 .del-inicio + .por-dias { margin-top: 1.1rem; }
 .lo-que-sigue > header { margin: 0 0 .6rem; padding: 0; border: 0; background: none; }
 .lo-que-sigue h2, .el-camino h2 { margin: 0; font-size: 1.05rem; }
-.hoy-cifras { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin: .5rem 0 .75rem; }
-.hoy-cifras ul { flex: 1 1 8rem; min-width: 0; margin: 0; padding: 0; }
-.hoy-cifras li { margin: 0; padding: .4rem 0; list-style: none; line-height: 1.3; }
-.hoy-cifras li + li { border-top: 1px solid var(--linea); }
-.hoy-cifras small { display: block; color: var(--lavanda); }
-.hoy-cifras li strong { font-size: 1.15rem; }
-.anillo { position: relative; flex: none; width: 9.5rem; height: 9.5rem; }
-.anillo svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.anillo circle { fill: none; stroke: var(--linea); stroke-width: 9; }
-.anillo .queda { stroke: var(--esmeralda); stroke-linecap: round; }
-.anillo.pasado circle { stroke: var(--magenta); }
-.anillo p { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; margin: 0; text-align: center; line-height: 1.3; }
-.anillo small { font-size: .78rem; }
-.anillo strong { font-size: 1.3rem; white-space: nowrap; }
-.anillo.pasado strong { color: var(--magenta-texto); }
-.semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .2rem; }
-.semana small { color: var(--lavanda); font-weight: 400; }
-.semana .dia-cal.hoy { background: var(--oro); color: var(--pico-primary-inverse); }
-.semana .hoy small { color: inherit; }
-.semana .hoy .punto { --c: var(--pico-primary-inverse); }
+.reloj { position: relative; user-select: none; -webkit-user-select: none; width: min(20rem, 100%); aspect-ratio: 1; margin: 0 auto; }
+.reloj svg { display: block; width: 100%; height: 100%; }
+.reloj path { fill: none; stroke-width: 15; stroke: var(--violeta-claro); transition: stroke-width .15s; }
+.reloj .pasado { stroke: var(--borde); }
+.reloj .hoy { stroke: var(--oro); }
+.reloj .elegido { stroke: var(--oro); stroke-width: 26; }
+.reloj svg circle { fill: none; stroke: var(--c); stroke-width: 1.8; }
+.reloj svg circle.hecho { fill: var(--c); }
+.reloj .zona.zona { stroke: transparent; stroke-width: 56; pointer-events: stroke; touch-action: none; cursor: pointer; }
+.centro-reloj { position: absolute; inset: 20%; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+.centro-reloj img { width: 40%; aspect-ratio: 1; margin-bottom: .3rem; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 2px var(--oro-viejo); }
+[data-tema^=dulce] .centro-reloj img { background: var(--cielo); }
+html[data-imagen] main .centro-reloj img[src] { content: var(--mi-imagen); object-position: center var(--mi-lado); }
+.centro-reloj small { color: var(--lavanda); font-size: .85rem; }
+.centro-reloj strong { font-size: 1.5rem; white-space: nowrap; }
+.centro-reloj strong.texto { font-size: 1.1rem; }
+.centro-reloj strong.pasado, .centro-reloj .tarde { color: var(--magenta-texto); }
+.del-reloj { margin: 0 0 .75rem; }
+.tambien { text-align: center; }
+.tarjeta-hoy .por-dia { margin-bottom: .9rem; }
+.tarjeta-hoy .cats { justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .reloj path { transition: none; } }
 .proximos { margin: .6rem 0 0; padding: 0; }
 .proximos li { margin: 0; list-style: none; border-top: 1px solid var(--linea); }
 .proximos a { display: flex; align-items: center; gap: .7rem; padding: .6rem .25rem; color: inherit; text-decoration: none; }
@@ -782,9 +780,8 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .proximos .tarde { color: var(--magenta-texto); }
 .proximos strong { white-space: nowrap; }
 @media (max-width: 700px) {
-  .portada.baja { min-height: 14rem; padding: 1.1rem 1.25rem; }
-  .portada.baja h1 { font-size: 1.35rem; }
-  html[data-imagen] .portada.baja { min-height: 20rem; }
+  .centro-reloj strong { font-size: 1.35rem; }
+  .centro-reloj small { font-size: .8rem; }
 }
 
 /* Futuro: el camino de los próximos meses */
