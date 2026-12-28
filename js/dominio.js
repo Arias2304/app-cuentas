@@ -206,6 +206,28 @@ export const deudaEnMes = (x, anio, mes, hoy) => planDeuda(x, hoy).find((y) => y
 export const proximoPago = (x, hoy) => (saldada(x, hoy) ? null : planDeuda(x, hoy).find((y) => !y.cerrado && !y.pagado && y.planeado > 0) ?? null);
 export const deudasDelMes = (deudas, anio, mes, hoy) => suma(deudas, (x) => deudaEnMes(x, anio, mes, hoy)?.valor ?? 0);
 
+// --- Probar otro valor al mes en un ahorro o una deuda ----------------------
+/** Cuándo se termina poniendo `alMes` desde ese mes, y cuánto se paga en total. `null` si nunca se termina porque no cubre los intereses. */
+export function terminarCon(debe, tasa, alMes, anio, mes) {
+  let n = 0, total = 0;
+  for (; debe > 0.5; n++) {
+    if (alMes <= debe * tasa || n === 1200) return null;
+    const con = debe * (1 + tasa), valor = Math.min(con, alMes);
+    total += valor;
+    debe = con - valor;
+  }
+  const [a, m] = sumarMeses(anio, mes, Math.max(0, n - 1));
+  return { meses: n, anio: a, mes: m, total };
+}
+/** Valores redondos para el control, de la mitad al triple de lo que toca y sin pasar de `tope`. Siempre incluye lo que toca. */
+export function valoresAlMes(planeado, tope) {
+  const min = planeado / 2, max = Math.min(tope, planeado * 3), bruto = Math.max(1, (max - min) / 30), diez = 10 ** Math.floor(Math.log10(bruto));
+  const paso = [1, 2, 5, 10].map((x) => x * diez).find((x) => x >= bruto), valores = new Set([redondear(planeado)]);
+  if (max === tope) valores.add(Math.floor(max));
+  for (let v = Math.ceil(min / paso) * paso; v < max; v += paso) valores.add(v);
+  return [...valores].filter((v) => v > 0).sort((a, b) => a - b);
+}
+
 // --- Mes y proyección --------------------------------------------------------
 export function resumenMes(anio, mes, ingresos, gastos, ahorros, compras, p, hoy, deudas = []) {
   const t = resumenTarjeta(...mesDeCobro(anio, mes, p), compras, p);

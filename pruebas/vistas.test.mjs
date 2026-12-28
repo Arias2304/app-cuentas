@@ -21,7 +21,7 @@ test("lo que escribe la persona nunca se vuelve HTML", () => {
   b.pagarDeuda(d, x, { valor: "1", fecha: HOY });
   Object.assign(d.categorias.find((x) => x.nombre === MALO), { medios: [{ desde: "2026-11", dia: 5 }] }); // también como cobro de la tarjeta
   const pantallas = [...PARTES.map((x) => v.mes(d, HOY, 2026, 12, x)), v.inicio(d, HOY, {}), v.tarjeta(d, HOY), v.tarjeta(d, HOY, { paso: 1 }), v.detalleCompra(d, HOY, b.compra(d, c)), v.formCompra(d, HOY, b.compra(d, c)),
-    v.ahorros(d, HOY), v.detalleAhorro(d, HOY, b.ahorro(d, a)), v.formAhorro(b.ahorro(d, a)), v.deudas(d, HOY), v.detalleDeuda(d, HOY, b.deuda(d, x)), v.formDeuda(HOY, b.deuda(d, x)), v.formDeuda(HOY), v.proyeccion(d, b.proyeccion(d, HOY)), v.ajustes(d, HOY, AJUSTES)].map(String);
+    v.planes(d, HOY), v.detalleAhorro(d, HOY, b.ahorro(d, a)), v.formAhorro(b.ahorro(d, a)), v.planes(d, HOY, { deudas: true, paso: 0 }), v.detalleDeuda(d, HOY, b.deuda(d, x)), v.formDeuda(HOY, b.deuda(d, x)), v.formDeuda(HOY), v.proyeccion(d, b.proyeccion(d, HOY)), v.ajustes(d, HOY, AJUSTES)].map(String);
   for (const html of pantallas) {
     assert.ok(!html.includes("<img src=x") && !html.includes('onerror="'));
     assert.ok(!/undefined|NaN|\[object|>(true|false)</.test(html), html.match(/.{60}(undefined|NaN|\[object|>(true|false)<).{30}/s)?.[0]);
@@ -114,4 +114,35 @@ test("la tarjeta se vacía al mover el control y muestra la compra elegida", () 
   assert.match(ver({ elegida: una }), new RegExp(`compra-vista" href="#/tarjeta/${una}"`));
   assert.match(ver({ elegida: dos }), new RegExp(`compra-vista" href="#/tarjeta/${dos}"`));
   assert.ok(!/undefined|NaN/.test(ver({ paso: 5, elegida: larga })));
+});
+
+test("los frascos juntan ahorros y deudas y dejan probar otro valor al mes", () => {
+  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "30", "mes-mensual-0": "12", "anio-mensual-0": "2026", tema: "neon" }, HOY);
+  const ver = (x) => String(v.planes(d, HOY, x)).replaceAll("\u00a0", " ");
+  assert.ok(ver().includes("Aún no tienes planes"));
+  const a = b.guardarAhorro(d, null, { objetivo: "Viaje", valor: "600.000", inicio: "2026-12-15", meses: "6" });
+  const idea = b.guardarAhorro(d, null, { objetivo: "Bicicleta", valor: "900.000", inicio: "", meses: "" });
+  const x = b.guardarDeuda(d, null, { nombre: "Préstamo", valor: "300.000", meses: "3", inicio: "2026-12-18", tasa: "2" });
+  const visto = (t) => t.match(/plan-visto"><header><h2>([^<]*)/)[1];
+  assert.deepEqual([visto(ver()), visto(ver({ deudas: true })), visto(ver({ elegido: `a${idea}` })), visto(ver({ elegido: "a999" }))], ["Viaje", "Préstamo", "Bicicleta", "Viaje"]);
+  assert.ok(ver().includes("Aportar $ 100.000") && ver().includes("may 2027"));
+  assert.ok(ver({ elegido: `a${idea}` }).includes("Ponerle fecha"));
+  // lo que toca termina en la fecha del plan y poner el doble, en la mitad
+  assert.deepEqual(dom.terminarCon(600000, 0, 100000, 2026, 12), { meses: 6, anio: 2027, mes: 5, total: 600000 });
+  assert.equal(dom.terminarCon(600000, 0, 200000, 2026, 12).meses, 3);
+  const cuota = dom.proximoPago(b.deuda(d, x), HOY).planeado, plan = dom.terminarCon(300000, 0.02, cuota, 2026, 12);
+  assert.deepEqual([plan.meses, Math.round(plan.total)], [3, Math.round(dom.faltaDeuda(b.deuda(d, x), HOY))]);
+  assert.ok(dom.terminarCon(300000, 0.02, cuota * 2, 2026, 12).total < plan.total);
+  assert.equal(dom.terminarCon(300000, 0.02, 6000, 2026, 12), null); // solo cubre los intereses
+  for (const [p, tope] of [[100000, 600000], [33333.33, 100000], [100000, 100000], [1, 1], [7, 7]]) {
+    const vs = dom.valoresAlMes(p, tope);
+    assert.ok(vs.includes(Math.round(p)) && vs.at(-1) <= tope && vs.length <= 35 && new Set(vs).size === vs.length);
+  }
+  for (let i = 0; i < 40; i++) for (const e of [`a${a}`, `d${x}`]) assert.ok(!/undefined|NaN/.test(ver({ elegido: e, paso: i })));
+  // después de aportar, el botón dice «más» y el mes siguiente es el que toca
+  b.aportar(d, a, { valor: "100000", fecha: HOY });
+  assert.ok(ver().includes("ya aportaste $ 100.000. En enero toca $ 100.000") && ver().includes("Aportar $ 100.000 más"));
+  b.aportar(d, a, { valor: "500000", fecha: HOY });
+  assert.ok(ver().includes("Meta cumplida") && visto(ver()) === "Préstamo");
+  assert.ok(String(v.planes(d, "2027-08-01")).includes("El plazo terminó")); // vencida: no se cae
 });

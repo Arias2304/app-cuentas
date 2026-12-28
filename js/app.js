@@ -54,13 +54,13 @@ function vista() {
     return ["tarjeta", !c ? v.noExiste() : y === "editar" ? v.formCompra(d, hoy, c) : v.detalleCompra(d, hoy, c)];
   }
   if (seccion === "ahorros") {
-    if (!x) return ["ahorros", v.ahorros(d, hoy)];
+    if (!x) return ["ahorros", v.planes(d, hoy, verPlan)];
     if (x === "nuevo") return ["ahorros", v.formAhorro()];
     const a = uno(d.ahorros);
     return ["ahorros", !a ? v.noExiste() : y === "editar" ? v.formAhorro(a) : v.detalleAhorro(d, hoy, a)];
   }
   if (seccion === "deudas") { // comparte lugar en el menú con los ahorros
-    if (!x) return ["ahorros", v.deudas(d, hoy)];
+    if (!x) return ["ahorros", v.planes(d, hoy, { ...verPlan, deudas: true })];
     if (x === "nueva") return ["ahorros", v.formDeuda(hoy)];
     const a = uno(d.deudas);
     return ["ahorros", !a ? v.noExiste() : y === "editar" ? v.formDeuda(hoy, a) : v.detalleDeuda(d, hoy, a)];
@@ -72,6 +72,7 @@ function vista() {
 }
 
 let verTarjeta = { paso: 0, elegida: null }; // el control de los meses y la compra que se está viendo en Tarjeta
+let verPlan = { elegido: null, paso: null }; // el frasco que se está viendo en Planes y el valor que se prueba
 let verParte = "libre"; // la parte del círculo de Mes que se está viendo; se conserva al cambiar de mes
 
 // --- Inicio: calendario y gráfica que se deslizan ----------------------------
@@ -145,6 +146,7 @@ document.addEventListener("toggle", (e) => {
 function navegar() {
   volverAHoy();
   if (ruta()[0] !== "mes") verParte = "libre";
+  if (!["ahorros", "deudas"].includes(ruta()[0])) verPlan = { elegido: null, paso: null };
   if (ruta()[0] !== "tarjeta") verTarjeta = { paso: 0, elegida: null };
   if (ruta()[0] === "anotar") { // acceso directo desde el ícono de la app
     history.replaceState(null, "", "#/mes");
@@ -256,9 +258,9 @@ const ENVIOS = { // al enviar un formulario
     celebrar(conTarjeta ? "Gasto cargado a la tarjeta" : form.dataset.id ? "Cambio guardado" : f.tipo === "ingreso" ? "Ingreso anotado" : "Gasto anotado");
   },
   compra: (f, form) => { ir(`#/tarjeta/${cambiar((c) => bd.guardarCompra(c, form.dataset.id, f))}`); celebrar("Compra guardada"); return false; },
-  ahorro: (f, form) => { ir(`#/ahorros/${cambiar((c) => bd.guardarAhorro(c, form.dataset.id, f))}`); celebrar("Ahorro guardado"); return false; },
+  ahorro: (f, form) => { const n = cambiar((c) => bd.guardarAhorro(c, form.dataset.id, f)); verPlan = { elegido: `a${n}`, paso: null }; ir(`#/ahorros/${n}`); celebrar("Ahorro guardado"); return false; },
   aportar: (f, form) => { cambiar((c) => bd.aportar(c, form.dataset.id, f)); form.reset(); celebrar("Aporte registrado"); },
-  deuda: (f, form) => { ir(`#/deudas/${cambiar((c) => bd.guardarDeuda(c, form.dataset.id, f))}`); celebrar("Deuda guardada"); return false; },
+  deuda: (f, form) => { const n = cambiar((c) => bd.guardarDeuda(c, form.dataset.id, f)); verPlan = { elegido: `d${n}`, paso: null }; ir(`#/deudas/${n}`); celebrar("Deuda guardada"); return false; },
   "pagar-deuda": (f, form) => { cambiar((c) => bd.pagarDeuda(c, form.dataset.id, f)); form.reset(); celebrar("Pago registrado"); },
   salario: (f) => { cambiar((c) => bd.guardarSalario(c, f, hoy)); celebrar("Cambios guardados"); },
   fijo: (f, form) => {
@@ -293,6 +295,13 @@ const CLICS = { // al tocar un botón
   "dia-reloj": (e) => { verReloj(Number(e.dataset.n)); return false; },
   "mover-mes": (e) => { verDias = { ...verDias, dia: null, desde: null, visto: Number(e.dataset.n) }; },
   "mover-dias": (e) => { verDias = { ...verDias, desde: Number(e.dataset.n) }; },
+  "ver-plan": (e) => { verPlan = { elegido: e.dataset.plan, paso: null }; },
+  abonar: (e) => {
+    const plan = e.dataset.plan, deuda = plan[0] === "d", datos = { valor: e.dataset.valor, fecha: hoy };
+    cambiar((c) => (deuda ? bd.pagarDeuda : bd.aportar)(c, plan.slice(1), datos));
+    verPlan = { elegido: plan, paso: null };
+    celebrar(deuda ? "Pago registrado" : "Aporte registrado");
+  },
   "ver-compra": (e) => { verTarjeta = { ...verTarjeta, elegida: Number(e.dataset.id) }; },
   "parte-mes": (e) => { verParte = e.dataset.parte; },
   abrir: (e) => { // abre una sección plegable y la deja a la vista
@@ -320,7 +329,7 @@ const CLICS = { // al tocar un botón
   "borrar-compra": (e) => { cambiar((c) => bd.borrarCompra(c, e.dataset.id)); ir("#/tarjeta"); return false; },
   "borrar-ahorro": (e) => { cambiar((c) => bd.borrarAhorro(c, e.dataset.id)); ir("#/ahorros"); return false; },
   "quitar-aporte": (e) => cambiar((c) => bd.quitarAporte(c, e.dataset.id, e.dataset.n)),
-  "borrar-deuda": (e) => { cambiar((c) => bd.borrarDeuda(c, e.dataset.id)); ir("#/deudas"); return false; },
+  "borrar-deuda": (e) => { cambiar((c) => bd.borrarDeuda(c, e.dataset.id)); ir("#/ahorros"); return false; },
   "quitar-pago-deuda": (e) => cambiar((c) => bd.quitarPagoDeuda(c, e.dataset.id, e.dataset.n)),
   "borrar-todo": () => { localStorage.removeItem(LLAVE); quitarImagen(); ponerImagen(); d = null; ir("#/"); return false; },
   copia: async () => {
@@ -367,10 +376,12 @@ document.addEventListener("click", (ev) => {
   const e = ev.target.closest("[data-clic]");
   if (e && (!e.dataset.confirmar || confirm(e.dataset.confirmar))) hacer(() => CLICS[e.dataset.clic](e));
 });
-// El control de Tarjeta: la tarjeta se vacía mientras se mueve
+// Los controles de Tarjeta (los meses) y de Planes (el valor al mes): la pantalla cambia mientras se mueven
 document.addEventListener("input", (ev) => {
-  if (ev.target.dataset.mover !== "tarjeta") return;
-  verTarjeta = { ...verTarjeta, paso: Number(ev.target.value) };
+  const cual = ev.target.dataset.mover, paso = Number(ev.target.value);
+  if (cual === "tarjeta") verTarjeta = { ...verTarjeta, paso };
+  else if (cual === "plan") verPlan = { ...verPlan, paso };
+  else return;
   pintar(false);
 });
 // El reloj del inicio: se toca un día o se arrastra el dedo por el borde. El centro no cuenta, para poder bajar la página desde ahí.

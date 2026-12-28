@@ -473,9 +473,6 @@ button.como-enlace { width: auto; margin: 0; padding: .2rem 0; border: 0; backgr
 #borrar summary { color: var(--lavanda); }
 
 /* Tarjeta: próximo cobro, compras con su avance por cuotas, detalle y formulario */
-.cabeza-lista { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 1.5rem 0 .6rem; }
-.cabeza-lista h2 { margin: 0; }
-.cabeza-lista [role=button] { width: auto; margin: 0; padding: .35rem .9rem; }
 .lista.compras a { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: .45rem 1rem; }
 .lista.compras .avance { grid-column: 1 / -1; }
 .nombre-compra { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; min-width: 0; }
@@ -510,12 +507,9 @@ fieldset.cuotas input { max-width: 8rem; margin: 0; }
 
 /* Ahorros: lista con su avance, aporte rápido y plan */
 .lista.ahorros a { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: .1rem 1rem; }
-.lista.ahorros progress, .lista.ahorros small { grid-column: 1 / -1; }
-.lista.ahorros progress { margin: .35rem 0 .15rem; height: .5rem; }
+.lista.ahorros small { grid-column: 1 / -1; }
 .lista.ahorros .pct { color: var(--lavanda); font-size: .9rem; }
 .lista.ahorros a.cumplida small { color: var(--esmeralda); }
-.lista.ahorros a.vencido small { color: var(--magenta-texto); }
-.lista.ahorros a.idea { opacity: .75; border-style: dashed; }
 .aporte-rapido { margin: .9rem 0 0; padding-top: .9rem; border-top: 1px solid var(--linea); }
 .en-linea { display: flex; align-items: flex-end; gap: .6rem; }
 .en-linea > label { flex: 1; margin: 0; }
@@ -834,19 +828,19 @@ html[data-imagen] main .centro-reloj img[src] { content: var(--mi-imagen); objec
 /* Dentro de la tarjeta, para que el control no se mueva bajo el dedo cuando aparece o se va */
 .alerta-cupo { position: absolute; top: 1rem; left: 1.1rem; max-width: calc(100% - 7.2rem); padding: .2rem .7rem; border-radius: 1rem; background: var(--violeta); color: var(--magenta-texto); font-size: .85rem; font-weight: 700; line-height: 1.3; }
 .alta .alerta-cupo { color: var(--rojo); }
-.mover-tarjeta label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .75rem; margin: 0; }
-.mover-tarjeta label strong { font-size: 1.25rem; white-space: nowrap; }
+.con-control label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .75rem; margin: 0; }
+.con-control label strong { font-size: 1.25rem; white-space: nowrap; }
 .nota:has(+ .de-tarjeta) { margin-bottom: 1.1rem; }
-.mover-tarjeta input[type=range] { --pico-range-border-color: var(--borde); --pico-range-active-border-color: var(--borde); --pico-range-thumb-color: var(--oro); --pico-range-thumb-active-color: var(--oro); --pico-range-thumb-border-color: var(--violeta); flex: 1 0 100%; height: 2.75rem; margin: .2rem 0 0; cursor: pointer; touch-action: pan-y; }
-.mover-tarjeta ::-webkit-slider-runnable-track { height: .5rem; border-radius: 1rem; }
-.mover-tarjeta ::-moz-range-track { height: .5rem; border-radius: 1rem; }
-.mover-tarjeta ::-webkit-slider-thumb { width: 1.75rem; height: 1.75rem; margin-top: -.625rem; }
-.mover-tarjeta ::-moz-range-thumb { width: 1.75rem; height: 1.75rem; }
-.mover-tarjeta p { margin: 0; }
-.mover-tarjeta small { color: var(--lavanda); }
+.con-control input[type=range] { --pico-range-border-color: var(--borde); --pico-range-active-border-color: var(--borde); --pico-range-thumb-color: var(--oro); --pico-range-thumb-active-color: var(--oro); --pico-range-thumb-border-color: var(--violeta); flex: 1 0 100%; height: 2.75rem; margin: .2rem 0 0; cursor: pointer; touch-action: pan-y; }
+.con-control ::-webkit-slider-runnable-track { height: .5rem; border-radius: 1rem; }
+.con-control ::-moz-range-track { height: .5rem; border-radius: 1rem; }
+.con-control ::-webkit-slider-thumb { width: 1.75rem; height: 1.75rem; margin-top: -.625rem; }
+.con-control ::-moz-range-thumb { width: 1.75rem; height: 1.75rem; }
+.con-control p { margin: 0; }
+.con-control small { color: var(--lavanda); }
 .orillas { display: flex; justify-content: space-between; }
 .que-pasa { min-height: 1.6rem; }
-.mover-tarjeta .corte { margin-top: .7rem; padding-top: .7rem; border-top: 1px solid var(--linea); line-height: 1.4; }
+.con-control .corte { margin-top: .7rem; padding-top: .7rem; border-top: 1px solid var(--linea); line-height: 1.4; }
 .de-tarjeta article { margin: 0 0 1.1rem; }
 .a-cuotas h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
 .aros { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); gap: .5rem; }
@@ -867,3 +861,35 @@ html[data-imagen] main .centro-reloj img[src] { content: var(--mi-imagen); objec
 .compra-vista span:last-child { flex: none; text-align: right; }
 .compra-vista small { display: block; color: var(--lavanda); }
 @media (prefers-reduced-motion: reduce) { .plastico .usado, .aro circle { transition: none; } }
+
+/* Planes: un frasco por ahorro (se llena) o deuda (se vacía) */
+.estante { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); row-gap: .9rem; margin: 0 0 1.1rem; }
+.frasco { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .4rem; margin: 0; padding: .5rem .25rem .4rem; border: 0; border-radius: 1.1rem; background: none; box-shadow: none; color: var(--marfil); line-height: 1.2; }
+.frasco:hover { background: var(--violeta); }
+.frasco:focus-visible { outline: 2px solid var(--oro); outline-offset: -2px; }
+.frasco[aria-pressed=true] { background: var(--violeta); box-shadow: inset 0 0 0 1px var(--oro); }
+.frasco svg { width: 4.6rem; height: auto; }
+.frasco { --s: var(--s-ahorros); }
+.frasco.deuda { --s: var(--s-deudas); }
+.frasco .vidrio { fill: var(--noche); stroke: var(--borde); stroke-width: 2.5; }
+.frasco .nivel { fill: var(--s); transform-box: fill-box; transform-origin: bottom; transition: transform .4s ease; }
+.frasco .tapa { fill: var(--s); }
+.frasco .brillo { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; opacity: .35; }
+.frasco text { fill: var(--marfil); stroke: var(--violeta); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; font-size: 14px; font-weight: 700; }
+.frasco.idea .vidrio { stroke-dasharray: 5 5; }
+.frasco.idea .tapa { fill: var(--linea); }
+.frasco > span { display: block; width: 100%; padding-top: .4rem; border-top: 3px solid var(--linea); }
+.frasco strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: .85rem; }
+.frasco small { color: var(--lavanda); font-size: .78rem; }
+.frasco small.tarde { color: var(--magenta-texto); }
+.plan-visto > header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: .6rem; }
+.plan-visto h2 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.plan-visto header a { flex: none; font-size: .92rem; }
+.plan-visto .falta small { display: block; }
+.plan-visto .falta strong { font-size: 1.9rem; line-height: 1.2; white-space: nowrap; }
+.plan-visto label { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--linea); }
+.plan-visto label small, .plan-visto label strong { display: block; }
+.plan-visto label span + span { text-align: right; }
+.plan-visto .que-pasa { min-height: 3rem; line-height: 1.4; }
+.plan-visto > button, .plan-visto > [role=button] { width: 100%; margin: .8rem 0 0; }
+@media (prefers-reduced-motion: reduce) { .frasco .nivel { transition: none; } }
