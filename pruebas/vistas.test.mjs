@@ -6,6 +6,7 @@ import * as b from "../js/datos.js";
 import * as v from "../js/vistas.js";
 
 const HOY = "2026-12-06", MALO = `<img src=x onerror="alert('1')">`;
+const PARTES = ["dia", "fijos", "tarjeta", "deudas", "ahorros", "libre", "ingresos"];
 const AJUSTES = { instalar: false, instalada: false, guia: "" };
 
 test("lo que escribe la persona nunca se vuelve HTML", () => {
@@ -18,18 +19,18 @@ test("lo que escribe la persona nunca se vuelve HTML", () => {
   const x = b.guardarDeuda(d, null, { nombre: MALO, valor: "5", meses: "2", inicio: "2026-12-10", tasa: "2" });
   b.pagarDeuda(d, x, { valor: "1", fecha: HOY });
   Object.assign(d.categorias.find((x) => x.nombre === MALO), { medios: [{ desde: "2026-11", dia: 5 }] }); // también como cobro de la tarjeta
-  const pantallas = [v.inicio(d, HOY, {}), v.mes(d, HOY, 2026, 12), v.tarjeta(d, HOY, "todas"), v.detalleCompra(d, HOY, b.compra(d, c)), v.formCompra(d, HOY, b.compra(d, c)),
+  const pantallas = [...PARTES.map((x) => v.mes(d, HOY, 2026, 12, x)), v.inicio(d, HOY, {}), v.tarjeta(d, HOY, "todas"), v.detalleCompra(d, HOY, b.compra(d, c)), v.formCompra(d, HOY, b.compra(d, c)),
     v.ahorros(d, HOY), v.detalleAhorro(d, HOY, b.ahorro(d, a)), v.formAhorro(b.ahorro(d, a)), v.deudas(d, HOY), v.detalleDeuda(d, HOY, b.deuda(d, x)), v.formDeuda(HOY, b.deuda(d, x)), v.formDeuda(HOY), v.proyeccion(d, b.proyeccion(d, HOY)), v.ajustes(d, HOY, AJUSTES)].map(String);
   for (const html of pantallas) {
     assert.ok(!html.includes("<img src=x") && !html.includes('onerror="'));
     assert.ok(!/undefined|NaN|\[object|>(true|false)</.test(html), html.match(/.{60}(undefined|NaN|\[object|>(true|false)<).{30}/s)?.[0]);
   }
-  assert.ok(pantallas[1].includes("&#60;img"));
+  for (const i of [0, 1, 2, 3, 4]) assert.ok(pantallas[i].includes("&#60;img"), PARTES[i]);
 });
 
 test("sin tarjeta no se muestra nada de la tarjeta", () => {
   const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "15", "mes-mensual-0": "12", "anio-mensual-0": "2026" }, HOY);
-  const html = [v.menu(d, "mes"), v.inicio(d, HOY, {}), v.mes(d, HOY, 2026, 12), v.proyeccion(d, b.proyeccion(d, HOY))].join("");
+  const html = [v.menu(d, "mes"), v.inicio(d, HOY, {}), ...PARTES.map((x) => v.mes(d, HOY, 2026, 12, x)), v.proyeccion(d, b.proyeccion(d, HOY))].join("");
   assert.ok(!/tarjeta</i.test(html) && !html.includes("#/tarjeta"));
 });
 
@@ -52,4 +53,26 @@ test("la gráfica muestra los días que rodean a hoy sin salirse del mes", () =>
 
 test("sw.js está al día (si falla: npm run version)", () => {
   assert.equal(readFileSync(new URL("../sw.js", import.meta.url), "utf8").replaceAll("\r\n", "\n"), generar());
+});
+
+test("el círculo de Mes reparte lo que entró y muestra la parte elegida", () => {
+  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "30", "mes-mensual-0": "12", "anio-mensual-0": "2026", tema: "neon" }, HOY);
+  const [anio, m] = Object.keys(d.meses).sort()[0].split("-").map(Number), fecha = `${anio}-${String(m).padStart(2, "0")}-10`;
+  b.guardarCategoria(d, null, { nombre: "Casa", valor: "250.000", tipo: "gasto_fijo" });
+  d.meses[`${anio}-${String(m).padStart(2, "0")}`].mov[d.categorias.find((x) => x.nombre === "Casa").id] = 250000;
+  b.anotar(d, null, { tipo: "gasto", valor: "50.000", cat: "comida", nota: "", fecha });
+  b.guardarDeuda(d, null, { nombre: "Prima", valor: "100.000", meses: "1", inicio: fecha });
+  const ver = (parte) => String(v.mes(d, fecha, anio, m, parte)), arcos = (html) => [...html.matchAll(/<circle class="(s-[a-z]+)([^"]*)"[^>]*stroke-dasharray="([\d.]+) ([\d.]+)"/g)];
+  const p = b.panel(d, anio, m, fecha), html = ver();
+  const suma = arcos(html).reduce((s, x) => s + Number(x[3]) + 3, 0), vuelta = Number(arcos(html)[0][4]);
+  assert.ok(Math.abs(suma - vuelta) < 0.1, `${suma} de ${vuelta}`); // con los espacios entre partes, da la vuelta completa
+  assert.deepEqual(arcos(html).map((x) => x[1]), ["s-dia", "s-fijos", "s-deudas", "s-libre"]); // las partes en cero no se dibujan
+  assert.equal(p.resumen.libre, p.resumen.ingresos - 400000);
+  assert.ok(html.includes('id="parte-libre"') && html.includes("Te quedan libres") && html.includes("1 por marcar"));
+  assert.match(ver("deudas"), /id="parte-deudas"[\s\S]*Prima/);
+  assert.match(ver("deudas"), /s-deudas elegida/);
+  b.anotar(d, null, { tipo: "gasto", valor: "9.000.000", cat: "otro", nota: "", fecha });
+  assert.ok(ver().includes("Te faltan") && !arcos(ver()).some((x) => x[1] === "s-libre"));
+  const [a2, m2] = [anio + 3, m]; // un mes sin crear no se cae
+  for (const x of PARTES) assert.ok(!/undefined|NaN/.test(v.mes(d, fecha, a2, m2, x)));
 });

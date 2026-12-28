@@ -215,13 +215,7 @@ ${porDias(d, hoy, dias)}`;
 }
 
 // --- Mes ---------------------------------------------------------------------
-// el total de cada sección ya está en el reparto de arriba: aquí no se repite
 const cabeza = (icono, nombre, detalle, total = null) => h`<summary>${emblema(icono)}<h2>${nombre}</h2><small>${detalle}</small>${total !== null && h`<strong>${pesos(total)}</strong>`}</summary>`;
-/** Una parte del reparto del mes. Con `abre`, es un botón que abre esa sección. */
-const parte = (clase, nombre, valor, abre) => {
-  const dentro = h`<small><i aria-hidden="true"></i>${nombre}</small><strong>${pesos(valor)}</strong>`, c = `parte ${clase}${valor ? "" : " cero"}`;
-  return abre ? h`<button type="button" class="${c}" data-clic="abrir" data-id="${abre}" aria-controls="${abre}">${dentro}</button>` : h`<div class="${c}">${dentro}</div>`;
-};
 /** Barra de lo que entra: cada gasto ocupa su parte y lo que queda vacío es el dinero libre. */
 function reparto(r, conTarjeta) {
   const partes = [["r-gastos", r.gastos], conTarjeta && ["r-tarjeta", r.tarjeta], ["r-deudas", r.deudas], ["r-ahorros", r.ahorros]].filter(Boolean);
@@ -259,14 +253,13 @@ const filaAnotado = (x, detalle = x.nombre && bd.CATEGORIAS_DIA[x.tipo][x.cat]) 
 
 /** Los gastos del día a día del mes: total por categoría y lista por día. Los ingresos de una vez van en «Ingresos». */
 function diaADia(p, hoy, anio, m) {
-  const todos = [...p.gastosExtra].sort(masReciente), gastado = todos.reduce((s, x) => s + x.valor, 0);
+  const todos = [...p.gastosExtra].sort(masReciente);
   const porCat = Object.entries(todos.reduce((r, x) => ({ ...r, [x.cat]: (r[x.cat] ?? 0) + x.valor }), {})).sort((a, b) => b[1] - a[1]);
   const mayor = porCat[0]?.[1] ?? 1;
   const dias = [...new Set(todos.map((x) => x.fecha))];
-  return h`<details class="desplegable" id="d-dia" data-cerrada>${cabeza("estrella", "Día a día", todos.length === 1 ? "1 gasto anotado" : `${todos.length} gastos anotados`, gastado)}
-  ${porCat.length > 1 && h`<ul class="por-categoria">${porCat.map(([c, v]) => h`<li><span>${bd.CATEGORIAS_DIA.gasto[c]}</span><i><b style="width:${Math.max(4, Math.round((v / mayor) * 100))}%"></b></i><strong>${pesos(v)}</strong></li>`)}</ul>`}
+  return h`  ${porCat.length > 1 && h`<ul class="por-categoria">${porCat.map(([c, v]) => h`<li><span>${bd.CATEGORIAS_DIA.gasto[c]}</span><i><b style="width:${Math.max(4, Math.round((v / mayor) * 100))}%"></b></i><strong>${pesos(v)}</strong></li>`)}</ul>`}
   ${dias.length ? dias.map((f) => h`<h3 class="dia">${nombreDia(f, hoy)}</h3><ul class="anotados">${todos.filter((x) => x.fecha === f).map((x) => filaAnotado(x))}</ul>`)
-    : h`<p class="sin-datos">Aquí aparece lo que gastas en el mes: el almuerzo, un taxi, el mercado… Usa el botón + para anotar.</p>`}</details>`;
+    : h`<p class="sin-datos">Aquí aparece lo que gastas en el mes: el almuerzo, un taxi, el mercado… Usa el botón + para anotar.</p>`}`;
 }
 
 /** La hoja para anotar (o corregir) un gasto o ingreso. `conTarjeta` deja elegir si el gasto salió del dinero libre o de la tarjeta. */
@@ -311,43 +304,70 @@ function filaDeuda(x) {
     <small>toca pagar ${pesos(x.planeado)}</small></td><td class="dinero"><input class="pesos" id="valor-deuda-${x.id}" inputmode="numeric" autocomplete="off" value="${x.pagado ? miles(x.pagado) : ""}" placeholder="¿Cuánto?" aria-label="Lo que pagaste a ${x.nombre}" data-cambio="valor-pago-deuda" data-id="${x.id}"></td></tr>`;
 }
 
-export function mes(d, hoy, anio, m) {
-  const p = bd.panel(d, anio, m, hoy), r = p.resumen, titulo = nombreMes(anio, m), conTarjeta = bd.usaTarjeta(d), t = p.tarjeta;
-  const actual = hoy.slice(0, 7) === dom.clave(anio, m);
-  return h`<header class="selector">${flecha("atras", deMes(...dom.sumarMeses(anio, m, -1)), "Mes anterior")}<h1>${titulo}</h1>${flecha("adelante", deMes(...dom.sumarMeses(anio, m, 1)), "Mes siguiente")}
-  ${!actual && h`<a href="#/mes" class="ir-hoy">Volver al mes actual</a>`}</header>
-<section id="resumen" class="balance-mes">
-  ${emblema("estrella")}<small>Dinero libre</small>
-  <p class="cifra libre ${si(r.libre < 0, "negativo", "positivo")}"><strong>${pesos(r.libre)}</strong></p>
-  <p class="de">${r.libre < 0 ? h`Gastas ${pesos(-r.libre)} más de lo que entra` : r.ingresos ? h`de ${pesos(r.ingresos)} que entran este mes` : "Este mes no tiene ingresos"}</p>
-  ${reparto(r, conTarjeta)}
-  <div class="partes">${parte("p-ingresos", "Ingresos", r.ingresos, p.existe && "d-ingresos")}${parte("p-gastos", "Gastos", r.gastos, p.existe && "d-gastos")}
-  ${conTarjeta && parte("p-tarjeta", "Tarjeta", r.tarjeta, "d-cuotas")}${p.deudas.length > 0 && parte("p-deudas", "Deudas", r.deudas, "d-deudas")}${parte("p-ahorros", "Ahorros", r.ahorros, "d-ahorros")}</div>
-  ${conTarjeta && h`<p class="cupo-mes ${p.cupo.alerta}">${si(p.proyectado, "Podrás gastar con la tarjeta", "Puedes gastar con la tarjeta")} <strong>${pesos(p.cupo.disponible)}</strong> <small>${si(p.proyectado, "al empezar el mes, si no compras más", `hoy, de un cupo de ${pesos(p.cupo.total)}`)}</small></p>`}</section>
-${AVISO}
-${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos ni gastos.</p><button data-clic="crear-mes">Crear mes copiando el anterior</button></article>`}
-<div class="columnas">
-  ${p.existe && h`<div>
-  ${diaADia(p, hoy, anio, m)}
-  <details class="desplegable" id="d-ingresos">${cabeza("destello", "Ingresos", `${p.ingresos.length + p.ingresosExtra.length} en total`, r.ingresos)}
-    ${tablaMes(p.ingresos, titulo)}
+/** Las partes del círculo del mes, en el orden en que se dibujan: con él, dos vecinas nunca tienen colores parecidos, aunque falte alguna. */
+function partesDelMes(p, conTarjeta) {
+  const r = p.resumen, diario = p.gastosExtra.reduce((s, x) => s + x.valor, 0), cuantos = (n, uno, varios) => (n === 1 ? `1 ${uno}` : `${n} ${varios}`);
+  const falta = (n) => (p.proyectado ? 0 : n); // en un mes que no ha llegado todavía no hay nada atrasado que marcar
+  return [
+    p.existe && { id: "dia", icono: "estrella", nombre: "Día a día", valor: diario, detalle: cuantos(p.gastosExtra.length, "gasto anotado", "gastos anotados") },
+    p.existe && { id: "fijos", icono: "mariquita", nombre: "Gastos fijos", valor: r.gastos - diario, detalle: `${p.gastos.length} en total` },
+    conTarjeta && { id: "tarjeta", icono: "flecha", nombre: "Tarjeta", valor: r.tarjeta, detalle: p.cuotas.length > 0 && `${p.cuotas.filter((c) => c.pagada).length} de ${p.cuotas.length} pagadas`, falta: falta(p.cuotas.filter((c) => !c.pagada && !c.fijo).length) },
+    p.deudas.length > 0 && { id: "deudas", icono: "flecha", nombre: "Deudas", valor: r.deudas, detalle: `${p.deudas.filter((x) => x.pagado).length} de ${p.deudas.length} pagadas`, falta: falta(p.deudas.filter((x) => !x.pagado).length) },
+    { id: "ahorros", icono: "estrella-azul", nombre: "Ahorros", valor: r.ahorros, detalle: p.aportes.length > 0 && `${p.aportes.filter((a) => a.aportado).length} de ${p.aportes.length} con aporte`, falta: falta(p.aportes.filter((a) => !a.aportado && a.planeado > 0).length) },
+    { id: "libre", icono: "estrella", nombre: "Libre", valor: r.libre, detalle: "lo que te queda" },
+    p.existe && { id: "ingresos", icono: "destello", nombre: "Ingresos", valor: r.ingresos, detalle: `${p.ingresos.length + p.ingresosExtra.length} en total` },
+  ].filter(Boolean);
+}
+/** El mes como un círculo: todo es lo que entró y cada color, a dónde se fue. Tocar una parte la muestra en el centro y su lista al lado. */
+function circulo(partes, vista, r) {
+  const radio = 85, largo = 2 * Math.PI * radio, con = partes.filter((x) => x.id !== "ingresos" && x.valor >= 1), total = con.reduce((s, x) => s + x.valor, 0) || 1;
+  const corte = con.length > 1 ? 3 : 0, entera = ["libre", "ingresos"].includes(vista.id), falta = vista.id === "libre" && redondear(r.libre) < 0;
+  let desde = 0;
+  const arcos = con.map((x) => {
+    const n = x.valor / total * largo, arco = h`<circle class="s-${x.id}${si(entera || x === vista, "", " apagada")}${si(!entera && x === vista, " elegida")}" data-clic="parte-mes" data-parte="${x.id}" cx="100" cy="100" r="${radio}" stroke-dasharray="${Math.max(3, n - corte).toFixed(2)} ${largo.toFixed(2)}" stroke-dashoffset="${(-desde).toFixed(2)}"/>`;
+    desde += n;
+    return arco;
+  });
+  const abajo = vista.id === "ingresos" ? "entraron este mes" : vista.id === "libre" ? (r.ingresos ? `de ${pesos(r.ingresos)} que entraron` : "este mes no tiene ingresos") : r.ingresos ? `${porcentaje(vista.valor / r.ingresos)} de lo que entró` : "";
+  return h`<div class="circulo"><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="fondo" cx="100" cy="100" r="${radio}"/>${arcos}</svg>
+    <button type="button" class="centro-circulo${si(falta, " negativo")}${si(vista.id === "libre" && !falta, " positivo")}" data-clic="parte-mes" data-parte="libre"><small>${falta ? "Te faltan" : vista.id === "libre" ? "Te quedan libres" : vista.nombre}</small><strong>${pesos(Math.abs(vista.valor))}</strong><small>${abajo}</small></button></div>
+  <div class="fichas-mes">${partes.map((x) => h`<button type="button" class="s-${x.id}" data-clic="parte-mes" data-parte="${x.id}" aria-pressed="${String(x === vista)}" aria-controls="detalle-mes" aria-label="${x.nombre}, ${pesos(x.valor)}${x.falta > 0 && `, ${x.falta} por marcar`}"><i></i>${x.nombre}${x.falta > 0 && h`<b>${x.falta}</b>`}</button>`)}</div>`;
+}
+/** La lista de la parte elegida: aquí se corrige, se marca y se elimina. */
+const DETALLE = {
+  dia: (p, { hoy, anio, m }) => diaADia(p, hoy, anio, m),
+  ingresos: (p, { hoy, titulo }) => h`${tablaMes(p.ingresos, titulo)}
     ${p.ingresosExtra.length > 0 && h`<h3 class="dia">Solo este mes</h3><ul class="anotados">${[...p.ingresosExtra].sort(masReciente).map((x) => filaAnotado(x, x.fecha ? nombreDia(x.fecha, hoy) : x.nombre && bd.CATEGORIAS_DIA.ingreso[x.cat]))}</ul>`}
     ${p.fechas.map((f, i) => h`<label class="salario">${p.fechas.length === 2 ? `${bd.NOMBRES_PAGO.quincenal[i]} recibida` : "Salario recibido"} el <input type="date" id="fecha-salario-${i}" value="${f}" data-cambio="fecha-salario" data-n="${i}"></label>`)}
-    <p class="agregar"><a href="#/ajustes/ingresos">Me aumentaron o cambié de trabajo</a></p></details>
-  <details class="desplegable" id="d-gastos">${cabeza("mariquita", "Gastos fijos", `${p.gastos.length} en total`, p.gastos.reduce((s, x) => s + (x.dia ? 0 : x.valor), 0))}
-    ${tablaMes(p.gastos, titulo)}${p.gastos.some((x) => x.dia) && h`<p><small>Los de la tarjeta no se suman aquí: se descuentan cuando pagas la tarjeta.</small></p>`}<p class="agregar"><a href="#/ajustes/gastos">Cambiar los que se repiten cada mes</a></p></details>
-</div>`}
-  <div>${conTarjeta && h`<details class="desplegable" id="d-cuotas">${cabeza("flecha", "Cuotas de la tarjeta", `${p.cuotas.filter((c) => c.pagada).length} de ${p.cuotas.length} pagadas`)}
-    ${p.cuotas.length ? h`<p><small>Se paga el <strong>${fecha(p.ciclo.pago)}</strong>${quincena(d.conf)}. Entran las compras hasta el corte del ${fecha(p.ciclo.hasta)}.</small></p>
+    <p class="agregar"><a href="#/ajustes/ingresos">Me aumentaron o cambié de trabajo</a></p>`,
+  fijos: (p, { titulo }) => h`${tablaMes(p.gastos, titulo)}${p.gastos.some((x) => x.dia) && h`<p><small>Los de la tarjeta no se suman aquí: se descuentan cuando pagas la tarjeta.</small></p>`}<p class="agregar"><a href="#/ajustes/gastos">Cambiar los que se repiten cada mes</a></p>`,
+  tarjeta: (p, { d }) => p.cuotas.length ? h`<p><small>Se paga el <strong>${fecha(p.ciclo.pago)}</strong>${quincena(d.conf)}. Entran las compras hasta el corte del ${fecha(p.ciclo.hasta)}.</small></p>
       <table><tbody>${p.cuotas.map(filaCuota)}</tbody>
-      <tfoot><tr><td>Cuota de manejo</td><td class="dinero">${pesos(t.manejo)}</td></tr><tr><th>Total a pagar</th><th class="dinero">${pesos(t.aPagar)}</th></tr>
-      <tr><td>Pagado</td><td class="dinero">${pesos(t.pagado)}</td></tr><tr><th>Pendiente</th><th class="dinero">${pesos(t.pendiente)}</th></tr></tfoot></table>`
-    : h`<p class="sin-datos">No hay cuotas este mes.</p>`}</details>`}
-  ${p.deudas.length > 0 && h`<details class="desplegable" id="d-deudas">${cabeza("flecha", "Deudas del mes", `${p.deudas.filter((x) => x.pagado).length} de ${p.deudas.length} pagadas`)}
-    <table><tbody>${p.deudas.map(filaDeuda)}</tbody></table><p class="agregar"><a href="#/deudas">Ver mis deudas</a></p></details>`}
-  <details class="desplegable" id="d-ahorros">${cabeza("estrella-azul", "Ahorros del mes", `${p.aportes.filter((a) => a.aportado).length} de ${p.aportes.length} con aporte`)}
-    ${p.aportes.length ? h`<table><tbody>${p.aportes.map(filaAporte)}</tbody></table>` : h`<p class="sin-datos">No hay ahorros programados este mes.</p>`}</details></div>
-</div>
+      <tfoot><tr><td>Cuota de manejo</td><td class="dinero">${pesos(p.tarjeta.manejo)}</td></tr><tr><th>Total a pagar</th><th class="dinero">${pesos(p.tarjeta.aPagar)}</th></tr>
+      <tr><td>Pagado</td><td class="dinero">${pesos(p.tarjeta.pagado)}</td></tr><tr><th>Pendiente</th><th class="dinero">${pesos(p.tarjeta.pendiente)}</th></tr></tfoot></table>`
+    : h`<p class="sin-datos">No hay cuotas este mes.</p>`,
+  deudas: (p) => h`<table><tbody>${p.deudas.map(filaDeuda)}</tbody></table><p class="agregar"><a href="#/deudas">Ver mis deudas</a></p>`,
+  ahorros: (p) => p.aportes.length ? h`<table><tbody>${p.aportes.map(filaAporte)}</tbody></table>` : h`<p class="sin-datos">No hay ahorros programados este mes.</p>`,
+  libre: (p, { partes, conTarjeta }) => {
+    const r = p.resumen, fila = (id, nombre, detalle, valor, clase = "") => h`<li><button type="button" class="anotado${clase}" data-clic="parte-mes" data-parte="${id}"><span>${nombre}<small>${detalle}</small></span><strong>${valor}</strong></button></li>`;
+    return h`<ul class="anotados">${partes.filter((x) => x.falta > 0).map((x) => fila(x.id, x.nombre, `${x.falta} por marcar`, pesos(x.valor), " por-marcar"))}
+      ${p.existe && fila("ingresos", "Entró este mes", "Toca para ver tus ingresos", pesos(r.ingresos))}</ul>
+      <p class="linea-mes"><span>Ya tiene destino</span><strong>− ${pesos(r.ingresos - r.libre)}</strong></p>
+      ${conTarjeta && h`<p class="cupo-mes ${p.cupo.alerta}">${si(p.proyectado, "Podrás gastar con la tarjeta", "Puedes gastar con la tarjeta")} <strong>${pesos(p.cupo.disponible)}</strong> <small>${si(p.proyectado, "al empezar el mes, si no compras más", `hoy, de un cupo de ${pesos(p.cupo.total)}`)}</small></p>`}`;
+  },
+};
+
+/** `parte` es la del círculo que se está viendo; si ese mes no la tiene, se ve lo que queda libre. */
+export function mes(d, hoy, anio, m, parte = "libre") {
+  const p = bd.panel(d, anio, m, hoy), titulo = nombreMes(anio, m), conTarjeta = bd.usaTarjeta(d);
+  const actual = hoy.slice(0, 7) === dom.clave(anio, m), partes = partesDelMes(p, conTarjeta), vista = partes.find((x) => x.id === parte) ?? partes.find((x) => x.id === "libre");
+  return h`<header class="selector">${flecha("atras", deMes(...dom.sumarMeses(anio, m, -1)), "Mes anterior")}<h1>${titulo}</h1>${flecha("adelante", deMes(...dom.sumarMeses(anio, m, 1)), "Mes siguiente")}
+  ${!actual && h`<a href="#/mes" class="ir-hoy">Volver al mes actual</a>`}</header>
+${AVISO}
+${!p.existe && h`<article class="vacio"><p>Este mes todavía no tiene ingresos ni gastos.</p><button data-clic="crear-mes">Crear mes copiando el anterior</button></article>`}
+<div class="columnas del-mes"><section id="resumen" class="balance-mes">${circulo(partes, vista, p.resumen)}</section>
+<section id="detalle-mes" class="balance-mes" aria-live="polite"><header>${emblema(vista.icono)}<h2>${si(vista.id === "libre", "Tu mes", vista.nombre)}</h2>${vista.id !== "libre" && vista.detalle && h`<small>${vista.detalle}</small>`}</header>
+<div id="parte-${vista.id}">${DETALLE[vista.id](p, { d, hoy, anio, m, titulo, partes, conTarjeta })}</div></section></div>
 <button class="fab" data-clic="anotar" data-fecha="${fechaParaAnotar(hoy, anio, m)}" aria-label="Anotar un gasto o ingreso en ${titulo}">+</button>`;
 }
 

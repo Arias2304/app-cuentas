@@ -46,7 +46,7 @@ function vista() {
   if (!d) return ["", v.bienvenida(bd.nuevo(hoy).conf, temaBienvenida, hoy)];
   const [seccion = "inicio", x, y] = ruta();
   const uno = (lista) => lista.find((c) => c.id === Number(x));
-  if (seccion === "mes") return ["mes", v.mes(d, hoy, ...mesVisto())];
+  if (seccion === "mes") return ["mes", v.mes(d, hoy, ...mesVisto(), verParte)];
   if (seccion === "tarjeta") {
     if (!x || x === "ver") return ["tarjeta", v.tarjeta(d, hoy, y)];
     if (x === "nueva") return ["tarjeta", v.formCompra(d, hoy)];
@@ -70,6 +70,8 @@ function vista() {
   const recordar = dias(d.ultimaCopia ?? d.creado) >= (d.ultimaCopia ? 30 : 3);
   return ["inicio", v.inicio(d, hoy, { recordar, instalar: !instalada() && !recordar && innerWidth < 800, dias: verDias })];
 }
+
+let verParte = "libre"; // la parte del círculo de Mes que se está viendo; se conserva al cambiar de mes
 
 // --- Inicio: calendario y gráfica que se deslizan ----------------------------
 let verDias = { dia: null, n: 31, desde: null, visto: 0 }; // el día tocado y los días de la gráfica (null = según hoy) y a cuántos meses de hoy
@@ -124,7 +126,6 @@ function pintar(entera = true) {
   if (entera) principal.innerHTML = String(html);
   else { const t = document.createElement("main"); t.innerHTML = String(html); actualizar(principal, t); }
   principal.querySelectorAll("details.desplegable").forEach((x) => {
-    if ("cerrada" in x.dataset) { if (entera) x.open = false; return; } // empieza cerrada cada vez que se entra; al guardar algo queda como estaba
     x.open = "abierta" in x.dataset ? !cerradas.has(x.id) : abiertas.has(x.id);
   });
   medidas.disconnect();
@@ -135,7 +136,7 @@ function pintar(entera = true) {
   if (danado) avisar("No se pudieron leer las cuentas guardadas en este dispositivo. No se ha borrado nada: recupera tu última copia.");
 }
 document.addEventListener("toggle", (e) => {
-  if (!e.target.matches?.("details.desplegable") || !e.target.isConnected || "cerrada" in e.target.dataset) return;
+  if (!e.target.matches?.("details.desplegable") || !e.target.isConnected) return;
   const x = e.target, [lista, abrir] = "abierta" in x.dataset ? [cerradas, !x.open] : [abiertas, x.open];
   if (abrir) lista.add(x.id); else lista.delete(x.id);
   sessionStorage.setItem("abiertas", JSON.stringify([...abiertas]));
@@ -144,6 +145,7 @@ document.addEventListener("toggle", (e) => {
 
 function navegar() {
   volverAHoy();
+  if (ruta()[0] !== "mes") verParte = "libre";
   if (ruta()[0] === "anotar") { // acceso directo desde el ícono de la app
     history.replaceState(null, "", "#/mes");
     pintar();
@@ -297,7 +299,8 @@ const CLICS = { // al tocar un botón
   },
   "mover-mes": (e) => { verDias = { ...verDias, dia: null, desde: null, visto: Number(e.dataset.n) }; },
   "mover-dias": (e) => { verDias = { ...verDias, desde: Number(e.dataset.n) }; },
-  abrir: (e) => { // las partes del reparto del mes abren su sección
+  "parte-mes": (e) => { verParte = e.dataset.parte; },
+  abrir: (e) => { // abre una sección plegable y la deja a la vista
     const x = document.getElementById(e.dataset.id);
     if (!x) return false;
     x.open = true;
