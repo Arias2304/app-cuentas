@@ -276,10 +276,10 @@ function descargarCopia() {
 }
 const CLICS = { // al tocar un botón
   "crear-mes": () => enMes(bd.crearMes),
-  "ver-dia": (e) => { // abre el detalle de ese día; si ya se está viendo, lo cierra
-    const lista = document.getElementById("dia-calendario"), abrir = e.getAttribute("aria-pressed") !== "true" || !lista.open;
+  "ver-dia": (e) => { // en la gráfica abre el detalle de ese día (o lo cierra si ya se está viendo); en el calendario su semana siempre está a la vista
+    const lista = document.getElementById("dia-calendario"), abrir = e.getAttribute("aria-pressed") !== "true" || !lista?.open;
     verDias = { ...verDias, dia: Number(e.dataset.n) };
-    lista.open = abrir;
+    if (lista) lista.open = abrir;
   },
   "dia-reloj": (e) => { verReloj(Number(e.dataset.n)); return false; },
   "cara-calendario": (e) => { verDias = { ...verDias, cara: e.dataset.cara }; },

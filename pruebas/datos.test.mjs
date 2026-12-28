@@ -346,6 +346,21 @@ test("calendario: el salario sale el día que llega, aunque sea para el mes sigu
   assert.deepEqual(dia(b.calendario(d, HOY), "Salario"), []);
 });
 
+test("lo que falta pagar antes del próximo pago", () => {
+  const d = listo(), casa = d.categorias.find((c) => c.tipo === "gasto_fijo").id, falta = (hoy) => { const x = b.hastaElPago(d, hoy); return [x.pago?.fecha, x.falta, x.atrasado]; };
+  const poner = (dia) => b.guardarFijo(d, casa, { ...FIJO, nombre: "Casa", valor: "450.000", diaMes: dia });
+  poner("20");
+  assert.deepEqual([falta(HOY), falta("2026-12-20"), falta("2026-12-21")], [["2026-12-30", 450000, 0], ["2026-12-30", 450000, 0], ["2026-12-30", 0, 0]]);
+  assert.deepEqual(falta("2026-12-30"), ["2027-01-30", 450000, 0]); // el día que llega ya se mira el siguiente
+  poner("30");
+  assert.deepEqual(falta(HOY), ["2026-12-30", 0, 0]); // lo de ese mismo día se paga con lo que llega
+  b.guardarFijo(d, null, { desde: "2026-12", tipo: "ingreso", nombre: "Arriendo que recibo", valor: "300.000", diaMes: "10" });
+  assert.equal(b.hastaElPago(d, HOY).pago.nombre, "Salario"); // un ingreso pequeño no corta la cuenta
+  b.guardarAhorro(d, null, { objetivo: "Viaje", valor: "300.000", inicio: "2026-12-03", meses: "2" });
+  assert.deepEqual(falta(HOY), ["2026-12-30", 0, 150000]);
+  assert.deepEqual(b.hastaElPago(b.nuevo(HOY), HOY), { pago: null, falta: 0, atrasado: 0 });
+});
+
 test("calendario: quincenas y febrero", () => {
   const d = b.empezar({ frecuencia: "quincenal", "valor-quincenal-0": "900.000", "dia-quincenal-0": "15", "mes-quincenal-0": "2", "anio-quincenal-0": "2027",
     "valor-quincenal-1": "1.000.000", "dia-quincenal-1": "30", "mes-quincenal-1": "3", "anio-quincenal-1": "2027" }, "2027-02-10");

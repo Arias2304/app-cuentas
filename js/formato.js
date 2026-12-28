@@ -15,6 +15,11 @@ export const pesos = (n) => {
   const t = miles(n);
   return t.startsWith("-") ? `-$ ${t.slice(1)}` : `$ ${t}`;
 };
+/** Para casillas pequeñas: 80000 -> "80k", 2400000 -> "2,4 M". */
+export const corto = (n) => {
+  const r = redondear(n);
+  return r >= 999500 ? `${String(Number((r / 1e6).toFixed(r < 9950000 ? 1 : 0))).replace(".", ",")}\u202fM` : r >= 1000 ? `${Math.round(r / 1000)}k` : String(r);
+};
 export const porcentaje = (n, decimales = 0) => `${(n * 100).toFixed(decimales)} %`.replace(".", ",");
 export const fecha = (f) => f.split("-").reverse().join("/");
 export const nombreMes = (anio, mes) => `${MESES[mes - 1]} ${anio}`;

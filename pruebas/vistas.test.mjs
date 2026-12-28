@@ -4,6 +4,7 @@ import test from "node:test";
 import { generar } from "../herramientas/version.mjs";
 import * as b from "../js/datos.js";
 import * as dom from "../js/dominio.js";
+import { corto } from "../js/formato.js";
 import * as v from "../js/vistas.js";
 
 const HOY = "2026-12-06", MALO = `<img src=x onerror="alert('1')">`;
@@ -47,19 +48,24 @@ test("el calendario pasa de un mes a otro", () => {
   assert.ok(String(v.calendario(d, HOY, { visto: 1 })).includes("<strong>enero 2027</strong>"));
 });
 
-test("las burbujas crecen con la plata y las compras con la tarjeta no las agrandan", () => {
-  assert.deepEqual([v.burbuja(100, 100), v.burbuja(900, 100), v.burbuja(64, 100), v.burbuja(1, 100), v.burbuja(500, 0)], [100, 100, 80, 68, 100]);
+test("el calendario pone el valor en cada día, la franja hasta el pago y la semana del día elegido", () => {
+  assert.deepEqual([0, 900, 80000, 95400, 999499, 999500, 2400000, 12000000].map(corto), ["0", "900", "80k", "95k", "999k", "1\u202fM", "2,4\u202fM", "12\u202fM"]);
   const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "30", "mes-mensual-0": "12", "anio-mensual-0": "2026" }, HOY);
   Object.assign(d.conf, { cupo: 1000000, cuotaManejo: 0, diaCorte: 15, diaPago: 30 });
   b.anotar(d, null, { tipo: "gasto", valor: "100.000", cat: "mercado", nota: "", fecha: "2026-12-02" });
-  b.anotar(d, null, { tipo: "gasto", valor: "64.000", cat: "comida", nota: "", fecha: "2026-12-03" });
   b.guardarCompra(d, null, { nombre: "Nevera", valor: "900.000", cuotas: "12", fecha: "2026-12-04", sinInteres: "on", notas: "" });
-  const html = String(v.calendario(d, HOY)), dia = (n) => html.match(new RegExp(`<button[^>]*data-n="${n}" aria-pressed.*?</button>`, "s"))[0];
-  assert.match(dia(2), /burbuja c-gasto hecho" style="width:100%"/);
-  assert.match(dia(3), /width:80%/);
-  assert.ok(!dia(4).includes("burbuja") && dia(4).includes("punto c-tarjeta")); // la compra es un punto
-  assert.ok(dia(4).includes("Nevera, ") && !dia(5).includes("<i"));
-  assert.match(dia(30), /burbuja c-ingreso"/); // falta: vacía
+  b.guardarAhorro(d, null, { objetivo: "Viaje", valor: "300.000", inicio: "2026-12-03", meses: "2" });
+  const ver = (x) => String(v.calendario(d, HOY, x)).replaceAll("\u00a0", " "), html = ver(), dia = (n) => html.match(new RegExp(`<button[^>]*data-n="${n}" aria-pressed.*?</button>`, "s"))[0];
+  assert.match(dia(2), /<small class="">100k<\/small>.*raya s-dia/);
+  assert.match(dia(3), /<small class="tarde">150k<\/small>.*raya s-ahorros/);
+  assert.ok(!dia(4).includes("<small") && dia(4).includes("raya s-tarjeta") && dia(4).includes("Nevera, ")); // la compra no mueve plata
+  assert.ok(!dia(5).includes("<i"));
+  assert.match(dia(30), /class="entra">\+1\u202fM<.*class="falta">75k</);
+  assert.deepEqual([5, 6, 7, 30, 31].map((n) => /class="dia-cal(.*?)"/.exec(dia(n))[1]), ["", " hoy tramo empieza termina", " tramo empieza", " tramo termina", ""]);
+  assert.ok(html.includes("Semana del 1 al 6") && html.includes("Sale $ 250.000") && /Tienes sin marcar<.*\$ 150\.000.*Nada más antes de que te paguen, el miércoles 30/s.test(html));
+  assert.ok(ver({ dia: 9 }).includes("Semana del 7 al 13") && ver({ dia: 9 }).includes("Esta semana no se mueve plata"));
+  const enero = ver({ visto: 1 });
+  assert.ok(enero.includes("Entra</small>") && !enero.includes("dia-cal tramo") && !enero.includes("Te falta pagar"));
 });
 
 test("sw.js está al día (si falla: npm run version)", () => {

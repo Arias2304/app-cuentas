@@ -166,7 +166,7 @@ export function calendario(d, hoy, [anio, mes] = dom.partes(hoy)) {
     const a = dom.sumarMeses(anio, mes, i), fila = d.meses[dom.clave(...a)], valores = fila ? fila.mov : valoresEn(d, ...a);
     for (const c of d.categorias.filter((x) => conPago(x) && (fila || x.activa))) {
       const fecha = fila ? (c.pago === null ? fila.fechas.at(-1) : fila.fechas[c.pago]) || null : dom.fechaSalario(...a, pagoDe(d, c));
-      if (fecha || !i) poner({ clase: "ingreso", nombre: c.nombre, valor: valores[c.id] ?? 0, fecha, para: i ? a : null });
+      if (fecha || !i) poner({ clase: "ingreso", nombre: c.nombre, valor: valores[c.id] ?? 0, fecha, para: i ? a : null, salario: c.pago !== null });
     }
   }
   const fila = d.meses[k], valores = fila ? fila.mov : valoresEn(d, anio, mes);
@@ -201,6 +201,16 @@ export function loQueSigue(d, hoy, cuantos = 3) {
   // un gasto fijo se da por pagado al llegar su día, pero ese día todavía sirve verlo
   const porPagar = dias.filter((x) => x.clase !== "ingreso" && !x.info && (!x.hecho || (x.fijo && x.fecha === hoy)));
   return { pagos: porPagar.slice(0, cuantos), ingreso: dias.find((x) => x.clase === "ingreso" && x.fecha >= hoy) ?? null };
+}
+
+/** Lo que falta pagar antes de que llegue el próximo salario (o, si no hay, el próximo ingreso). Lo que se paga ese mismo día no cuenta.
+ *  `atrasado` es lo de este mes que ya pasó sin marcarse: va aparte. Si no se sabe cuándo llega plata, `pago` es null. */
+export function hastaElPago(d, hoy) {
+  const actual = dom.partes(hoy).slice(0, 2), dias = [0, 1, 2].flatMap((i) => calendario(d, hoy, dom.sumarMeses(...actual, i)).dias);
+  const llegan = dias.filter((x) => x.clase === "ingreso" && x.fecha > hoy), pago = llegan.find((x) => x.salario) ?? llegan[0] ?? null;
+  const suma = (lista) => lista.reduce((s, x) => s + x.valor, 0), salen = dias.filter((x) => x.clase !== "ingreso" && !x.info);
+  return { pago, falta: pago ? suma(salen.filter((x) => x.fecha >= hoy && x.fecha < pago.fecha && (!x.hecho || (x.fijo && x.fecha === hoy)))) : 0,
+    atrasado: suma(salen.filter((x) => x.fecha < hoy && !x.hecho)) };
 }
 
 // --- Mes ---------------------------------------------------------------------
