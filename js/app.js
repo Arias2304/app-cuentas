@@ -65,7 +65,7 @@ function vista() {
     const a = uno(d.deudas);
     return ["ahorros", !a ? v.noExiste() : y === "editar" ? v.formDeuda(hoy, a) : v.detalleDeuda(d, hoy, a)];
   }
-  if (seccion === "proyeccion") return ["proyeccion", v.proyeccion(d, bd.proyeccion(d, hoy))];
+  if (seccion === "proyeccion") return ["proyeccion", v.proyeccion(d, hoy, verFuturo)];
   if (seccion === "ajustes") return ["ajustes", v.ajustes(d, hoy, { instalar: !!avisoInstalar, instalada: instalada(), guia: GUIA, imagen: leerImagen(), parte: x })];
   const recordar = dias(d.ultimaCopia ?? d.creado) >= (d.ultimaCopia ? 30 : 3);
   return ["inicio", v.inicio(d, hoy, { recordar, instalar: !instalada() && !recordar && innerWidth < 800, dias: verDias, diaReloj })];
@@ -73,6 +73,8 @@ function vista() {
 
 let verTarjeta = { paso: 0, elegida: null }; // el control de los meses y la compra que se está viendo en Tarjeta
 let verPlan = { elegido: null, paso: null }; // el frasco que se está viendo en Planes y el valor que se prueba
+const SIN_PRUEBA = { elegido: 0, valor: 0, cuotas: 6, sinInteres: false };
+let verFuturo = SIN_PRUEBA; // el mes que se está viendo en las montañas y la compra que se prueba
 let verParte = "libre"; // la parte del círculo de Mes que se está viendo; se conserva al cambiar de mes
 
 // --- Inicio: calendario y gráfica que se deslizan ----------------------------
@@ -147,6 +149,7 @@ function navegar() {
   volverAHoy();
   if (ruta()[0] !== "mes") verParte = "libre";
   if (!["ahorros", "deudas"].includes(ruta()[0])) verPlan = { elegido: null, paso: null };
+  if (ruta()[0] !== "proyeccion") verFuturo = SIN_PRUEBA;
   if (ruta()[0] !== "tarjeta") verTarjeta = { paso: 0, elegida: null };
   if (ruta()[0] === "anotar") { // acceso directo desde el ícono de la app
     history.replaceState(null, "", "#/mes");
@@ -223,6 +226,7 @@ const CAMBIOS = { // al modificar un campo
     celebrar("Imagen puesta en el inicio");
   },
   "lado-imagen": (e) => { cambiarLado(e.value); ponerImagen(); },
+  "prueba-sin": (e) => { verFuturo = { ...verFuturo, sinInteres: e.checked }; },
   frecuencia: (e) => { e.form.querySelectorAll("[data-frecuencia]").forEach((g) => { g.hidden = g.disabled = g.dataset.frecuencia !== e.value; }); return false; },
   conTarjeta: (e) => { const f = document.getElementById("datos-tarjeta"); f.hidden = f.disabled = !e.checked; return false; },
   restaurar: async (e) => {
@@ -295,6 +299,8 @@ const CLICS = { // al tocar un botón
   "dia-reloj": (e) => { verReloj(Number(e.dataset.n)); return false; },
   "mover-mes": (e) => { verDias = { ...verDias, dia: null, desde: null, visto: Number(e.dataset.n) }; },
   "mover-dias": (e) => { verDias = { ...verDias, desde: Number(e.dataset.n) }; },
+  monte: (e) => { verMonte(Number(e.dataset.n)); document.getElementById("montes").scrollIntoView({ block: "nearest" }); return false; },
+  "cuotas-prueba": (e) => { verFuturo = { ...verFuturo, cuotas: Number(e.dataset.n) }; },
   "ver-plan": (e) => { verPlan = { elegido: e.dataset.plan, paso: null }; },
   abonar: (e) => {
     const plan = e.dataset.plan, deuda = plan[0] === "d", datos = { valor: e.dataset.valor, fecha: hoy };
@@ -376,11 +382,17 @@ document.addEventListener("click", (ev) => {
   const e = ev.target.closest("[data-clic]");
   if (e && (!e.dataset.confirmar || confirm(e.dataset.confirmar))) hacer(() => CLICS[e.dataset.clic](e));
 });
-// Los controles de Tarjeta (los meses) y de Planes (el valor al mes): la pantalla cambia mientras se mueven
+// Los controles de Tarjeta (los meses), Planes (el valor al mes) y Futuro (el valor de la compra): la pantalla cambia mientras se mueven
 document.addEventListener("input", (ev) => {
   const cual = ev.target.dataset.mover, paso = Number(ev.target.value);
   if (cual === "tarjeta") verTarjeta = { ...verTarjeta, paso };
   else if (cual === "plan") verPlan = { ...verPlan, paso };
+  else if (cual === "compra") verFuturo = { ...verFuturo, valor: v.PRECIOS[paso] };
+  else if (cual === "precio") {
+    let valor = 0;
+    try { valor = leerPesos(ev.target.value); } catch { /* aún no es un número */ }
+    verFuturo = { ...verFuturo, valor };
+  }
   else return;
   pintar(false);
 });
@@ -399,6 +411,17 @@ function girar(ev) {
 document.addEventListener("pointerdown", (ev) => { if (ev.button === 0 && ev.target.matches?.(".reloj .zona")) { girando = true; ev.target.setPointerCapture(ev.pointerId); girar(ev); } });
 document.addEventListener("pointermove", (ev) => { if (girando && document.getElementById("reloj")) girar(ev); });
 for (const fin of ["pointerup", "pointercancel"]) document.addEventListener(fin, () => { girando = false; });
+// Las montañas de Futuro: se toca un mes o se arrastra el dedo de lado; hacia abajo baja la página.
+function verMonte(elegido) {
+  if (elegido === verFuturo.elegido) return;
+  verFuturo = { ...verFuturo, elegido };
+  pintar(false);
+}
+let caminando = false;
+function caminar(ev) { const r = document.getElementById("montes").getBoundingClientRect(); verMonte(v.mesEnMonte((ev.clientX - r.left) / r.width)); }
+document.addEventListener("pointerdown", (ev) => { if (ev.button === 0 && ev.target.matches?.("#montes .zona")) { caminando = true; ev.target.setPointerCapture(ev.pointerId); caminar(ev); } });
+document.addEventListener("pointermove", (ev) => { if (caminando && document.getElementById("montes")) caminar(ev); });
+for (const fin of ["pointerup", "pointercancel"]) document.addEventListener(fin, () => { caminando = false; });
 // Puntos de miles mientras se escribe, sin mover el cursor de su sitio. Va primero (captura) para que los demás lean el valor ya puesto.
 document.addEventListener("input", (ev) => {
   const e = ev.target;

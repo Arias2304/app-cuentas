@@ -21,7 +21,7 @@ test("lo que escribe la persona nunca se vuelve HTML", () => {
   b.pagarDeuda(d, x, { valor: "1", fecha: HOY });
   Object.assign(d.categorias.find((x) => x.nombre === MALO), { medios: [{ desde: "2026-11", dia: 5 }] }); // también como cobro de la tarjeta
   const pantallas = [...PARTES.map((x) => v.mes(d, HOY, 2026, 12, x)), v.inicio(d, HOY, {}), v.tarjeta(d, HOY), v.tarjeta(d, HOY, { paso: 1 }), v.detalleCompra(d, HOY, b.compra(d, c)), v.formCompra(d, HOY, b.compra(d, c)),
-    v.planes(d, HOY), v.detalleAhorro(d, HOY, b.ahorro(d, a)), v.formAhorro(b.ahorro(d, a)), v.planes(d, HOY, { deudas: true, paso: 0 }), v.detalleDeuda(d, HOY, b.deuda(d, x)), v.formDeuda(HOY, b.deuda(d, x)), v.formDeuda(HOY), v.proyeccion(d, b.proyeccion(d, HOY)), v.ajustes(d, HOY, AJUSTES)].map(String);
+    v.planes(d, HOY), v.detalleAhorro(d, HOY, b.ahorro(d, a)), v.formAhorro(b.ahorro(d, a)), v.planes(d, HOY, { deudas: true, paso: 0 }), v.detalleDeuda(d, HOY, b.deuda(d, x)), v.formDeuda(HOY, b.deuda(d, x)), v.formDeuda(HOY), v.proyeccion(d, HOY), v.ajustes(d, HOY, AJUSTES)].map(String);
   for (const html of pantallas) {
     assert.ok(!html.includes("<img src=x") && !html.includes('onerror="'));
     assert.ok(!/undefined|NaN|\[object|>(true|false)</.test(html), html.match(/.{60}(undefined|NaN|\[object|>(true|false)<).{30}/s)?.[0]);
@@ -31,7 +31,7 @@ test("lo que escribe la persona nunca se vuelve HTML", () => {
 
 test("sin tarjeta no se muestra nada de la tarjeta", () => {
   const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "15", "mes-mensual-0": "12", "anio-mensual-0": "2026" }, HOY);
-  const html = [v.menu(d, "mes"), v.inicio(d, HOY, {}), ...PARTES.map((x) => v.mes(d, HOY, 2026, 12, x)), v.proyeccion(d, b.proyeccion(d, HOY))].join("");
+  const html = [v.menu(d, "mes"), v.inicio(d, HOY, {}), ...PARTES.map((x) => v.mes(d, HOY, 2026, 12, x)), v.proyeccion(d, HOY, { valor: 500000 })].join("");
   assert.ok(!/tarjeta</i.test(html) && !html.includes("#/tarjeta"));
 });
 
@@ -145,4 +145,27 @@ test("los frascos juntan ahorros y deudas y dejan probar otro valor al mes", () 
   b.aportar(d, a, { valor: "500000", fecha: HOY });
   assert.ok(ver().includes("Meta cumplida") && visto(ver()) === "Préstamo");
   assert.ok(String(v.planes(d, "2027-08-01")).includes("El plazo terminó")); // vencida: no se cae
+});
+
+test("las montañas dejan probar una compra sin guardarla", () => {
+  const nueva = (tarjeta) => {
+    const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "30", "mes-mensual-0": "11", "anio-mensual-0": "2026", tema: "neon" }, HOY);
+    if (tarjeta) Object.assign(d.conf, { conTarjeta: true, cupo: 3000000, cuotaManejo: 0, tasa: 0.02, diaCorte: 15, diaPago: 30 });
+    return d;
+  };
+  const d = nueva(true), igual = JSON.stringify(d), ver = (x, y = d) => String(v.proyeccion(y, HOY, x));
+  const r = b.probarCompra(d, HOY, { valor: 600000, cuotas: 3, sinInteres: true });
+  const bajan = r.despues.meses.map((x, i) => Math.round(r.antes.meses[i].libre - x.libre));
+  assert.deepEqual([bajan.filter(Boolean), r.afectados.length, r.cuota, r.intereses], [[200000, 200000, 200000], 3, 200000, 0]);
+  assert.ok(b.probarCompra(d, HOY, { valor: 600000, cuotas: 3, sinInteres: false }).intereses > 0);
+  assert.ok(ver({ valor: 600000, cuotas: 3 }).includes("Te alcanza"));
+  assert.ok(ver({ valor: 2500000, cuotas: 1 }).includes("No te alcanza") && !ver({ valor: 2500000, cuotas: 1 }).includes("No cabe"));
+  assert.ok(ver({ valor: 5000000, cuotas: 36 }).includes("No cabe en tu cupo"));
+  assert.equal(JSON.stringify(d), igual); // probar no cambia las cuentas
+  const sin = nueva(false), x = b.probarCompra(sin, HOY, { valor: 300000, cuotas: 6 });
+  assert.deepEqual([x.afectados, x.antes.meses[0].libre - x.despues.meses[0].libre, x.antes.meses[1].libre], [[0], 300000, x.despues.meses[1].libre]);
+  assert.ok(!ver({ valor: 300000 }, sin).includes("cuotas-prueba"));
+  assert.deepEqual([0, 0.05, 0.5, 1, 2].map(v.mesEnMonte), [0, 0, 6, 11, 11]);
+  assert.ok(v.PRECIOS.every((p, i) => !i || p > v.PRECIOS[i - 1]));
+  for (let i = 0; i < 12; i++) for (const y of [d, sin]) assert.ok(!/undefined|NaN/.test(ver({ elegido: i, valor: i * 700000 }, y)));
 });

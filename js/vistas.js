@@ -650,27 +650,57 @@ export function formDeuda(hoy, x) {
 // --- Proyección --------------------------------------------------------------
 const PARADAS = { cambio: ["destello", (x) => `«${x.nombre}» pasa a ${pesos(x.valor)}`], tarjeta: ["flecha", (x, fin) => `Última cuota de la tarjeta${fin ? ` (se cobra el ${fecha(fin)})` : ""}`],
   deuda: ["estrella", (x) => `Terminas de pagar «${x.nombre}»`], ahorro: ["estrella-azul", (x) => `Completas «${x.nombre}»`] };
-/** Los próximos meses como un camino que va y vuelve, con lo que pasa en cada uno. Se dibuja para pantalla angosta y ancha; el CSS muestra uno. */
-function camino({ meses, hitos, ajustado, fin }) {
-  const cambia = meses.some((x) => Math.abs(x.libre - meses[0].libre) > 1), corto = (x) => `${MESES[x.mes - 1].slice(0, 3)}${x.mes === 1 || x === meses[0] ? ` ${x.anio}` : ""}`;
-  const dibujo = (columnas) => {
-    const filas = Math.ceil(meses.length / columnas), x = (i) => { const j = i % columnas; return ((Math.floor(i / columnas) % 2 ? columnas - 1 - j : j) + 0.5) / columnas * 100; }, y = (f) => f * 100 + 28;
-    const via = Array.from({ length: filas }, (_, f) => {
-      const fin = x(f * columnas + columnas - 1), afuera = fin + (f % 2 ? -1 : 1) * 60 / columnas;
-      return `${f ? "" : `M${x(0)} ${y(0)}`}H${fin}${f < filas - 1 ? `C${afuera} ${y(f)} ${afuera} ${y(f + 1)} ${fin} ${y(f + 1)}` : ""}`;
-    }).join("");
-    return h`<div class="camino de-${columnas}" style="height:${filas * 7}rem"><svg viewBox="0 0 100 ${filas * 100}" preserveAspectRatio="none" aria-hidden="true"><path d="${via}"/><path class="raya" d="${via}"/></svg>
-    ${meses.map((m, i) => {
-      const suyos = hitos.filter((q) => q.i === i), apretado = cambia && m === ajustado;
-      return h`<a class="parada${si(!i, " aqui")}${si(suyos.length, " con-hito")}${si(m.libre < 0, " en-rojo")}" style="left:${x(i).toFixed(2)}%;top:${Math.floor(i / columnas) * 7}rem" href="${deMes(m.anio, m.mes)}"><i>${!i ? h`<img src="img/panel.svg" alt="">` : suyos.length ? emblema(PARADAS[suyos[0].tipo][0]) : ""}</i>
-      <span>${corto(m)}</span><strong>${pesos(m.libre)}</strong>${!i ? h`<small>aquí vas</small>` : apretado && h`<small>el más apretado</small>`}</a>`;
-    })}</div>`;
-  };
-  return h`<section class="el-camino"><h2>El camino</h2><p><small>Lo que te queda libre cada mes. Toca uno para verlo.</small></p>${dibujo(3)}${dibujo(6)}
-  ${hitos.length > 0 && h`<h3 class="dia">En el camino</h3><ul class="hitos">${hitos.map((q) => h`<li>${emblema(PARADAS[q.tipo][0])}<span>${PARADAS[q.tipo][1](q, fin)}<small>${nombreMes(meses[q.i].anio, meses[q.i].mes)}</small></span></li>`)}</ul>`}</section>`;
+// Medidas del dibujo de las montañas, en las unidades de su viewBox
+const ANCHO_MONTE = 320, CIMA = 48, FONDO = 186, ORILLA = 16, PASO_MONTE = (ANCHO_MONTE - 2 * ORILLA) / 11;
+/** El mes (0 a 11) que está en esa parte del ancho del dibujo (0 a 1). */
+export const mesEnMonte = (parte) => Math.max(0, Math.min(11, Math.round((parte * ANCHO_MONTE - ORILLA) / PASO_MONTE)));
+/** El dinero libre de cada mes como montañas; bajo la línea no alcanza. La escala sale de los meses sin la compra,
+ *  para que al probar bajen las montañas y no la escala. */
+function montes(antes, meses, hitos, elegido, probando) {
+  const libres = antes.map((x) => x.libre), alto = Math.max(1, ...libres), bajo = Math.min(-alto * 0.22, ...libres);
+  const x = (i) => ORILLA + i * PASO_MONTE, y = (n) => Math.min(FONDO - 3, CIMA + (alto - n) / (alto - bajo) * (FONDO - 6 - CIMA)), n = (k) => k.toFixed(1), cero = n(y(0));
+  const curva = (ms) => ms.reduce((s, m, i) => { const aqui = n(y(m.libre)), medio = n(x(i - 0.5)); return `${s}${i ? `C${medio} ${n(y(ms[i - 1].libre))} ${medio} ${aqui} ${n(x(i))} ${aqui}` : `M0 ${aqui}H${n(x(0))}`}`; }, "") + `H${ANCHO_MONTE}`;
+  const linea = curva(meses), aqui = y(meses[elegido].libre);
+  return h`<div class="montes"><svg id="montes" viewBox="0 0 ${ANCHO_MONTE} 206" role="img" aria-label="Dinero libre de los próximos 12 meses">
+    <path class="monte" d="${linea}V${FONDO}H0Z"/><rect class="falta" x="0" y="${cero}" width="${ANCHO_MONTE}" height="${n(FONDO - y(0))}"/><path class="cero" d="M0 ${cero}H${ANCHO_MONTE}"/>
+    <path class="antes" d="${probando ? curva(antes) : ""}"/><path class="cresta" d="${linea}"/>
+    <g>${[...new Set(hitos.map((q) => q.i))].map((i) => h`<path class="bandera" d="M${n(x(i))} ${n(y(meses[i].libre))}v-19l11 5l-11 5"/>`)}</g>
+    <path class="aqui" d="M${n(x(elegido))} ${n(aqui)}V${FONDO}"/>
+    <g>${meses.map((m, i) => h`<text class="${si(i === elegido, "elegido")}" x="${n(x(i))}" y="201" text-anchor="middle">${MESES[m.mes - 1][0].toUpperCase()}</text>`)}</g>
+    <rect class="zona" width="${ANCHO_MONTE}" height="206"/></svg>
+  <img class="caminante" src="img/panel.svg" alt="" style="left:${(x(elegido) / ANCHO_MONTE * 100).toFixed(2)}%;top:${(aqui / 206 * 100).toFixed(2)}%"></div>`;
 }
 
-export function proyeccion(d, p) {
+const mil = (a, b, paso) => Array.from({ length: (b - a) / paso }, (_, i) => a + (i + 1) * paso);
+/** Valores del control de la compra: finos al comienzo y más separados después. */
+export const PRECIOS = [0, ...mil(0, 1e6, 5e4), ...mil(1e6, 3e6, 1e5), ...mil(3e6, 1e7, 5e5)];
+const CUOTAS_PRUEBA = [1, 3, 6, 12, 24, 36];
+/** «¿Y si compro algo?»: valor, cuotas y qué pasaría. */
+function pruebaCompra(d, { valor, cuotas, sinInteres }, { antes, despues, afectados, cuota, intereses, primera, ultima, cupo }) {
+  const conTarjeta = bd.usaTarjeta(d), cerca = PRECIOS.reduce((s, x, i) => (Math.abs(x - valor) < Math.abs(PRECIOS[s] - valor) ? i : s), 0);
+  const nombre = (i) => nombreMes(despues.meses[i].anio, despues.meses[i].mes);
+  const respuesta = () => {
+    const peor = afectados.reduce((a, i) => (despues.meses[i].libre < despues.meses[a].libre - 1 ? i : a), afectados[0]), queda = despues.meses[peor]?.libre ?? 0, cabe = !conTarjeta || valor <= cupo;
+    const alcanza = queda >= -1, ya = !alcanza && antes.meses[peor].libre < -1;
+    return h`<p class="respuesta ${si(alcanza && cabe, "si", "no")}"><strong>${alcanza ? (cabe ? "★ Te alcanza" : "No cabe en tu cupo") : ya ? "Ya vas corto" : "No te alcanza"}</strong>
+      ${!cabe && h`<span>Con la tarjeta puedes gastar ${pesos(Math.max(0, cupo))}.</span>`}
+      ${peor !== undefined && h`<span>${alcanza ? `De los meses en que la pagas, el más apretado sería ${nombre(peor)}, con ${pesos(queda)} libres.` : ya ? `En ${nombre(peor)} ya te faltaban ${pesos(-antes.meses[peor].libre)}; con esto te faltarían ${pesos(-queda)}.` : `En ${nombre(peor)} te faltarían ${pesos(-queda)}.`}</span>`}
+      ${conTarjeta && h`<small>${(cuotas === 1 ? `La pagas completa el ${fecha(primera)}.` : `${cuotas} cuotas de ${pesos(cuota)}, del ${fecha(primera)} al ${fecha(ultima)}${intereses >= 1 ? `. Intereses: ${pesos(intereses)}` : ", sin intereses"}.`).replaceAll("$ ", "$\u00a0")}</small>`}</p>`;
+  };
+  return h`<article class="con-control probar-compra"><h2>¿Y si compro algo?</h2>
+  <label class="precio"><span>¿Cuánto vale?</span><input class="dinero-form" id="precio-prueba" inputmode="numeric" autocomplete="off" placeholder="0" value="${valor ? miles(valor) : ""}" data-mover="precio"></label>
+  <input type="range" id="paso-precio" min="0" max="${PRECIOS.length - 1}" value="${cerca}" data-mover="compra" aria-label="Valor de la compra" aria-valuetext="${pesos(valor)}">
+  ${conTarjeta && h`<div class="rapidas"><span>¿En cuántas cuotas?</span>${CUOTAS_PRUEBA.map((x) => h`<button type="button" class="outline secondary" data-clic="cuotas-prueba" data-n="${x}" aria-label="${x === 1 ? "1 cuota" : `${x} cuotas`}" aria-pressed="${String(x === cuotas)}">${x}</button>`)}</div>
+  ${cuotas > 1 && d.conf.tasa > 0 && h`<label class="sin-interes"><input type="checkbox" id="prueba-sin" data-cambio="prueba-sin"${marcado(sinInteres)}> Sin interés</label>`}`}
+  <div aria-live="polite">${valor > 0 ? respuesta() : h`<p><small>${conTarjeta ? "Escribe un valor o mueve el control y mira cómo bajan las montañas." : "Escribe un valor o mueve el control. Saldría de lo que te queda libre este mes."}</small></p>`}</div>
+  <p><small>Es solo para probar: no guarda la compra.</small></p></article>`;
+}
+
+/** `elegido` es el mes que se está viendo; `valor`, `cuotas` y `sinInteres`, la compra que se prueba. */
+export function proyeccion(d, hoy, { elegido = 0, valor = 0, cuotas = 6, sinInteres = false } = {}) {
+  const prueba = bd.probarCompra(d, hoy, { valor, cuotas, sinInteres }), p = prueba.antes, con = prueba.despues, mes = con.meses[elegido], previo = con.meses[elegido - 1], probando = valor > 0;
+  const cambio = previo ? mes.libre - previo.libre : 0, suyos = p.hitos.filter((q) => q.i === elegido);
+  const moverA = (i, lado, texto) => h`<button type="button" class="outline secondary flecha" data-clic="monte" data-n="${i}" aria-label="${texto}"${si(i < 0 || i > 11, h` disabled`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${CHEVRON[lado]}"/></svg></button>`;
   const conDeudas = p.meses.some((x) => x.deudas > 0), conTarjeta = bd.usaTarjeta(d), meses = p.meses, c = (n) => h`<td class="dinero">${pesos(n)}</td>`;
   const cambia = meses.some((x) => Math.abs(x.libre - meses[0].libre) > 1), ultima = conTarjeta ? meses.findLastIndex((x) => x.tarjeta > 0) : -1;
   const nota = (x, i) => [i === ultima && i < meses.length - 1 && p.fin && `Última cuota de la tarjeta (se cobra el ${fecha(p.fin)})`,
@@ -683,7 +713,15 @@ export function proyeccion(d, p) {
   return h`<header class="titulo"><h1>${medalla("proyeccion")}Próximos 12 meses</h1></header>
 <section class="franja">${conTarjeta && h`${dato("Terminas la tarjeta", p.fin ? fecha(p.fin) : "No debes nada")}${p.deuda > 0 && dato("Debes en la tarjeta", pesos(p.deuda))}`}
   ${cambia ? dato(`Mes más apretado: ${nombreMes(p.ajustado.anio, p.ajustado.mes)}`, pesos(p.ajustado.libre), si(p.ajustado.libre < 0, "negativo")) : dato("Libre cada mes", pesos(meses[0].libre), si(meses[0].libre < 0, "negativo"))}</section>
-${camino(p)}
+<div class="columnas de-futuro"><article class="las-montes">${montes(p.meses, con.meses, p.hitos, elegido, probando)}
+  <div class="rango">${moverA(elegido - 1, "atras", "Mes anterior")}<span class="mes-monte" aria-live="polite"><small>${nombreMes(mes.anio, mes.mes)}</small><strong class="${si(mes.libre < -1, "negativo", "positivo")}">${pesos(Math.abs(mes.libre))}</strong>
+    <small>${mes.libre < -1 ? "te faltan" : "te quedan libres"}</small></span>${moverA(elegido + 1, "adelante", "Mes siguiente")}</div>
+  <p class="cambio-monte"><small>${probando ? `Sin la compra: ${pesos(p.meses[elegido].libre)}` : !elegido ? "Toca un mes o arrastra el dedo" : Math.abs(cambio) > 1 ? `${pesos(Math.abs(cambio))} ${cambio > 0 ? "más" : "menos"} que en ${MESES[previo.mes - 1]}` : `Igual que en ${MESES[previo.mes - 1]}`}</small></p>
+  ${suyos.length > 0 && h`<ul class="hitos">${suyos.map((q) => h`<li>${emblema(PARADAS[q.tipo][0])}<span>${PARADAS[q.tipo][1](q, p.fin)}</span></li>`)}</ul>`}
+  <p class="ver-mes"><a href="${deMes(mes.anio, mes.mes)}">Ver ${nombreMes(mes.anio, mes.mes)} ›</a></p></article>
+${pruebaCompra(d, { valor, cuotas, sinInteres }, prueba)}</div>
+${p.hitos.length > 0 && h`<details class="desplegable" id="d-hitos">${cabeza("destello", "Lo que viene", p.hitos.length === 1 ? "1 cambio en el año" : `${p.hitos.length} cambios en el año`)}
+<ul class="hitos">${p.hitos.map((q) => h`<li><button type="button" data-clic="monte" data-n="${q.i}">${emblema(PARADAS[q.tipo][0])}<span>${PARADAS[q.tipo][1](q, p.fin)}<small>${nombreMes(meses[q.i].anio, meses[q.i].mes)}</small></span></button></li>`)}</ul></details>`}
 <details class="desplegable" id="d-meses">${cabeza("mariquita", "Mes a mes", "En qué se va la plata de cada mes")}
 <ul class="leyenda" aria-hidden="true"><li><i class="r-gastos"></i>Gastos</li>${conTarjeta && h`<li><i class="r-tarjeta"></i>Tarjeta</li>`}${conDeudas && h`<li><i class="r-deudas"></i>Deudas</li>`}<li><i class="r-ahorros"></i>Ahorros</li><li><i class="r-libre"></i>Libre</li></ul>
 <ul class="meses-futuro">${meses.map(filaMes)}</ul></details>

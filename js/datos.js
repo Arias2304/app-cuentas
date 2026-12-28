@@ -132,6 +132,20 @@ export function proyeccion(d, hoy) {
     // un peso o menos es solo el redondeo de los pagos
     ajustado: meses.reduce((a, b) => (b.libre < a.libre - 1 ? b : a)) };
 }
+/** Cómo quedarían los próximos meses con una compra que todavía no se hace. No guarda nada.
+ *  Con la tarjeta se paga por cuotas; si la persona no la usa, sale del dinero libre de este mes. */
+export function probarCompra(d, hoy, { valor, cuotas, sinInteres }) {
+  const antes = proyeccion(d, hoy);
+  if (!(valor > 0)) return { antes, despues: antes };
+  if (!usaTarjeta(d)) {
+    const meses = antes.meses.map((x, i) => (i ? x : { ...x, gastos: x.gastos + valor, libre: x.libre - valor }));
+    return { antes, despues: { ...antes, meses }, afectados: [0] };
+  }
+  const compra = { id: 0, nombre: "", valor, cuotas, fecha: hoy, sinInteres, pagos: [], notas: "" }, despues = proyeccion({ ...d, compras: [...d.compras, compra] }, hoy);
+  return { antes, despues, afectados: despues.meses.map((_, i) => i).filter((i) => Math.abs(despues.meses[i].libre - antes.meses[i].libre) > 1),
+    cuota: dom.cuotaMensual(compra, d.conf), intereses: dom.costoIntereses(compra, d.conf), primera: dom.fechaCuota(compra, 1, d.conf), ultima: dom.fechaCuota(compra, cuotas, d.conf),
+    cupo: dom.cupo(cargadas(d, hoy), d.conf, hoy).disponible };
+}
 
 // --- Calendario de un mes ----------------------------------------------------
 /** Todo lo que entra y sale en un mes (si no se dice cuál, el de hoy), por la fecha en que pasa (no por el mes en que se gasta: el salario que llega
