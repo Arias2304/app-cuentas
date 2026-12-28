@@ -669,3 +669,67 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 .pago-total p:first-child strong { font-size: 1.25rem; white-space: nowrap; }
 .pago-total p + p { margin-top: .3rem; color: var(--lavanda); line-height: 1.35; }
 .pago-total p + p strong { color: var(--esmeralda); }
+
+/* Inicio: el mes por días. Dos caras que se deslizan; app.js ajusta el alto a la que se ve */
+.por-dias { margin: 1.1rem 0 0; }
+.por-dias > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; margin: 0 0 .9rem; padding: 0; border: 0; background: none; }
+.por-dias h2 { margin: 0; font-size: 1.05rem; }
+.cual-cara { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; border-radius: 2rem; background: var(--violeta-claro); }
+.cual-cara button { width: auto; margin: 0; padding: .4rem .9rem; border: 0; border-radius: 2rem; background: none; box-shadow: none; color: var(--marfil); font-size: .9rem; }
+.cual-cara button[aria-pressed=true] { background: var(--oro); color: var(--pico-primary-inverse); font-weight: 700; }
+.caras { position: relative; display: flex; align-items: flex-start; gap: 1rem; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; transition: height .2s ease; }
+.caras::-webkit-scrollbar { display: none; }
+.cara { flex: 0 0 100%; min-width: 0; padding: 3px; scroll-snap-align: start; scroll-snap-stop: always; }
+.cara p, .cara table { margin: .5rem 0 0; }
+.cara small { color: var(--lavanda); }
+.c-ingreso { --c: var(--marfil); } .c-gasto { --c: var(--oro); } .c-tarjeta { --c: var(--magenta); } .c-deuda { --c: var(--lavanda); } .c-ahorro { --c: var(--esmeralda); }
+.punto { display: inline-block; flex: none; width: .55rem; height: .55rem; border: 2px solid var(--c); border-radius: 50%; }
+.punto.c-ingreso { border-radius: 2px; transform: rotate(45deg) scale(.88); } /* lo que entra también se distingue por la forma */
+.punto.hecho { background: var(--c); }
+.calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .2rem; text-align: center; }
+.calendario > span { color: var(--lavanda); font-size: .8rem; }
+.dia-cal { display: flex; flex-direction: column; align-items: center; gap: .3rem; min-height: 2.9rem; margin: 0; padding: .3rem 0; border: 1px solid transparent; border-radius: .75rem; background: none; box-shadow: none; color: var(--marfil); font-size: .95rem; line-height: 1.2; }
+.dia-cal span { display: flex; justify-content: center; gap: 2px; height: .5rem; }
+.dia-cal .punto { width: .45rem; height: .45rem; border-width: 1.5px; }
+.dia-cal:hover, .columna:hover { background: var(--violeta-claro); }
+.dia-cal.hoy { border-color: var(--oro); font-weight: 700; }
+.dia-cal[aria-pressed=true], .columna[aria-pressed=true] { background: var(--violeta-claro); }
+.dia-cal:focus-visible, .columna:focus-visible, .cual-cara button:focus-visible { outline: 2px solid var(--oro); outline-offset: -1px; }
+.cara .leyenda { margin: .8rem 0 0; }
+.cara .leyenda .punto { width: .55rem; height: .55rem; }
+.cara .leyenda .punto.c-ingreso { border-radius: 2px; }
+.cara .ayuda { margin-top: .1rem; }
+.por-dia td, .por-dia th { padding: .45rem .25rem; }
+.por-dia .num { width: 2.2rem; color: var(--lavanda); }
+.por-dia .punto { margin-right: .5rem; }
+.por-dia td:nth-child(2) { overflow-wrap: anywhere; }
+.por-dia td small { display: block; }
+.por-dia .info .dinero { color: var(--lavanda); }
+.por-dia .elegido td { background: var(--violeta-claro); }
+.sin-fecha { margin: .8rem 0 0; }
+.sin-fecha summary { color: var(--oro); font-size: .95rem; }
+.sin-fecha ul { margin: 0; padding: 0; }
+.sin-fecha li { display: flex; justify-content: space-between; gap: 1rem; margin: 0; padding: .3rem 0; list-style: none; }
+.sin-fecha li span { min-width: 0; overflow-wrap: anywhere; }
+.sin-fecha li strong { white-space: nowrap; }
+.sin-fecha .punto { margin-right: .5rem; }
+.rango { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: .6rem 0 0; font-size: .95rem; }
+.rango .flecha { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; margin: 0; padding: 0; border-radius: 50%; }
+.rango .flecha svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.cara .totales { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; color: var(--lavanda); font-size: .95rem; }
+.totales strong { color: var(--marfil); white-space: nowrap; }
+.barras { display: grid; margin: .6rem 0 0; }
+.columna { display: flex; flex-direction: column; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: .4rem; background: none; box-shadow: none; }
+.columna > span { display: flex; flex-direction: column; align-items: center; gap: 2px; box-sizing: content-box; }
+.columna .sube { justify-content: flex-end; border-bottom: 1px solid var(--borde); padding: .75rem 0 1px; }
+.columna .baja { padding: 1px 0 .75rem; }
+.columna i { flex: none; width: calc(100% - 2px); max-width: 1.5rem; min-height: 3px; border: 1px solid var(--c); border-radius: 3px; }
+.columna i.hecho { background: var(--c); }
+.columna > small { height: 1.2rem; font-size: .7rem; line-height: 1.2rem; white-space: nowrap; }
+.columna.hoy > small { color: var(--oro); font-weight: 700; }
+.fijos .medio:has([value=tarjeta]:checked) ~ .dia-mes { display: none; }
+.dia-mes input { max-width: 9rem; }
+.dia-mes small, .form-compra label > small { display: block; margin: .35rem 0 0; color: var(--lavanda); }
+@media (prefers-reduced-motion: reduce) { .caras { transition: none; } }
+.form-compra label > input:has(+ small) { margin-bottom: 0; }
+.form-compra label > small { margin-bottom: 1rem; }

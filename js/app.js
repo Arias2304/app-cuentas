@@ -68,8 +68,21 @@ function vista() {
   if (seccion === "proyeccion") return ["proyeccion", v.proyeccion(d, bd.proyeccion(d, hoy))];
   if (seccion === "ajustes") return ["ajustes", v.ajustes(d, hoy, { instalar: !!avisoInstalar, instalada: instalada(), guia: GUIA, imagen: leerImagen(), parte: x })];
   const recordar = dias(d.ultimaCopia ?? d.creado) >= (d.ultimaCopia ? 30 : 3);
-  return ["inicio", v.inicio(d, hoy, { recordar, instalar: !instalada() && !recordar && innerWidth < 800 })];
+  return ["inicio", v.inicio(d, hoy, { recordar, instalar: !instalada() && !recordar && innerWidth < 800, dias: verDias })];
 }
+
+// --- Inicio: calendario y gráfica que se deslizan ----------------------------
+let verDias = { dia: null, n: 31, desde: null }; // el día tocado y los días de la gráfica; null = según hoy
+/** Marca la cara que se está viendo y deja el alto justo para ella, porque la tabla suele ser más larga que el calendario. */
+function ajustarCaras() {
+  const caras = document.getElementById("caras");
+  if (!caras) return;
+  const cara = caras.children[Math.round(caras.scrollLeft / (caras.clientWidth || 1))] ?? caras.children[0];
+  caras.style.height = `${cara.offsetHeight}px`;
+  principal.querySelectorAll("[data-clic=cara]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.id === cara.id)));
+}
+document.addEventListener("scroll", (e) => { if (e.target.id === "caras") ajustarCaras(); }, true); // el scroll no sube: se oye en la captura
+const medidas = new ResizeObserver(ajustarCaras);
 
 function ponerTema(tema) {
   const raiz = document.documentElement;
@@ -113,6 +126,9 @@ function pintar(entera = true) {
     if ("cerrada" in x.dataset) { if (entera) x.open = false; return; } // empieza cerrada cada vez que se entra; al guardar algo queda como estaba
     x.open = "abierta" in x.dataset ? !cerradas.has(x.id) : abiertas.has(x.id);
   });
+  medidas.disconnect();
+  principal.querySelectorAll(".cara").forEach((x) => medidas.observe(x));
+  ajustarCaras();
   const titulo = principal.querySelector("h1")?.textContent;
   document.title = titulo && seccion !== "inicio" ? `${titulo} · Cuentas` : "Cuentas";
   if (danado) avisar("No se pudieron leer las cuentas guardadas en este dispositivo. No se ha borrado nada: recupera tu última copia.");
@@ -259,6 +275,14 @@ function descargarCopia() {
 }
 const CLICS = { // al tocar un botón
   "crear-mes": () => enMes(bd.crearMes),
+  cara: (e) => {
+    const caras = document.getElementById("caras");
+    caras.scrollTo({ left: document.getElementById(e.dataset.id).offsetLeft - caras.offsetLeft, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    return false;
+  },
+  "ver-dia": (e) => { verDias = { ...verDias, dia: Number(e.dataset.n) }; },
+  "cuantos-dias": (e) => { verDias = { ...verDias, n: Number(e.dataset.n), desde: null }; },
+  "mover-dias": (e) => { verDias = { ...verDias, desde: Number(e.dataset.n) }; },
   abrir: (e) => { // las partes del reparto del mes abren su sección
     const x = document.getElementById(e.dataset.id);
     if (!x) return false;
@@ -416,7 +440,7 @@ function alDia() {
   if (d && (!d.pagosHasta || d.pagosHasta < hoy)) cambiar((c) => bd.pagarAutomatico(c, hoy));
 }
 // Al volver a la app otro día, o si se cambió algo en otra pestaña
-document.addEventListener("visibilitychange", () => { if (!document.hidden && hoy !== ahora()) { alDia(); pintar(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && hoy !== ahora()) { alDia(); verDias = { ...verDias, dia: null, desde: null }; pintar(); } });
 addEventListener("storage", (e) => { if (e.key === LLAVE || e.key === null) { cargar(); pintar(); } });
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); avisoInstalar = e; if (d && ruta()[0] === "ajustes") pintar(false); });
 

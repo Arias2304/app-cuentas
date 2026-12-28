@@ -331,3 +331,84 @@ test("la copia se restaura igual y rechaza archivos dañados", () => {
   for (const romper of malas) { const x = structuredClone(d); romper(x); assert.throws(() => b.leerCopia(JSON.stringify(x)), (e) => e.constructor.name === "Aviso"); }
   for (const t of ["", "null", "[]", "{}"]) assert.throws(() => b.leerCopia(t));
 });
+
+// --- Calendario ---
+const dia = (c, nombre) => c.dias.filter((x) => x.nombre === nombre).map((x) => [x.fecha, x.valor, x.hecho]);
+const FIJO = { desde: "2026-12", tipo: "gasto_fijo", medio: "libre" };
+
+test("calendario: el salario sale el día que llega, aunque sea para el mes siguiente", () => {
+  const d = listo(), s = b.calendario(d, HOY).dias.filter((x) => x.clase === "ingreso");
+  assert.deepEqual(s.map((x) => [x.fecha, x.valor, x.hecho, x.para]), [["2026-12-30", 2000000, false, [2027, 1]]]); // enero no está creado
+  b.crearMes(d, 2027, 1);
+  b.guardarFechaSalario(d, 2027, 1, 0, "2026-12-29"); // llegó antes
+  assert.deepEqual(dia(b.calendario(d, "2026-12-29"), "Salario"), [["2026-12-29", 2000000, true]]);
+  b.guardarFechaSalario(d, 2027, 1, 0, "2027-01-02"); // llegó en enero
+  assert.deepEqual(dia(b.calendario(d, HOY), "Salario"), []);
+});
+
+test("calendario: quincenas y febrero", () => {
+  const d = b.empezar({ frecuencia: "quincenal", "valor-quincenal-0": "900.000", "dia-quincenal-0": "15", "mes-quincenal-0": "2", "anio-quincenal-0": "2027",
+    "valor-quincenal-1": "1.000.000", "dia-quincenal-1": "30", "mes-quincenal-1": "3", "anio-quincenal-1": "2027" }, "2027-02-10");
+  assert.deepEqual(b.calendario(d, "2027-02-20").dias.map((x) => [x.fecha, x.valor, x.hecho, x.para]),
+    [["2027-02-15", 900000, true, null], ["2027-02-28", 1000000, false, [2027, 3]]]);
+  assert.equal(b.calendario(d, "2027-02-20").cantidad, 28);
+});
+
+test("calendario: gastos e ingresos fijos en su día, o sin día si no lo tienen", () => {
+  const d = listo(), casa = d.categorias.find((c) => c.tipo === "gasto_fijo").id, libre = b.panel(d, 2026, 12, HOY).resumen.libre;
+  assert.deepEqual(b.calendario(d, HOY).sinDia.map((x) => [x.valor, x.fecha, x.hecho]), [[450000, null, false]]);
+  b.guardarFijo(d, casa, { ...FIJO, nombre: "Casa", valor: "450.000", diaMes: "5" });
+  assert.deepEqual([dia(b.calendario(d, HOY), "Casa"), b.calendario(d, HOY).sinDia], [[["2026-12-05", 450000, true]], []]);
+  assert.equal(b.panel(d, 2026, 12, HOY).resumen.libre, libre); // el día no cambia las cuentas
+  assert.deepEqual(d.cambios, []);
+  b.guardarFijo(d, casa, { desde: "2026-12", nombre: "Casa", valor: "450.000" }); // un formulario que no lo pregunta no lo quita
+  assert.equal(d.categorias.find((c) => c.id === casa).dia, 5);
+  for (const malo of ["0", "32", "x"]) assert.throws(() => b.guardarFijo(d, casa, { ...FIJO, nombre: "Casa", valor: "1", diaMes: malo }), /1 a 31/);
+  b.guardarFijo(d, casa, { ...FIJO, nombre: "Casa", valor: "450.000", diaMes: "31" });
+  assert.deepEqual(dia(b.calendario(d, "2027-02-10"), "Casa"), [["2027-02-28", 450000, false]]);
+  b.guardarFijo(d, casa, { ...FIJO, nombre: "Casa", valor: "450.000", diaMes: "" });
+  assert.equal(b.calendario(d, HOY).sinDia.length, 1);
+  b.guardarFijo(d, null, { desde: "2026-12", tipo: "ingreso", nombre: "Arriendo que recibo", valor: "300.000", diaMes: "10" });
+  assert.deepEqual(dia(b.calendario(d, HOY), "Arriendo que recibo"), [["2026-12-10", 300000, false]]);
+  assert.throws(() => b.guardarFijo(d, null, { ...FIJO, nombre: "Nuevo", valor: "1", diaMes: "40" }), /1 a 31/);
+  assert.ok(!d.categorias.some((c) => c.nombre === "Nuevo"));
+});
+
+test("calendario: las compras informan y lo que sale es el pago de la tarjeta", () => {
+  const d = listo(), n = b.guardarCompra(d, null, { ...COMPRA, fecha: "2026-12-02" });
+  b.guardarFijo(d, null, { ...FIJO, nombre: "Internet", valor: "90.000", medio: "tarjeta", dia: "8", diaMes: "zz" });
+  const c = b.calendario(d, HOY), pago = c.dias.find((x) => x.nombre === "Pago de la tarjeta");
+  assert.deepEqual(c.dias.filter((x) => x.info).map((x) => [x.nombre, x.fecha, x.valor, x.hecho]), [["Teclado", "2026-12-02", 900000, true], ["Internet", "2026-12-08", 90000, false]]);
+  assert.deepEqual([pago.fecha, pago.valor, pago.hecho, pago.para], ["2026-12-30", 400000, false, [2027, 1]]); // 300.000 + 90.000 + manejo
+  assert.equal(c.dias.filter((x) => x.nombre === "Internet").length, 1);
+  b.pagarAutomatico(d, "2026-12-30");
+  assert.equal(b.calendario(d, "2026-12-30").dias.find((x) => x.nombre === "Pago de la tarjeta").hecho, true);
+  b.marcarCuota(d, n, 1, false);
+  assert.equal(b.calendario(d, "2026-12-31").dias.find((x) => x.nombre === "Pago de la tarjeta").hecho, false);
+});
+
+test("calendario: ahorros, deudas y día a día", () => {
+  const d = listo(), a = b.guardarAhorro(d, null, { objetivo: "Viaje", valor: "300.000", inicio: "2026-11-15", meses: "3" });
+  b.guardarAhorro(d, null, { objetivo: "Idea", valor: "1.000" });
+  const x = b.guardarDeuda(d, null, { nombre: "Prima", valor: "200.000", meses: "2", inicio: "2026-12-04" });
+  assert.deepEqual([dia(b.calendario(d, HOY), "Viaje"), dia(b.calendario(d, HOY), "Prima"), dia(b.calendario(d, HOY), "Idea")], [[["2026-12-15", 150000, false]], [["2026-12-04", 100000, false]], []]);
+  b.aportar(d, a, { valor: "50.000", fecha: "2026-12-03" });
+  b.marcarPagoDeuda(d, x, 2026, 12, true, HOY);
+  assert.deepEqual([dia(b.calendario(d, HOY), "Viaje"), dia(b.calendario(d, HOY), "Prima")], [[["2026-12-03", 50000, true]], [["2026-12-06", 100000, true]]]);
+  b.anotar(d, null, { tipo: "gasto", valor: "18.000", cat: "comida", nota: "", fecha: "2026-12-06" });
+  b.agregarExtra(d, 2026, 12, { tipo: "gasto", nombre: "Viejo", valor: "5.000" });
+  const c = b.calendario(d, HOY);
+  assert.deepEqual([dia(c, "Comida"), c.sinDia.some((y) => y.nombre === "Viejo" && !y.fijo)], [[["2026-12-06", 18000, true]], true]);
+  assert.deepEqual(c.dias.map((y) => y.fecha), c.dias.map((y) => y.fecha).sort());
+});
+
+test("las copias de la versión 7 quedan sin día en los fijos, y la 8 lo conserva", () => {
+  const d = listo();
+  d.categorias[1].dia = 5;
+  assert.equal(b.leerCopia(JSON.stringify(d)).categorias[1].dia, 5);
+  const vieja = structuredClone(d);
+  vieja.version = 7;
+  for (const c of vieja.categorias) delete c.dia;
+  assert.deepEqual(b.leerCopia(JSON.stringify(vieja)).categorias.map((c) => c.dia), [null, null]);
+  assert.throws(() => b.leerCopia(JSON.stringify({ ...d, categorias: d.categorias.map((c) => ({ ...c, dia: 40 })) })), /dañado/);
+});

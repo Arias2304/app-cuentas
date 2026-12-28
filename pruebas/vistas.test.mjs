@@ -33,6 +33,11 @@ test("sin tarjeta no se muestra nada de la tarjeta", () => {
   assert.ok(!/tarjeta</i.test(html) && !html.includes("#/tarjeta"));
 });
 
+test("la gráfica muestra los días que rodean a hoy sin salirse del mes", () => {
+  const r = (...x) => { const { primero, ultimo } = v.ventana(...x); return [primero, ultimo]; };
+  assert.deepEqual([r(31, 7, 27), r(31, 7, 1), r(31, 7, 31), r(28, 31, 10), r(31, 7, 27, 17), r(31, 7, 27, -4), r(31, 15, 6)], [[24, 30], [1, 7], [25, 31], [1, 28], [17, 23], [1, 7], [1, 15]]);
+});
+
 test("sw.js está al día (si falla: npm run version)", () => {
   assert.equal(readFileSync(new URL("../sw.js", import.meta.url), "utf8").replaceAll("\r\n", "\n"), generar());
 });
