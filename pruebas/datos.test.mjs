@@ -438,12 +438,7 @@ test("las copias de la versión 7 quedan sin día en los fijos, y la 8 lo conser
   assert.throws(() => b.leerCopia(JSON.stringify({ ...d, categorias: d.categorias.map((c) => ({ ...c, dia: 40 })) })), /dañado/);
 });
 
-test("lo que se puede gastar hoy: el dinero libre repartido en los días que faltan", () => {
-  assert.deepEqual(dom.gastoDeHoy(500000, 0, "2026-12-22"), { dias: 10, tope: 50000, quedan: 50000 });
-  assert.deepEqual(dom.gastoDeHoy(480000, 20000, "2026-12-22"), { dias: 10, tope: 50000, quedan: 30000 }); // lo de hoy ya está restado del libre
-  assert.deepEqual(dom.gastoDeHoy(430000, 70000, "2026-12-22"), { dias: 10, tope: 50000, quedan: -20000 });
-  assert.deepEqual(dom.gastoDeHoy(30000, 0, "2027-02-28"), { dias: 1, tope: 30000, quedan: 30000 });
-  assert.deepEqual(dom.gastoDeHoy(-5000, 0, "2026-12-31"), { dias: 1, tope: 0, quedan: 0 });
+test("los días entre dos fechas, aunque cambie el año", () => {
   assert.equal(dom.diasEntre("2026-12-30", "2027-01-02"), 3);
 });
 

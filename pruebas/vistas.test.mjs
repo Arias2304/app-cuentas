@@ -20,7 +20,7 @@ test("lo que escribe la persona nunca se vuelve HTML", () => {
   const x = b.guardarDeuda(d, null, { nombre: MALO, valor: "5", meses: "2", inicio: "2026-12-10", tasa: "2" });
   b.pagarDeuda(d, x, { valor: "1", fecha: HOY });
   Object.assign(d.categorias.find((x) => x.nombre === MALO), { medios: [{ desde: "2026-11", dia: 5 }] }); // también como cobro de la tarjeta
-  const pantallas = [...PARTES.map((x) => v.inicio(d, HOY, 2026, 12, { parte: x })), v.inicio(d, HOY, 2026, 12, { cara: "dias" }), v.inicio(d, HOY, 2027, 1, { cara: "dias" }), v.calendario(d, HOY), v.tarjeta(d, HOY), v.tarjeta(d, HOY, { paso: 1 }), v.detalleCompra(d, HOY, b.compra(d, c)), v.formCompra(d, HOY, b.compra(d, c)),
+  const pantallas = [...PARTES.map((x) => v.inicio(d, HOY, 2026, 12, { parte: x })), v.inicio(d, HOY, 2026, 12, { cara: "dias" }), v.inicio(d, HOY, 2027, 1, { cara: "dias" }), v.calendario(d, HOY), v.calendario(d, HOY, { cara: "grafica" }), v.tarjeta(d, HOY), v.tarjeta(d, HOY, { paso: 1 }), v.detalleCompra(d, HOY, b.compra(d, c)), v.formCompra(d, HOY, b.compra(d, c)),
     v.planes(d, HOY), v.detalleAhorro(d, HOY, b.ahorro(d, a)), v.formAhorro(b.ahorro(d, a)), v.planes(d, HOY, { deudas: true, paso: 0 }), v.detalleDeuda(d, HOY, b.deuda(d, x)), v.formDeuda(HOY, b.deuda(d, x)), v.formDeuda(HOY), v.proyeccion(d, HOY), v.ajustes(d, HOY, AJUSTES)].map(String);
   for (const html of pantallas) {
     assert.ok(!html.includes("<img src=x") && !html.includes('onerror="'));
@@ -37,8 +37,8 @@ test("sin tarjeta no se muestra nada de la tarjeta", () => {
 
 test("el calendario pasa de un mes a otro", () => {
   const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "15", "mes-mensual-0": "12", "anio-mensual-0": "2026" }, HOY);
-  for (const n of [7, 15, 31]) for (const visto of [0, 1, 12]) {
-    const html = String(v.calendario(d, HOY, { dia: null, n, desde: null, visto }));
+  for (const visto of [0, 1, 12]) {
+    const html = String(v.calendario(d, HOY, { visto }));
     assert.ok(!/undefined|NaN|Infinity|\[object|>(true|false)</.test(html));
     assert.equal(html.includes("Volver a hoy"), visto > 0);
     assert.equal(/Mes siguiente" disabled/.test(html), visto === 12);
@@ -47,9 +47,19 @@ test("el calendario pasa de un mes a otro", () => {
   assert.ok(String(v.calendario(d, HOY, { visto: 1 })).includes("<strong>enero 2027</strong>"));
 });
 
-test("la gráfica muestra los días que rodean a hoy sin salirse del mes", () => {
-  const r = (...x) => { const { primero, ultimo } = v.ventana(...x); return [primero, ultimo]; };
-  assert.deepEqual([r(31, 7, 27), r(31, 7, 1), r(31, 7, 31), r(28, 31, 10), r(31, 7, 27, 17), r(31, 7, 27, -4), r(31, 15, 6)], [[24, 30], [1, 7], [25, 31], [1, 28], [17, 23], [1, 7], [1, 15]]);
+test("las burbujas crecen con la plata y las compras con la tarjeta no las agrandan", () => {
+  assert.deepEqual([v.burbuja(100, 100), v.burbuja(900, 100), v.burbuja(64, 100), v.burbuja(1, 100), v.burbuja(500, 0)], [100, 100, 80, 68, 100]);
+  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "30", "mes-mensual-0": "12", "anio-mensual-0": "2026" }, HOY);
+  Object.assign(d.conf, { cupo: 1000000, cuotaManejo: 0, diaCorte: 15, diaPago: 30 });
+  b.anotar(d, null, { tipo: "gasto", valor: "100.000", cat: "mercado", nota: "", fecha: "2026-12-02" });
+  b.anotar(d, null, { tipo: "gasto", valor: "64.000", cat: "comida", nota: "", fecha: "2026-12-03" });
+  b.guardarCompra(d, null, { nombre: "Nevera", valor: "900.000", cuotas: "12", fecha: "2026-12-04", sinInteres: "on", notas: "" });
+  const html = String(v.calendario(d, HOY)), dia = (n) => html.match(new RegExp(`<button[^>]*data-n="${n}" aria-pressed.*?</button>`, "s"))[0];
+  assert.match(dia(2), /burbuja c-gasto hecho" style="width:100%"/);
+  assert.match(dia(3), /width:80%/);
+  assert.ok(!dia(4).includes("burbuja") && dia(4).includes("punto c-tarjeta")); // la compra es un punto
+  assert.ok(dia(4).includes("Nevera, ") && !dia(5).includes("<i"));
+  assert.match(dia(30), /burbuja c-ingreso"/); // falta: vacía
 });
 
 test("sw.js está al día (si falla: npm run version)", () => {
@@ -69,7 +79,7 @@ test("el círculo de Inicio reparte lo que entró y muestra la parte elegida", (
   assert.ok(Math.abs(suma - vuelta) < 0.1, `${suma} de ${vuelta}`); // con los espacios entre partes, da la vuelta completa
   assert.deepEqual(arcos(html).map((x) => x[1]), ["s-dia", "s-fijos", "s-deudas", "s-libre"]); // las partes en cero no se dibujan
   assert.equal(p.resumen.libre, p.resumen.ingresos - 400000);
-  assert.ok(html.includes('id="parte-libre"') && html.includes("Hoy te pasaste") && html.includes("Lo que sigue") && html.includes("1 por marcar"));
+  assert.ok(html.includes('id="parte-libre"') && html.includes("Te quedan libres") && html.includes("Lo que sigue") && html.includes("1 por marcar"));
   assert.match(ver("deudas"), /id="parte-deudas"[\s\S]*Prima/);
   assert.match(ver("deudas"), /s-deudas elegida/);
   b.anotar(d, null, { tipo: "gasto", valor: "9.000.000", cat: "otro", nota: "", fecha });
@@ -88,7 +98,7 @@ test("el reloj del inicio: un pedazo por día y el centro según el día elegido
   const ver = (diaReloj) => String(v.inicio(d, HOY, 2026, 12, { cara: "dias", diaReloj })).split('id="detalle-mes"')[0];
   assert.equal(ver(null).match(/<path class="(pasado|hoy|falta)/g).length, 31);
   assert.equal(ver(null).match(/<path class="pasado/g).length, 5);
-  assert.ok(/Hoy (puedes gastar|gastaste|te pasaste)/.test(ver(null)) && !ver(null).includes("Volver a hoy"));
+  assert.ok(/Te (quedan libres|faltan)/.test(ver(null)) && !ver(null).includes("Volver a hoy"));
   assert.ok(ver(4).includes("viernes 4") && ver(4).includes("Almuerzo") && ver(4).includes("Volver a hoy"));
   assert.ok(ver(5).includes("2 movimientos") && ver(5).includes("Cosa 10.000") && ver(5).includes("Cosa 15.000"));
   assert.ok(ver(20).includes("Nada este día"));
@@ -178,10 +188,23 @@ test("Inicio une la plata y los días, también en otros meses", () => {
   assert.ok(!detalle(ver(2026, 12, { parte: "ingresos" })).includes("Lo que sigue")); // una sola lista a la vez
   const enero = ver(2027, 1, { cara: "dias" });
   assert.equal(enero.match(/<path class="falta/g).length, 31);
-  assert.ok(enero.includes("Día por día") && /Libre en el mes|Te faltan/.test(enero) && !enero.includes("Hoy puedes gastar") && !enero.includes("anotar-rapido"));
+  assert.ok(enero.includes("Día por día") && /Libre en el mes|Te faltan/.test(enero) && !enero.includes("Te quedan libres") && !enero.includes("anotar-rapido"));
   assert.equal(ver(2026, 11, { cara: "dias" }).match(/<path class="pasado/g).length, 30);
   assert.ok(ver(2027, 1, { cara: "dias", diaReloj: 28 }).includes("Ver todo el mes"));
   for (const [a, m] of [[2000, 1], [2026, 11], [2027, 2], [2100, 12]]) for (const x of [{}, { cara: "dias" }, { cara: "dias", diaReloj: 31 }]) assert.ok(!/undefined|NaN|Infinity|>(true|false)</.test(ver(a, m, x)));
   const menu = String(v.menu(d, "calendario"));
   assert.ok(menu.includes("#/calendario") && !menu.includes("#/mes"));
+});
+
+test("la gráfica: arriba lo que entra, abajo lo que sale, y avisa lo que no tiene día", () => {
+  assert.deepEqual([v.diaEnBarras(0, 31), v.diaEnBarras(0.5, 31), v.diaEnBarras(1, 31), v.diaEnBarras(-1, 28), v.diaEnBarras(2, 28)], [1, 16, 31, 1, 28]);
+  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "900.000", "dia-mensual-0": "30", "mes-mensual-0": "12", "anio-mensual-0": "2026" }, HOY);
+  b.anotar(d, null, { tipo: "gasto", valor: "300.000", cat: "mercado", nota: "", fecha: "2026-12-02" });
+  b.agregarExtra(d, 2026, 12, { tipo: "gasto", nombre: "Viejo", valor: "50.000" });
+  const ver = (dia, visto = 0) => String(v.calendario(d, HOY, { dia, visto, cara: "grafica" })).replaceAll("\u00a0", " "), html = ver(2);
+  assert.equal(html.match(/class="barra-dia/g).length, 31);
+  assert.ok(html.includes('style="height:9.00rem"></i>') && html.includes('style="height:3.00rem"></i>')); // la misma escala arriba y abajo
+  assert.ok(html.includes("2 de diciembre: sale <strong>$ 300.000") && html.includes("No salen $ 50.000 que no tienen día") && !html.includes('class="dia-cal'));
+  assert.ok(ver(3).includes("no se mueve plata") && !String(v.calendario(d, HOY)).includes("cara-grafica"));
+  assert.ok(!/undefined|NaN|Infinity|>(true|false)</.test(html + ver(null, 2)));
 });

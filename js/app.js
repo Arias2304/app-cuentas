@@ -81,20 +81,10 @@ let verFuturo = SIN_PRUEBA; // el mes que se está viendo en las montañas y la 
 let verParte = "libre"; // la parte del círculo de Inicio que se está viendo; se conserva al cambiar de mes
 let verCara = "plata"; // la cara del círculo de Inicio: "plata" o "dias"
 
-// --- Calendario y gráfica que se deslizan ----------------------------
-let verDias = { dia: null, n: 31, desde: null, visto: 0 }; // el día tocado y los días de la gráfica (null = según hoy) y a cuántos meses de hoy
+// --- Lo que se está viendo en Calendario y en el reloj ----------------------------
+let verDias = { dia: null, visto: 0, cara: "calendario" }; // el día tocado en Calendario (null = según hoy), a cuántos meses de hoy y si se ve la gráfica
 let diaReloj = null; // el día elegido en el reloj; null = hoy o, en otro mes, ninguno
-const volverAHoy = () => { verDias = { ...verDias, dia: null, desde: null, visto: 0 }; diaReloj = null; };
-/** Marca la cara que se está viendo y deja el alto justo para ella, porque la tabla suele ser más larga que el calendario. */
-function ajustarCaras() {
-  const caras = document.getElementById("caras");
-  if (!caras?.clientWidth) return;
-  const cara = caras.children[Math.round(caras.scrollLeft / (caras.clientWidth))] ?? caras.children[0];
-  caras.style.height = `${cara.offsetHeight}px`;
-  principal.querySelectorAll("[data-clic=cara]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.id === cara.id)));
-}
-document.addEventListener("scroll", (e) => { if (e.target.id === "caras") ajustarCaras(); }, true); // el scroll no sube: se oye en la captura
-const medidas = new ResizeObserver(ajustarCaras);
+const volverAHoy = () => { verDias = { dia: null, visto: 0, cara: "calendario" }; diaReloj = null; };
 
 function ponerTema(tema) {
   const raiz = document.documentElement;
@@ -135,9 +125,6 @@ function pintar(entera = true) {
   principal.querySelectorAll("details.desplegable").forEach((x) => {
     x.open = abiertas.has(x.id);
   });
-  medidas.disconnect();
-  principal.querySelectorAll(".cara").forEach((x) => medidas.observe(x));
-  ajustarCaras();
   const titulo = principal.querySelector("h1")?.textContent;
   document.title = titulo && seccion !== "inicio" ? `${titulo} · Cuentas` : "Cuentas";
   if (danado) avisar("No se pudieron leer las cuentas guardadas en este dispositivo. No se ha borrado nada: recupera tu última copia.");
@@ -289,20 +276,14 @@ function descargarCopia() {
 }
 const CLICS = { // al tocar un botón
   "crear-mes": () => enMes(bd.crearMes),
-  cara: (e) => {
-    const caras = document.getElementById("caras");
-    caras.scrollTo({ left: document.getElementById(e.dataset.id).offsetLeft - caras.offsetLeft, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    return false;
-  },
   "ver-dia": (e) => { // abre el detalle de ese día; si ya se está viendo, lo cierra
-    const abrir = e.getAttribute("aria-pressed") !== "true" || !e.closest(".cara").querySelector(".del-dia").open;
+    const lista = document.getElementById("dia-calendario"), abrir = e.getAttribute("aria-pressed") !== "true" || !lista.open;
     verDias = { ...verDias, dia: Number(e.dataset.n) };
-    principal.querySelectorAll(".del-dia").forEach((x) => { x.open = abrir; });
+    lista.open = abrir;
   },
-  "cuantos-dias": (e) => { verDias = { ...verDias, n: Number(e.dataset.n), desde: null }; },
   "dia-reloj": (e) => { verReloj(Number(e.dataset.n)); return false; },
-  "mover-mes": (e) => { verDias = { ...verDias, dia: null, desde: null, visto: Number(e.dataset.n) }; },
-  "mover-dias": (e) => { verDias = { ...verDias, desde: Number(e.dataset.n) }; },
+  "cara-calendario": (e) => { verDias = { ...verDias, cara: e.dataset.cara }; },
+  "mover-mes": (e) => { verDias = { ...verDias, dia: null, visto: Number(e.dataset.n) }; },
   monte: (e) => { verMonte(Number(e.dataset.n)); document.getElementById("montes").scrollIntoView({ block: "nearest" }); return false; },
   "cuotas-prueba": (e) => { verFuturo = { ...verFuturo, cuotas: Number(e.dataset.n) }; },
   "ver-plan": (e) => { verPlan = { elegido: e.dataset.plan, paso: null }; },
@@ -430,6 +411,17 @@ function girar(ev) {
 document.addEventListener("pointerdown", (ev) => { if (ev.button === 0 && ev.target.matches?.(".reloj .zona")) { girando = true; ev.target.setPointerCapture(ev.pointerId); girar(ev); } });
 document.addEventListener("pointermove", (ev) => { if (girando && document.getElementById("reloj")) girar(ev); });
 for (const fin of ["pointerup", "pointercancel"]) document.addEventListener(fin, () => { girando = false; });
+// La gráfica de Calendario: se toca un día o se arrastra el dedo de lado; hacia abajo baja la página.
+let midiendo = false;
+function medir(ev) {
+  const x = document.getElementById("barras"), r = x.getBoundingClientRect(), dia = v.diaEnBarras((ev.clientX - r.left) / r.width, Number(x.dataset.cantidad));
+  if (dia === verDias.dia) return;
+  verDias = { ...verDias, dia };
+  pintar(false);
+}
+document.addEventListener("pointerdown", (ev) => { const x = ev.button === 0 && ev.target.closest?.("#barras"); if (x) { midiendo = true; x.setPointerCapture(ev.pointerId); medir(ev); } });
+document.addEventListener("pointermove", (ev) => { if (midiendo && document.getElementById("barras")) medir(ev); });
+for (const fin of ["pointerup", "pointercancel"]) document.addEventListener(fin, () => { midiendo = false; });
 // Las montañas de Futuro: se toca un mes o se arrastra el dedo de lado; hacia abajo baja la página.
 function verMonte(elegido) {
   if (elegido === verFuturo.elegido) return;

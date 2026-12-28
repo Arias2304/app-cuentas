@@ -235,13 +235,6 @@ export function resumenMes(anio, mes, ingresos, gastos, ahorros, compras, p, hoy
   return { ...r, libre: r.ingresos - r.gastos - r.ahorros - r.tarjeta - r.deudas };
 }
 
-/** Cuánto se puede gastar hoy: el dinero libre con el que empezó el día, repartido entre los días que quedan del mes con hoy.
- *  `libre` ya tiene restado lo `gastado` hoy. Si se gasta menos o más, los días que siguen se reajustan. */
-export function gastoDeHoy(libre, gastado, hoy) {
-  const [a, m, dia] = partes(hoy), dias = diasDelMes(a, m) - dia + 1, tope = Math.max(0, libre + gastado) / dias;
-  return { dias, tope, quedan: tope - gastado };
-}
-
 /** El mismo mes sin lo que fue de una sola vez y con los cambios de valor que ya rijan.
  *  `tipos` dice qué categorías son gastos; las demás son ingresos. */
 function repetir(x, cambios, anio, mes, tipos) {
