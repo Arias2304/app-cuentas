@@ -261,3 +261,23 @@ test("los gastos diarios se corrigen desde la lista, por días y el calendario",
   assert.deepEqual(d.meses["2026-12"].extras, [{ id: n, tipo: "gasto", nombre: "Cena", valor: 25000, fecha: "2026-12-04", cat: "salidas" }]);
   assert.equal(b.panel(d, 2026, 12, HOY).resumen.libre, 1975000);
 });
+
+test("Inicio abre en el pago de la quincena de hoy y deja ver el otro y todo el mes", () => {
+  const d = b.empezar({ tema: "dulce", frecuencia: "quincenal", "valor-quincenal-0": "1.000.000", "valor-quincenal-1": "1.000.000", "dia-quincenal-0": "15", "dia-quincenal-1": "30",
+    "mes-quincenal-0": "1", "anio-quincenal-0": "2027", "mes-quincenal-1": "2", "anio-quincenal-1": "2027", "g-casa": "900.000" }, "2027-01-02");
+  const ver = (x = {}, m = 1) => String(v.inicio(d, "2027-01-02", 2027, m, x)), marcado = (t) => /data-n="([^"]+)" aria-pressed="true"/.exec(t)?.[1];
+  assert.match(ver(), /Te quedan libres<\/small><strong class="">\$ 100\.000<\/strong><small>hasta el 14 de enero/);
+  assert.match(ver(), /Un gasto fijo no tiene día/);
+  assert.match(ver({ pago: 1 }), /Tendrás libres[\s\S]*todavía no cuentes con esa plata[\s\S]*Te sobra del pago del 30/);
+  assert.match(ver({ pago: "mes" }), /\$ 1\.100\.000[\s\S]*Lo que sigue/);
+  assert.deepEqual([marcado(ver()), marcado(ver({ pago: 1 })), marcado(ver({ pago: "mes" }))], ["0", "1", "mes"]);
+  b.crearMes(d, 2027, 2);
+  assert.equal(marcado(ver({}, 2)), "mes");
+  for (const parte of PARTES) for (const pago of [0, 1, "mes"]) {
+    const t = ver({ parte, pago }), ids = [...t.matchAll(/ id="([^"]+)"/g)].map((x) => x[1]);
+    assert.doesNotMatch(t, /undefined|NaN|\[object|Primera quincena/);
+    assert.equal(new Set(ids).size, ids.length);
+  }
+  const mensual = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "2.000.000", "dia-mensual-0": "30", "mes-mensual-0": "1", "anio-mensual-0": "2027", tema: "dulce" }, HOY);
+  assert.doesNotMatch(String(v.inicio(mensual, HOY, 2026, 12)), /ver-pago/);
+});

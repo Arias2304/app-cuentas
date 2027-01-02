@@ -617,6 +617,11 @@ html[data-tema^=mascotas] body::before { background: var(--trama); opacity: .06;
 
 /* Los dos botones que cambian lo que se ve en Inicio y en Calendario */
 .cual-cara { display: grid; width: max-content; margin: 0 auto .9rem; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; border-radius: 2rem; background: var(--violeta-claro); }
+.cual-cara.de-pagos { grid-template-columns: repeat(3, auto); padding: .15rem; }
+.linea-mes strong { white-space: nowrap; }
+.cual-cara.de-pagos button { min-height: 2rem; padding: .2rem .7rem; font-size: .78rem; line-height: 1.2; white-space: nowrap; }
+.proximos.del-pago button { padding: .45rem .25rem; font-size: .9rem; }
+.proximos.del-pago small { font-size: .76rem; }
 .cual-cara button { width: auto; margin: 0; padding: .4rem .9rem; border: 0; border-radius: 2rem; background: none; box-shadow: none; color: var(--marfil); font-size: .9rem; }
 .cual-cara button[aria-pressed=true] { background: var(--oro); color: var(--pico-primary-inverse); font-weight: 700; }
 

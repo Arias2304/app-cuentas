@@ -71,7 +71,7 @@ function vista() {
   if (seccion === "ajustes") return ["ajustes", v.ajustes(d, hoy, { instalar: !!avisoInstalar, instalada: instalada(), guia: GUIA, imagen: leerImagen(), parte: x })];
   const recordar = dias(d.ultimaCopia ?? d.creado) >= (d.ultimaCopia ? 30 : 3);
   const [anio, m] = mesVisto(), avisos = esMesActual() ? { recordar, instalar: !instalada() && !recordar && innerWidth < 800 } : {};
-  return ["inicio", v.inicio(d, hoy, anio, m, { cara: verCara, parte: verParte, diaReloj, ...avisos })];
+  return ["inicio", v.inicio(d, hoy, anio, m, { cara: verCara, parte: verParte, diaReloj, pago: verPago, ...avisos })];
 }
 
 let verTarjeta = { paso: 0, elegida: null }; // el control de los meses y la compra que se está viendo en Tarjeta
@@ -83,8 +83,9 @@ let verCara = "plata"; // la cara del círculo de Inicio: "plata" o "dias"
 
 // --- Lo que se está viendo en Calendario y en el reloj ----------------------------
 let verDias = { dia: null, visto: 0, cara: "calendario" }; // el día tocado en Calendario (null = según hoy), a cuántos meses de hoy y si se ve la gráfica
+let verPago = null; // con pago quincenal: 0 o 1, o "mes"; null = el de hoy o, en otro mes, todo el mes
 let diaReloj = null; // el día elegido en el reloj; null = hoy o, en otro mes, ninguno
-const volverAHoy = () => { verDias = { dia: null, visto: 0, cara: "calendario" }; diaReloj = null; };
+const volverAHoy = () => { verDias = { dia: null, visto: 0, cara: "calendario" }; diaReloj = null; verPago = null; };
 
 function ponerTema(tema) {
   const raiz = document.documentElement;
@@ -302,6 +303,7 @@ const CLICS = { // al tocar un botón
       document.getElementById("resumen").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     return false;
   },
+  "ver-pago": (e) => { verPago = e.dataset.n === "mes" ? "mes" : Number(e.dataset.n); verParte = "libre"; },
   "cara-inicio": (e) => { verCara = e.dataset.cara; diaReloj = null; },
   "ir-parte": (e) => { // abre la lista de un pago en el mes al que pertenece
     verCara = "plata";

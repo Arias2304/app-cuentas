@@ -121,7 +121,7 @@ const QUINCENAS = { frecuencia: "quincenal", "valor-quincenal-0": "900.000", "va
 
 test("quincenas: cada una con su valor, su día y su mes", () => {
   const d = b.empezar({ ...RESPUESTAS, ...QUINCENAS }, HOY), p = b.panel(d, 2026, 12, HOY);
-  assert.deepEqual(p.ingresos.map((x) => [x.nombre, x.valor]), [["Primera quincena", 900000], ["Segunda quincena", 1100000]]);
+  assert.deepEqual(p.ingresos.map((x) => [x.nombre, x.valor]), [["Pago del 15", 900000], ["Pago del 30", 1100000]]);
   assert.deepEqual([p.resumen.ingresos, p.fechas], [2000000, ["2026-12-15", "2026-11-30"]]);
   for (const m of [1, 2, 3]) b.crearMes(d, 2027, m);
   b.registrarCambio(d, p.ingresos[0].id, 2027, 1, 1000000);
@@ -606,4 +606,62 @@ test("una cuota sin pagar no se descuenta dos veces al pasar de mes", () => {
   assert.deepEqual([enero().atrasado, enero().libre], [900000, 1550000 + 1550000 - 900000]);
   b.marcarCuota(d, n, 1, true);
   assert.deepEqual([enero().atrasado, enero().libre], [0, 1550000 + 1550000 - 900000]); // pagarla no cambia lo que queda
+});
+
+// --- Inicio por quincena ---
+const QUINCENAL = { tema: "dulce", frecuencia: "quincenal", "valor-quincenal-0": "1.000.000", "valor-quincenal-1": "1.000.000", "dia-quincenal-0": "15", "dia-quincenal-1": "30",
+  "mes-quincenal-0": "1", "anio-quincenal-0": "2027", "mes-quincenal-1": "2", "anio-quincenal-1": "2027", "g-casa": "900.000", "g-servicios": "200.000", ...TARJETA };
+function quincenal() {
+  const d = b.empezar(QUINCENAL, "2027-01-02"), [casa, servicios] = d.categorias.filter((c) => c.tipo === "gasto_fijo");
+  casa.dia = 5; servicios.dia = 20;
+  b.guardarAhorro(d, null, { objetivo: "Viaje", valor: "600.000", inicio: "2027-01-10", meses: "6" });
+  return d;
+}
+const pagosDe = (d, hoy, mes = 1) => b.quincenas(d, b.panel(d, 2027, mes, hoy), hoy);
+
+test("quincenas: cada gasto sale de su pago y lo que sobra pasa al siguiente", () => {
+  const d = quincenal(), HOY3 = "2027-01-02", ver = (hoy) => pagosDe(d, hoy).map((x) => [x.quincena.dia, x.quincena.llego, x.quincena.actual, x.resumen.gastos, x.resumen.ahorros, x.resumen.libre]);
+  assert.deepEqual(ver(HOY3), [[30, true, true, 900000, 100000, 0], [15, false, false, 200000, 0, 800000]]);
+  assert.deepEqual(ver("2027-01-15").map((x) => x.slice(1, 3)), [[true, false], [true, true]]);
+  assert.deepEqual(pagosDe(d, HOY3).map((x) => [x.quincena.desde, x.quincena.hasta]), [["2027-01-01", "2027-01-14"], ["2027-01-15", "2027-01-31"]]);
+  b.anotar(d, null, { tipo: "gasto", valor: "50.000", cat: "comida", fecha: "2027-01-03" }); // no alcanza: lo cubre el siguiente
+  let [uno, dos] = pagosDe(d, HOY3);
+  assert.deepEqual([uno.resumen.libre, dos.quincena.viene, dos.resumen.libre], [-50000, -50000, 750000]);
+  d.categorias.find((c) => c.valor === 900000).dia = 18;
+  [uno, dos] = pagosDe(d, HOY3);
+  assert.deepEqual([uno.resumen.libre, dos.resumen.ingresos, dos.resumen.libre], [850000, 1850000, 750000]);
+  d.categorias.find((c) => c.valor === 200000).dia = null; // sin día sale del primero
+  [uno] = pagosDe(d, HOY3);
+  assert.deepEqual([uno.resumen.libre, uno.quincena.sinDia], [650000, 1]);
+});
+
+test("quincenas: entre los dos pagos suman el mes", () => {
+  const d = quincenal(), compra = b.guardarCompra(d, null, { ...SILLA, fecha: "2026-11-01", cuotas: "4" });
+  const prestamo = b.guardarDeuda(d, null, { nombre: "Préstamo", valor: "300.000", meses: "1", inicio: "2026-12-20", tasa: "" });
+  b.pagarDeuda(d, prestamo, { valor: "40.000", fecha: "2027-01-04" });
+  b.aportar(d, d.ahorros[0].id, { valor: "30.000", fecha: "2027-01-03" });
+  b.aportar(d, d.ahorros[0].id, { valor: "20.000", fecha: "2027-01-16" });
+  b.anotar(d, null, { tipo: "gasto", valor: "70.000", cat: "salidas", fecha: "2027-01-31" });
+  b.anotar(d, null, { tipo: "ingreso", valor: "90.000", cat: "venta", fecha: "2027-01-08" });
+  b.guardarFijo(d, null, { ...FIJO, nombre: "Internet", valor: "80.000", medio: "tarjeta", dia: "8", diaMes: "", desde: "2027-01" });
+  b.crearMes(d, 2027, 2);
+  for (const pagada of [false, true]) {
+    if (pagada) b.marcarCuota(d, compra, 1, true);
+    for (const [hoy, mes] of [["2027-01-02", 1], ["2027-01-20", 1], ["2027-01-31", 1], ["2027-01-20", 2], ["2027-02-03", 1], ["2027-02-03", 2]]) {
+      const p = b.panel(d, 2027, mes, hoy), q = b.quincenas(d, p, hoy), nota = `${hoy} ${mes} ${pagada}`;
+      for (const k of ["gastos", "ahorros", "tarjeta", "atrasado", "deudas"]) assert.ok(Math.abs(q[0].resumen[k] + q[1].resumen[k] - p.resumen[k]) < 0.01, `${nota} ${k}`);
+      assert.ok(Math.abs(q[0].resumen.ingresos + q[1].resumen.ingresos - Math.max(0, q[1].quincena.viene) - p.resumen.ingresos) < 0.01, `${nota} ingresos`);
+      assert.ok(Math.abs(q[1].resumen.libre - p.resumen.libre) < 0.01, `${nota} libre`);
+      assert.equal(q.filter((x) => x.quincena.actual).length, Number(Number(hoy.slice(5, 7)) === mes), nota);
+    }
+  }
+});
+
+test("quincenas: con pago mensual o si los dos llegan antes del mes no hay", () => {
+  const d = listo();
+  assert.equal(b.quincenas(d, b.panel(d, 2026, 12, HOY), HOY), null);
+  const q = quincenal();
+  assert.equal(b.quincenas(q, b.panel(q, 2027, 5, HOY), HOY), null); // mes sin crear
+  q.meses["2027-01"].fechas = ["2026-12-15", "2026-12-30"];
+  assert.equal(pagosDe(q, "2027-01-02"), null);
 });
