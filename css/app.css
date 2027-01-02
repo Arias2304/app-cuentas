@@ -904,7 +904,7 @@ html[data-imagen] main .caminante[src] { content: var(--mi-imagen); object-posit
 .compra-vista small { display: block; color: var(--lavanda); }
 @media (prefers-reduced-motion: reduce) { .plastico .usado, .aro circle { transition: none; } }
 
-/* Planes: un frasco por ahorro (se llena) o deuda (se vacía) */
+/* Planes: un frasco por ahorro o deuda; se llena con lo ahorrado o pagado */
 .estante { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); row-gap: .9rem; margin: 0 0 1.1rem; }
 .frasco { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .4rem; margin: 0; padding: .5rem .25rem .4rem; border: 0; border-radius: 1.1rem; background: none; box-shadow: none; color: var(--marfil); line-height: 1.2; }
 .frasco:hover { background: var(--violeta); }

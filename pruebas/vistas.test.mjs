@@ -281,3 +281,13 @@ test("Inicio abre en el pago de la quincena de hoy y deja ver el otro y todo el 
   const mensual = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "2.000.000", "dia-mensual-0": "30", "mes-mensual-0": "1", "anio-mensual-0": "2027", tema: "dulce" }, HOY);
   assert.doesNotMatch(String(v.inicio(mensual, HOY, 2026, 12)), /ver-pago/);
 });
+
+test("el frasco de una deuda empieza vacío y se llena con lo pagado", () => {
+  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "1.000.000", "dia-mensual-0": "30", "mes-mensual-0": "12", "anio-mensual-0": "2026", tema: "neon" }, HOY);
+  const x = b.guardarDeuda(d, null, { nombre: "Préstamo", valor: "300.000", meses: "3", inicio: "2026-12-18", tasa: "" });
+  const nivel = () => Number(/scaleY\(([\d.]+)\)/.exec(String(v.planes(d, HOY)))?.[1]);
+  assert.equal(nivel(), 0);
+  b.pagarDeuda(d, x, { valor: "75.000", fecha: HOY });
+  assert.equal(nivel(), 0.25);
+  assert.ok(String(v.planes(d, HOY)).includes("llevas pagado el 25"));
+});

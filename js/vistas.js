@@ -557,14 +557,14 @@ function planDe(x, deuda, hoy) {
   const [an, me] = dom.partes(hoy), ruta = `#/${deuda ? "deudas" : "ahorros"}/${x.id}`, base = { id: x.id, deuda, ruta, clave: `${deuda ? "d" : "a"}${x.id}`, tasa: 0 };
   if (deuda) {
     const falta = dom.faltaDeuda(x, hoy), saldo = dom.saldoDeuda(x, hoy);
-    return { ...base, nombre: x.nombre, tasa: x.tasa, falta, saldo, puesto: dom.pagadoDeuda(x), total: dom.pagadoDeuda(x) + falta, lleno: 1 - avanceDeuda(x, hoy), listo: dom.saldada(x, hoy),
+    return { ...base, nombre: x.nombre, tasa: x.tasa, falta, saldo, puesto: dom.pagadoDeuda(x), total: dom.pagadoDeuda(x) + falta, lleno: avanceDeuda(x, hoy), listo: dom.saldada(x, hoy),
       vencido: plazoDeudaVencido(x, hoy), prox: dom.proximoPago(x, hoy), esteMes: dom.deudaEnMes(x, an, me, hoy)?.pagado ?? 0, normal: x.valor / x.meses };
   }
   const falta = dom.faltaAhorrar(x), idea = dom.esIdea(x);
   return { ...base, nombre: x.objetivo, idea, falta, saldo: falta, puesto: dom.ahorrado(x), total: x.valor, lleno: dom.avance(x), listo: dom.avance(x) >= 1,
     vencido: plazoVencido(x, hoy), prox: idea ? null : dom.proximoAporte(x, hoy), esteMes: dom.planDelMes(x, an, me, hoy)?.aportado ?? 0, normal: x.valor / x.meses };
 }
-/** Un ahorro se llena; una deuda se vacía. */
+/** Se llena con lo que se lleva ahorrado o pagado: vacío al empezar, lleno al cumplir. */
 function frasco(x) {
   return h`<svg viewBox="0 0 74 90" aria-hidden="true"><clipPath id="fr-${x.clave}"><rect x="9" y="19" width="56" height="66" rx="15"/></clipPath>
     <rect class="tapa" x="17" y="7" width="40" height="9" rx="4"/><rect class="vidrio" x="9" y="19" width="56" height="66" rx="15"/>
@@ -605,7 +605,7 @@ export function planes(d, hoy, { elegido = null, paso = null, deudas = false } =
 ${(ahorros.length > 0 || debes.length > 0) && h`<section class="franja">${ahorros.length > 0 && h`<div><small>Llevas ahorrado</small><strong>${pesos(ahorros.reduce((s, y) => s + y.puesto, 0))}</strong></div>`}
   ${debes.length > 0 && h`<div><small>Te falta pagar</small><strong>${pesos(debes.reduce((s, y) => s + y.falta, 0))}</strong></div>`}
   <div><small>En ${MESES[me - 1]} toca</small><strong>${pesos(toca)}</strong>${puesto > 0 && h`<small>ya pusiste ${pesos(puesto)}</small>`}</div></section>`}
-${visto ? h`<div class="columnas de-planes"><section class="estante" aria-label="Tus planes">${estante.map((y) => h`<button type="button" class="frasco${si(y.deuda, " deuda")}${si(y.idea, " idea")}" data-clic="ver-plan" data-plan="${y.clave}" aria-pressed="${String(y === visto)}" aria-label="${y.nombre}, ${clase(y).toLowerCase()}${si(!y.idea, `: ${y.deuda ? "te falta pagar el" : "llevas el"} ${porcentaje(y.lleno)}`)}">${frasco(y)}<span><strong>${y.nombre}</strong><small class="${si(y.vencido, "tarde")}">${y.vencido ? "Se pasó" : clase(y)}</small></span></button>`)}</section>
+${visto ? h`<div class="columnas de-planes"><section class="estante" aria-label="Tus planes">${estante.map((y) => h`<button type="button" class="frasco${si(y.deuda, " deuda")}${si(y.idea, " idea")}" data-clic="ver-plan" data-plan="${y.clave}" aria-pressed="${String(y === visto)}" aria-label="${y.nombre}, ${clase(y).toLowerCase()}${si(!y.idea, `: ${y.deuda ? "llevas pagado el" : "llevas el"} ${porcentaje(y.lleno)}`)}">${frasco(y)}<span><strong>${y.nombre}</strong><small class="${si(y.vencido, "tarde")}">${y.vencido ? "Se pasó" : clase(y)}</small></span></button>`)}</section>
 <article class="con-control plan-visto"><header><h2>${visto.nombre}</h2><a href="${visto.ruta}">Ver y editar ›</a></header>
   <p class="falta"><small>${visto.idea ? "Cuesta" : visto.deuda ? "Te falta pagar" : "Te falta ahorrar"}</small><strong>${pesos(visto.falta)}</strong></p>
   <p><small>${`${!visto.idea || visto.puesto ? `${visto.deuda ? "Has pagado" : "Llevas"} ${pesos(visto.puesto)} de ${pesos(visto.total)}${si(visto.tasa, ", con los intereses que faltan")}. ` : ""}${queToca(visto)}`.replaceAll("$ ", "$\u00a0")}</small></p>
