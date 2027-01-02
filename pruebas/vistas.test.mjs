@@ -214,3 +214,50 @@ test("la gráfica: arriba lo que entra, abajo lo que sale, y avisa lo que no tie
   assert.ok(ver(3).includes("no se mueve plata") && !String(v.calendario(d, HOY)).includes("cara-grafica"));
   assert.ok(!/undefined|NaN|Infinity|>(true|false)</.test(html + ver(null, 2)));
 });
+
+test("lo atrasado y lo pagado a medias se ven en el mes, la compra y Futuro", () => {
+  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "2.000.000", "dia-mensual-0": "30", "mes-mensual-0": "1", "anio-mensual-0": "2027", tema: "dulce",
+    conTarjeta: "on", tasa: "2", cuotaManejo: "0", cupo: "3.000.000", diaCorte: "15", diaPago: "30" }, HOY);
+  const n = b.guardarCompra(d, null, { nombre: "Silla", valor: "600.000", cuotas: "2", fecha: "2026-12-01", sinInteres: "on" }), hoy = "2027-03-10"; // dos atrasadas
+  const mes = () => String(v.inicio(d, hoy, 2027, 3, { parte: "tarjeta" }));
+  assert.match(mes(), /Atrasado[\s\S]*era del 30\/12\/2026[\s\S]*Total atrasado/);
+  const ids = [...mes().matchAll(/ id="([^"]+)"/g)].map((x) => x[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.match(String(v.proyeccion(d, hoy)), /Solo falta lo atrasado/);
+  b.pagarVencidas(d, hoy);
+  b.valorPagado(d, n, 1, "100.000");
+  const compra = String(v.detalleCompra(d, hoy, b.compra(d, n)));
+  assert.match(compra, /faltan \$ 200\.000[\s\S]*perdonar-falta/);
+  assert.match(compra, /1 de 2 cuotas pagadas/);
+  assert.match(String(v.formCompra(d, hoy, b.compra(d, n))), /name="tasa" value="2"/);
+  assert.doesNotMatch(String(v.formCompra(d, hoy)), /name="tasa"/);
+});
+
+test("lo que quedó del mes anterior se ve en los dos meses y se puede corregir", () => {
+  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "2.000.000", "dia-mensual-0": "30", "mes-mensual-0": "1", "anio-mensual-0": "2027", tema: "dulce" }, HOY), hoy = "2027-01-02";
+  assert.match(String(v.inicio(d, hoy, 2027, 1)), /Al crearlo se suman \$ 2\.000\.000 que te quedaron de diciembre/);
+  b.crearMes(d, 2027, 1);
+  const ver = (a, m, parte) => String(v.inicio(d, hoy, a, m, { parte }));
+  assert.match(ver(2027, 1, "ingresos"), /Te quedó de diciembre[\s\S]*value="2\.000\.000" data-cambio="sobrante"/);
+  assert.match(ver(2027, 1, "libre"), /de \$ 4\.000\.000 con lo de diciembre/);
+  assert.match(ver(2026, 12, "libre"), /Pasó a enero 2027/);
+  assert.match(ver(2026, 12, "libre"), /de \$ 2\.000\.000 que entraron/);
+  b.crearMes(d, 2027, 2);
+  assert.match(ver(2027, 2, "ingresos"), /Lo que te quede libre en enero se sumará aquí/);
+  b.corregirSobrante(d, 2027, 1, "0", hoy);
+  assert.match(ver(2027, 1, "ingresos"), /usar ese valor/);
+  assert.match(ver(2027, 1, "libre"), /que entraron/);
+});
+
+test("los gastos diarios se corrigen desde la lista, por días y el calendario", () => {
+  const d = b.empezar({ frecuencia: "mensual", "valor-mensual-0": "2.000.000", "dia-mensual-0": "30", "mes-mensual-0": "1", "anio-mensual-0": "2027", tema: "dulce",
+    conTarjeta: "on", tasa: "2", cuotaManejo: "0", cupo: "3.000.000", diaCorte: "15", diaPago: "30" }, HOY);
+  b.anotar(d, null, { tipo: "gasto", valor: "20.000", cat: "comida", nota: "Almuerzo", fecha: HOY });
+  const n = d.meses["2026-12"].extras[0].id, c = b.anotarConTarjeta(d, null, { valor: "50.000", cat: "salidas", nota: "Cine", fecha: "2026-12-05" });
+  const pantallas = [v.inicio(d, HOY, 2026, 12, { parte: "dia" }), v.calendario(d, HOY)].map(String);
+  for (const p of pantallas) { assert.ok(p.includes(`data-clic="editar-anotado" data-id="${n}"`)); assert.ok(p.includes(`href="#/tarjeta/${c}/editar"`)); }
+  assert.ok(String(v.inicio(d, HOY, 2026, 12, { cara: "dias" })).includes(`data-clic="editar-anotado" data-id="${n}"`)); // aunque sea el único del día
+  b.anotar(d, n, { tipo: "gasto", valor: "25.000", cat: "salidas", nota: "Cena", fecha: "2026-12-04" });
+  assert.deepEqual(d.meses["2026-12"].extras, [{ id: n, tipo: "gasto", nombre: "Cena", valor: 25000, fecha: "2026-12-04", cat: "salidas" }]);
+  assert.equal(b.panel(d, 2026, 12, HOY).resumen.libre, 1975000);
+});

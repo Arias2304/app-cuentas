@@ -194,6 +194,7 @@ function anotado(n) {
 
 const CAMBIOS = { // al modificar un campo
   movimiento: (e) => enMes(bd.guardarMovimiento, e.dataset.id, e.value),
+  sobrante: (e) => enMes(bd.corregirSobrante, e.value, hoy),
   extra: (e) => enMes(bd.cambiarExtra, e.dataset.id, e.value),
   "fecha-salario": (e) => enMes(bd.guardarFechaSalario, Number(e.dataset.n), e.value),
   cuota: (e) => cambiar((c) => bd.marcarCuota(c, e.dataset.id, Number(e.dataset.n), e.checked)),
@@ -321,6 +322,8 @@ const CLICS = { // al tocar un botón
   "eliminar-categoria": (e) => cambiar((c) => bd.eliminarCategoria(c, e.dataset.id, ...mesVisto())),
   "eliminar-extra": (e) => enMes(bd.eliminarExtra, e.dataset.id),
   "eliminar-cambio": (e) => cambiar((c) => bd.eliminarCambio(c, e.dataset.id)),
+  "sobrante-calculado": (e) => enMes(bd.corregirSobrante, e.dataset.valor, hoy),
+  "perdonar-falta": (e) => cambiar((c) => bd.perdonarFalta(c, e.dataset.id, Number(e.dataset.n))),
   vencidas: () => cambiar((c) => bd.pagarVencidas(c, hoy)),
   anotar: (e) => { abrirHoja(e.dataset.fecha || v.fechaParaAnotar(hoy, ...mesVisto()), null, e.dataset.cat); return false; },
   "editar-anotado": (e) => { const [x, f] = anotado(e.dataset.id); if (x) abrirHoja(f, x); return false; },

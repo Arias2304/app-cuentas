@@ -22,7 +22,8 @@ const suma = (lista, f = (x) => x) => lista.reduce((s, x) => s + f(x), 0);
 
 // --- Tarjeta -----------------------------------------------------------------
 export const sugerirSinInteres = (nombre, cuotas) => cuotas < 2 || /mercado ?libre/i.test(nombre);
-export const tasaCompra = (c, p) => (c.sinInteres || c.cuotas < 2 ? 0 : p.tasa);
+/** La tasa con la que se hizo la compra; cambiar la de Ajustes no la mueve. */
+export const tasaCompra = (c, p) => (c.sinInteres || c.cuotas < 2 ? 0 : c.tasa ?? p.tasa);
 export function cuotaMensual(c, p) {
   const t = tasaCompra(c, p);
   return t === 0 ? c.valor / c.cuotas : (c.valor * t) / (1 - (1 + t) ** -c.cuotas);
@@ -45,12 +46,27 @@ export function numeroCuotaEn(c, anio, mes, p) {
   const n = (anio - a) * 12 + mes - m + 1;
   return n >= 1 && n <= c.cuotas ? n : null;
 }
-export const pendientes = (c) => Math.max(0, c.cuotas - c.pagos.length);
-export const deuda = (c, p) => pendientes(c) * cuotaMensual(c, p);
+// Una cuota pagada a medias guarda en `falta` lo que se quedó debiendo: no está pagada hasta que llega a 0.
+const pagoN = (c, n) => c.pagos.find((x) => x.n === n);
+/** Cuotas pagadas por completo. */
+export const completas = (c) => c.pagos.filter((x) => !x.falta).length;
+export const pendientes = (c) => Math.max(0, c.cuotas - completas(c));
+const sinPagar = (c) => {
+  const pagadas = new Set(c.pagos.map((x) => x.n));
+  return Array.from({ length: c.cuotas }, (_, i) => i + 1).filter((n) => !pagadas.has(n));
+};
+/** Cuotas sin pagar o pagadas a medias. */
+const debidas = (c) => Array.from({ length: c.cuotas }, (_, i) => i + 1).filter((n) => { const x = pagoN(c, n); return !x || x.falta > 0; });
+/** Lo que se debe de una cuota, en pesos y como parte de la cuota (1 = toda). */
+export const loQueFalta = (c, n, p) => { const x = pagoN(c, n); return x ? x.falta ?? 0 : cuotaMensual(c, p); };
+const parteQueFalta = (c, n) => { const x = pagoN(c, n); return !x ? 1 : x.falta ? x.falta / (x.valor + x.falta) : 0; };
+const cuotasQueFaltan = (c) => suma(debidas(c), (n) => parteQueFalta(c, n));
+const faltaDePagos = (c) => suma(c.pagos, (x) => x.falta ?? 0);
+export const deuda = (c, p) => sinPagar(c).length * cuotaMensual(c, p) + faltaDePagos(c);
 export const deudaTotal = (compras, p) => suma(compras, (c) => deuda(c, p));
 export function saldoCapital(c, p) {
-  const t = tasaCompra(c, p), n = pendientes(c);
-  return t === 0 ? (c.valor * n) / c.cuotas : (cuotaMensual(c, p) * (1 - (1 + t) ** -n)) / t;
+  const t = tasaCompra(c, p), n = sinPagar(c).length;
+  return faltaDePagos(c) + (t === 0 ? (c.valor * n) / c.cuotas : (cuotaMensual(c, p) * (1 - (1 + t) ** -n)) / t);
 }
 export const estado = (c) => (pendientes(c) === 0 ? "PAGADO" : c.pagos.length ? "EN PROCESO" : "PENDIENTE");
 
@@ -59,22 +75,18 @@ function datosCupo(total, utilizado) {
   return { total, utilizado, disponible: total - utilizado, porcentaje,
     alerta: porcentaje > 0.9 ? "alta" : porcentaje > 0.7 ? "media" : "" };
 }
-const sinPagar = (c) => {
-  const pagadas = new Set(c.pagos.map((x) => x.n));
-  return Array.from({ length: c.cuotas }, (_, i) => i + 1).filter((n) => !pagadas.has(n));
-};
 /** El cupo de hoy o, si el mes no ha empezado, el que habrá al empezar si se pagan las cuotas anteriores. */
 export function cupoEnMes(compras, p, anio, mes, hoy) {
   const inicio = iso(anio, mes, 1);
-  const utilizado = suma(compras, (c) => (c.valor * pendientes(c)) / c.cuotas);
+  const utilizado = suma(compras, (c) => (c.valor * cuotasQueFaltan(c)) / c.cuotas);
   const liberado = suma(compras, (c) =>
-    (c.valor / c.cuotas) * sinPagar(c).filter((n) => hoy < fechaCuota(c, n, p) && fechaCuota(c, n, p) < inicio).length);
+    (c.valor / c.cuotas) * suma(debidas(c).filter((n) => hoy < fechaCuota(c, n, p) && fechaCuota(c, n, p) < inicio), (n) => parteQueFalta(c, n)));
   return datosCupo(p.cupo, utilizado - liberado);
 }
 export const cupo = (compras, p, hoy) => cupoEnMes(compras, p, ...partes(hoy).slice(0, 2), hoy);
 
 export const pagoDeCuota = (c, n, p) => ({ n, fecha: fechaCuota(c, n, p), valor: redondear(cuotaMensual(c, p)) });
-/** Cuotas sin pagar cuya fecha ya llegó; con `despuesDe`, solo las posteriores a ese día. */
+/** Cuotas sin ningún pago cuya fecha ya llegó; con `despuesDe`, solo las posteriores a ese día. */
 export const pagosVencidos = (c, p, hoy, despuesDe = "") =>
   sinPagar(c).map((n) => pagoDeCuota(c, n, p)).filter((x) => despuesDe < x.fecha && x.fecha <= hoy);
 
@@ -85,6 +97,9 @@ export function resumenTarjeta(anio, mes, compras, p) {
   const manejo = total > 0 ? p.cuotaManejo : 0;
   return { cuotas: total, manejo, pagado, aPagar: total + manejo, pendiente: total + manejo - pagado };
 }
+/** Lo que se quedó debiendo de los pagos de antes de ese mes: cuotas sin pagar o pagadas a medias. */
+export const atrasadas = (compras, p, anio, mes) => compras.flatMap((c) => debidas(c).filter((n) => fechaCuota(c, n, p) < iso(anio, mes, 1)).map((n) => ({ c, n, valor: loQueFalta(c, n, p) })));
+export const atrasadoTarjeta = (compras, p, anio, mes) => suma(atrasadas(compras, p, anio, mes), (x) => x.valor);
 export function proximoCobro(compras, p, hoy) {
   let [a, m] = partes(hoy);
   if (conDia(a, m, p.diaPago) <= hoy) [a, m] = sumarMeses(a, m, 1);
@@ -93,9 +108,9 @@ export function proximoCobro(compras, p, hoy) {
 /** Lo que falta pagar, mes a mes, desde el próximo pago: cada uno con sus cuotas y la cuota de manejo. */
 export function pagosPorMes(compras, p, hoy) {
   const desde = proximoCobro(compras, p, hoy).fecha, meses = {};
-  for (const c of compras) for (const n of sinPagar(c)) {
+  for (const c of compras) for (const n of debidas(c)) {
     const fecha = fechaCuota(c, n, p);
-    if (fecha >= desde) (meses[fecha] ??= []).push({ id: c.id, nombre: c.nombre, n, de: c.cuotas, valor: cuotaMensual(c, p) });
+    if (fecha >= desde) (meses[fecha] ??= []).push({ id: c.id, nombre: c.nombre, n, de: c.cuotas, valor: loQueFalta(c, n, p), parte: parteQueFalta(c, n) });
   }
   return Object.keys(meses).sort().map((fecha) => {
     const [anio, mes] = partes(fecha), cuotas = meses[fecha].sort((x, y) => y.valor - x.valor);
@@ -105,15 +120,15 @@ export function pagosPorMes(compras, p, hoy) {
 /** Cómo se vacía la tarjeta si no se compra nada más: hoy y después de cada pago, con el cupo y las cuotas pagadas de cada compra.
  *  Las cuotas vencidas sin marcar siguen ocupando cupo. */
 export function pasosTarjeta(compras, p, hoy) {
-  const pagadas = Object.fromEntries(compras.map((c) => [c.id, c.pagos.length]));
-  const paso = (mes, terminan = []) => ({ mes, terminan, pagadas: { ...pagadas }, cupo: datosCupo(p.cupo, suma(compras, (c) => (c.valor * Math.max(0, c.cuotas - pagadas[c.id])) / c.cuotas)) });
+  const pagadas = Object.fromEntries(compras.map((c) => [c.id, completas(c)])), faltan = Object.fromEntries(compras.map((c) => [c.id, cuotasQueFaltan(c)]));
+  const paso = (mes, terminan = []) => ({ mes, terminan, pagadas: { ...pagadas }, cupo: datosCupo(p.cupo, suma(compras, (c) => (c.valor * faltan[c.id]) / c.cuotas)) });
   return [paso(null), ...pagosPorMes(compras, p, hoy).map((mes) => {
-    for (const x of mes.cuotas) pagadas[x.id]++;
+    for (const x of mes.cuotas) { pagadas[x.id]++; faltan[x.id] = Math.max(0, faltan[x.id] - x.parte); }
     return paso(mes, mes.cuotas.filter((x) => pagadas[x.id] >= x.de).map((x) => x.nombre));
   })];
 }
 export const finDeTarjeta = (compras, p) =>
-  compras.flatMap((c) => sinPagar(c).map((n) => fechaCuota(c, n, p))).sort().at(-1) ?? null;
+  compras.flatMap((c) => debidas(c).map((n) => fechaCuota(c, n, p))).sort().at(-1) ?? null;
 
 // --- Salario y cambios de valor -----------------------------------------------------------------
 // `p.pagos` tiene un pago si el salario es mensual y dos si es quincenal. Cada uno es { dia, adelanto }:
@@ -202,7 +217,13 @@ export function faltaDeuda(x, hoy) {
   const faltan = planDeuda(x, hoy).filter((y) => !y.cerrado && !y.pagado);
   return saldada(x, hoy) ? 0 : faltan.length ? suma(faltan, (y) => y.planeado) : saldoDeuda(x, hoy);
 }
-export const deudaEnMes = (x, anio, mes, hoy) => planDeuda(x, hoy).find((y) => y.anio === anio && y.mes === mes) ?? null;
+/** Lo de ese mes. Con el plazo terminado (`vencida`), todo lo que se debe toca en el mes de hoy; los demás solo tienen lo que se pagó. */
+export function deudaEnMes(x, anio, mes, hoy) {
+  const k = clave(anio, mes);
+  if (k <= clave(...finDeuda(x))) return planDeuda(x, hoy).find((y) => y.anio === anio && y.mes === mes) ?? null;
+  const pagado = suma(x.pagos.filter((y) => y.fecha.startsWith(k)), (y) => y.valor), debe = k === hoy.slice(0, 7) && !saldada(x, hoy) ? saldoDeuda(x, hoy) : 0;
+  return pagado + debe > 0 ? { anio, mes, planeado: pagado + debe, pagado, cerrado: k < hoy.slice(0, 7), valor: pagado + debe, vencida: true } : null;
+}
 export const proximoPago = (x, hoy) => (saldada(x, hoy) ? null : planDeuda(x, hoy).find((y) => !y.cerrado && !y.pagado && y.planeado > 0) ?? null);
 export const deudasDelMes = (deudas, anio, mes, hoy) => suma(deudas, (x) => deudaEnMes(x, anio, mes, hoy)?.valor ?? 0);
 
@@ -229,9 +250,11 @@ export function valoresAlMes(planeado, tope) {
 }
 
 // --- Mes y proyección --------------------------------------------------------
+/** La tarjeta del mes de hoy lleva también lo atrasado de los pagos anteriores (`atrasado`). */
 export function resumenMes(anio, mes, ingresos, gastos, ahorros, compras, p, hoy, deudas = []) {
-  const t = resumenTarjeta(...mesDeCobro(anio, mes, p), compras, p);
-  const r = { ingresos, gastos, ahorros: ahorrosDelMes(ahorros, anio, mes, hoy), tarjeta: t.aPagar, deudas: deudasDelMes(deudas, anio, mes, hoy) };
+  const cobro = mesDeCobro(anio, mes, p), t = resumenTarjeta(...cobro, compras, p);
+  const atrasado = clave(anio, mes) === hoy.slice(0, 7) ? atrasadoTarjeta(compras, p, ...cobro) : 0;
+  const r = { ingresos, gastos, ahorros: ahorrosDelMes(ahorros, anio, mes, hoy), tarjeta: t.aPagar + atrasado, atrasado, deudas: deudasDelMes(deudas, anio, mes, hoy) };
   return { ...r, libre: r.ingresos - r.gastos - r.ahorros - r.tarjeta - r.deudas };
 }
 

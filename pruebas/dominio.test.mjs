@@ -7,6 +7,7 @@ import { leerFecha, leerPesos, pesos, puntuar, redondear as r } from "../js/form
 const casos = JSON.parse(readFileSync(new URL("casos.json", import.meta.url)));
 const DEFECTO = { ingresos: 900000, gastos: 300000, ingresosExtra: 0, gastosExtra: 0, detalle: { 1: 900000 } };
 
+// La app de Python no suma lo atrasado al mes de hoy: se compara sin eso.
 // La app de Python no contempla el pago antes que el corte: esos casos se prueban aparte
 test("da lo mismo que la app de Python en casos al azar", () => {
   casos.filter((x) => x.p.diaPago > x.p.diaCorte).forEach(({ hoy, p, compras, ahorros, conocidos, cambios, anio, mes, esperado }, i) => {
@@ -19,7 +20,7 @@ test("da lo mismo que la app de Python en casos al azar", () => {
       ahorros: ahorros.map((a) => [d.finAhorro(a), d.ahorrado(a), d.faltaAhorrar(a),
         d.planAhorro(a, hoy).map((x) => [x.anio, x.mes, r(x.planeado), x.aportado, x.cerrado])]),
       proyeccion: d.proyectar(...d.partes(hoy).slice(0, 2), 12, conocidos, DEFECTO, ahorros, compras, p, hoy, cambios)
-        .map((x) => [x.anio, x.mes, r(x.ingresos), r(x.gastos), r(x.ahorros), r(x.tarjeta), r(x.libre), x.estimado, x.sinGastos]),
+        .map((x) => [x.anio, x.mes, r(x.ingresos), r(x.gastos), r(x.ahorros), r(x.tarjeta - x.atrasado), r(x.libre + x.atrasado), x.estimado, x.sinGastos]),
     };
     assert.deepEqual(obtenido, esperado, `caso ${i}`);
   });

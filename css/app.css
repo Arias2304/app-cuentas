@@ -196,7 +196,8 @@ td.dinero input.pesos { display: inline-block; }
 .salario { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; font-size: .9rem; }
 .salario input[type=date] { width: auto; height: auto; padding-block: .25rem; margin: 0; }
 tr.hecho .nombre { text-decoration: line-through; color: var(--lavanda); }
-.vencida small { color: var(--magenta-texto); }
+.vencida small, td small.tarde { color: var(--magenta-texto); }
+td small .como-enlace { font-size: inherit; }
 .ancha { overflow-x: auto; }
 .ancha td, .ancha th { padding-inline: .5rem; }
 .agregar { margin: .75rem 0 0; font-size: .9rem; }
@@ -576,6 +577,9 @@ h3.dia { margin: .9rem 0 .3rem; font-size: .85rem; color: var(--lavanda); text-t
 .anotado:hover, .anotado:focus-visible { background: var(--violeta-claro); }
 .anotado small { display: block; color: var(--lavanda); font-size: .78rem; }
 .anotado strong { white-space: nowrap; }
+a.anotado { text-decoration: none; }
+.lapiz { width: .9em; height: .9em; margin-left: .35rem; vertical-align: -.1em; fill: none; stroke: var(--lavanda); stroke-width: 2; stroke-linejoin: round; }
+.por-dia button.como-enlace, .por-dia a, #sin-fecha button.como-enlace { padding: 0; color: inherit; text-align: left; text-decoration: none; }
 .anotados .quitar { flex: none; }
 @media (max-width: 700px) {
   #hoja { align-items: flex-end; padding-bottom: var(--teclado, 0px); }

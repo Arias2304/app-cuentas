@@ -399,7 +399,9 @@ test("calendario: las compras informan y lo que sale es el pago de la tarjeta", 
   b.pagarAutomatico(d, "2026-12-30");
   assert.equal(b.calendario(d, "2026-12-30").dias.find((x) => x.nombre === "Pago de la tarjeta").hecho, true);
   b.marcarCuota(d, n, 1, false);
-  assert.equal(b.calendario(d, "2026-12-31").dias.find((x) => x.nombre === "Pago de la tarjeta").hecho, false);
+  // solo una parte sin marcar: lo pagado y lo que falta van separados
+  assert.deepEqual(b.calendario(d, "2026-12-31").dias.filter((x) => x.fecha === "2026-12-30" && x.clase === "tarjeta").map((x) => [x.nombre, x.valor, x.hecho]),
+    [["Pago de la tarjeta", 100000, true], ["Lo que falta de la tarjeta", 300000, false]]);
 });
 
 test("calendario: un ingreso sin día llega con el último pago, y el salario atrasado sale cuando llegó", () => {
@@ -479,4 +481,129 @@ test("el camino marca lo que pasa en los próximos meses", () => {
   b.registrarCambio(d, salario, 2027, 6, 2500000);
   assert.deepEqual(b.proyeccion(d, HOY).hitos.map((x) => [x.i, x.tipo, x.nombre]), [[1, "deuda", "Prima"], [3, "tarjeta", undefined], [4, "ahorro", "Viaje"], [6, "cambio", "Salario"]]);
   assert.deepEqual(b.proyeccion(listo(), HOY).hitos, []);
+});
+
+// --- Tasa por compra, atrasos y pagos a medias ---
+const SILLA = { nombre: "Silla", valor: "900.000", cuotas: "3", fecha: "2026-12-01", sinInteres: false };
+const TARJETA = { conTarjeta: "on", tasa: "2,12", cuotaManejo: "0", cupo: "3.000.000", diaCorte: "15", diaPago: "30" };
+const cerca = (a, x) => assert.ok(Math.abs(a - x) < 1.01, `${a} no es ${x}`);
+
+test("cambiar la tasa de Ajustes no mueve las compras hechas", () => {
+  const d = listo(), n = b.guardarCompra(d, null, SILLA), c = b.compra(d, n), antes = dom.cuotaMensual(c, d.conf);
+  b.guardarTarjeta(d, { ...TARJETA, tasa: "3" });
+  const nueva = b.compra(d, b.guardarCompra(d, null, SILLA));
+  assert.deepEqual([c.tasa, dom.cuotaMensual(c, d.conf), nueva.tasa], [0.0212, antes, 0.03]);
+  b.guardarCompra(d, n, { ...SILLA, nombre: "Silla azul" });
+  assert.equal(c.tasa, 0.0212); // editar otra cosa no la cambia
+  b.guardarCompra(d, n, { ...SILLA, tasa: "2,5" });
+  assert.equal(c.tasa, 0.025);
+  assert.throws(() => b.guardarCompra(d, n, { ...SILLA, tasa: "x" }), /porcentaje/);
+});
+
+test("las copias viejas ponen en cada compra la tasa que tenían", () => {
+  const d = listo(), n = b.guardarCompra(d, null, SILLA), vieja = structuredClone(d);
+  vieja.version = 8;
+  for (const c of vieja.compras) delete c.tasa;
+  assert.deepEqual(b.leerCopia(JSON.stringify(vieja)), d);
+  b.marcarCuota(d, n, 1, true);
+  b.valorPagado(d, n, 1, "100.000");
+  assert.deepEqual(b.leerCopia(JSON.stringify(d)), d);
+  assert.throws(() => b.leerCopia(JSON.stringify({ ...d, compras: d.compras.map(({ tasa, ...c }) => c) })), /dañado/);
+});
+
+test("pagar una parte de la cuota deja lo demás como deuda", () => {
+  const d = listo(), n = b.guardarCompra(d, null, { ...SILLA, sinInteres: true }), c = b.compra(d, n), disponible = () => Math.round(dom.cupo(d.compras, d.conf, "2026-12-31").disponible);
+  b.marcarCuota(d, n, 1, true);
+  assert.deepEqual([disponible(), dom.deuda(c, d.conf), dom.pendientes(c)], [2400000, 600000, 2]);
+  b.valorPagado(d, n, 1, "1");
+  assert.deepEqual([disponible(), dom.deuda(c, d.conf), dom.saldoCapital(c, d.conf), dom.pendientes(c)], [2100001, 899999, 899999, 3]);
+  b.valorPagado(d, n, 1, "200.000");
+  assert.deepEqual([disponible(), dom.deuda(c, d.conf), c.pagos[0].falta], [2300000, 700000, 100000]);
+  b.marcarCuota(d, n, 1, true); // pagó lo que faltaba
+  assert.deepEqual(c.pagos, [{ n: 1, fecha: "2026-12-30", valor: 300000 }]);
+  b.valorPagado(d, n, 1, "299.000");
+  b.perdonarFalta(d, n, 1); // el banco cobró menos
+  assert.deepEqual([dom.deuda(c, d.conf), dom.pendientes(c), c.pagos[0].valor], [600000, 2, 299000]);
+  b.valorPagado(d, n, 1, "0");
+  assert.equal(c.pagos.length, 0);
+});
+
+test("una última cuota a medias no deja la compra como pagada", () => {
+  const d = listo(), n = b.guardarCompra(d, null, { ...SILLA, cuotas: "1", sinInteres: true }), c = b.compra(d, n);
+  b.marcarCuota(d, n, 1, true);
+  assert.equal(dom.estado(c), "PAGADO");
+  b.valorPagado(d, n, 1, "800.000");
+  assert.deepEqual([dom.estado(c), dom.finDeTarjeta(d.compras, d.conf)], ["EN PROCESO", "2026-12-30"]);
+  const pasos = dom.pasosTarjeta(d.compras, d.conf, HOY); // pagada antes de tiempo: el próximo pago solo lleva lo que falta
+  assert.deepEqual([pasos[1].mes.total - d.conf.cuotaManejo, pasos[1].pagadas[n], Math.round(pasos[1].cupo.utilizado)], [100000, 1, 0]);
+  assert.deepEqual(b.calendario(d, "2026-12-31").dias.filter((x) => x.clase === "tarjeta" && !x.info).map((x) => [x.nombre, x.valor, x.hecho]),
+    [["Pago de la tarjeta", 810000, true], ["Lo que falta de la tarjeta", 100000, false]]);
+});
+
+test("las cuotas atrasadas se descuentan una sola vez, en el mes de hoy", () => {
+  const d = listo(), n = b.guardarCompra(d, null, { ...SILLA, sinInteres: true }), HOY2 = "2027-02-10"; // diciembre y enero sin marcar
+  b.guardarTarjeta(d, TARJETA);
+  const tarjeta = () => b.proyeccion(d, HOY2).meses.slice(0, 4).map((x) => x.tarjeta), deuda = () => dom.deuda(b.compra(d, n), d.conf);
+  // la del 30 de enero ya es de febrero; la del 30 de diciembre se suma como atrasada
+  assert.deepEqual([tarjeta(), deuda()], [[600000, 300000, 0, 0], 900000]);
+  const p = b.panel(d, 2027, 2, HOY2);
+  assert.deepEqual([p.resumen.tarjeta, p.resumen.atrasado, p.atrasadas.map((x) => x.n), b.panel(d, 2027, 3, HOY2).atrasadas], [600000, 300000, [1], []]);
+  assert.equal(b.hastaElPago(d, HOY2).atrasado, 600000);
+  b.marcarCuota(d, n, 1, true);
+  b.valorPagado(d, n, 1, "250.000");
+  assert.deepEqual([tarjeta(), deuda()], [[350000, 300000, 0, 0], 650000]);
+  b.marcarCuota(d, n, 1, true);
+  assert.deepEqual([tarjeta(), b.panel(d, 2027, 2, HOY2).atrasadas], [[300000, 300000, 0, 0], []]);
+});
+
+test("una deuda con el plazo terminado se descuenta del mes de hoy hasta pagarla", () => {
+  const d = listo(), n = b.guardarDeuda(d, null, { nombre: "Préstamo", valor: "600.000", meses: "2", inicio: "2026-12-10", tasa: "" }), HOY2 = "2027-02-15";
+  const deudas = (hoy) => b.proyeccion(d, hoy).meses.slice(0, 2).map((x) => x.deudas), fila = () => b.panel(d, 2027, 2, HOY2).deudas.map((x) => [x.planeado, x.pagado, x.lista]);
+  assert.deepEqual([deudas("2027-01-15"), deudas(HOY2), deudas("2027-03-01")], [[600000, 0], [600000, 0], [600000, 0]]);
+  assert.deepEqual([fila(), b.hastaElPago(d, HOY2).atrasado], [[[600000, 0, false]], 600000]);
+  b.pagarDeuda(d, n, { valor: "200.000", fecha: "2027-02-12" });
+  assert.deepEqual([fila(), deudas(HOY2), b.hastaElPago(d, HOY2).atrasado], [[[600000, 200000, false]], [600000, 0], 400000]);
+  assert.deepEqual([deudas("2027-03-01"), b.panel(d, 2027, 2, "2027-03-01").resumen.deudas], [[400000, 0], 200000]); // cada mes, lo suyo
+  b.marcarPagoDeuda(d, n, 2027, 2, true, HOY2);
+  assert.deepEqual([fila(), dom.saldada(b.deuda(d, n), HOY2), deudas("2027-03-01")], [[[600000, 600000, true]], true, [0, 0]]);
+});
+
+test("todo lo que se debe a la tarjeta aparece en la proyección", () => {
+  const d = listo(), n = b.guardarCompra(d, null, { ...SILLA, cuotas: "5" });
+  b.guardarTarjeta(d, TARJETA);
+  b.marcarCuota(d, n, 1, true);
+  b.valorPagado(d, n, 1, "1.000");
+  for (const hoy of ["2027-02-10", "2027-03-20", "2028-01-05"]) cerca(b.proyeccion(d, hoy).meses.reduce((s, x) => s + x.tarjeta, 0), dom.deuda(b.compra(d, n), d.conf));
+});
+
+test("lo libre de un mes terminado pasa al siguiente sin cambiar el anterior", () => {
+  const d = listo(), ENERO = "2027-01-02", libre = (a, m, hoy) => b.panel(d, a, m, hoy).resumen.libre; // diciembre: 1.550.000 libres
+  b.crearMes(d, 2027, 1);
+  assert.deepEqual([b.sobrante(d, 2027, 1, "2026-12-31"), libre(2027, 1, "2026-12-31")], [null, 1550000]); // diciembre no ha terminado
+  const diciembre = structuredClone(d.meses["2026-12"]);
+  assert.deepEqual(b.sobrante(d, 2027, 1, ENERO), { de: [2026, 12], calculado: 1550000, corregido: false, valor: 1550000 });
+  assert.deepEqual([libre(2026, 12, ENERO), libre(2027, 1, ENERO), d.meses["2026-12"]], [1550000, 3100000, diciembre]);
+  assert.deepEqual(b.proyeccion(d, ENERO).meses.slice(0, 2).map((x) => x.libre), [3100000, 1550000]); // los que vienen no acumulan
+  b.agregarExtra(d, 2026, 12, { tipo: "gasto", nombre: "Regalos", valor: "550.000" }); // un gasto olvidado de diciembre
+  assert.equal(libre(2027, 1, ENERO), 2550000);
+  b.corregirSobrante(d, 2027, 1, "300.000", ENERO);
+  assert.deepEqual([libre(2027, 1, ENERO), libre(2026, 12, ENERO), b.sobrante(d, 2027, 1, ENERO).calculado], [1850000, 1000000, 1000000]);
+  assert.deepEqual(b.leerCopia(JSON.stringify(d)), d);
+  b.crearMes(d, 2027, 2);
+  assert.equal(libre(2027, 2, "2027-02-01"), 3400000); // en cadena
+  b.corregirSobrante(d, 2027, 1, "1.000.000", ENERO);
+  assert.equal("sobro" in d.meses["2027-01"], false);
+  b.agregarExtra(d, 2026, 12, { tipo: "gasto", nombre: "Viaje", valor: "5.000.000" });
+  assert.equal(b.sobrante(d, 2027, 1, ENERO).valor, 0); // si faltó plata, no resta
+  assert.equal(b.sobrante({ ...d, creado: ENERO }, 2027, 1, ENERO), null); // lo de antes de usar la app no pasa
+});
+
+test("una cuota sin pagar no se descuenta dos veces al pasar de mes", () => {
+  const d = listo(), n = b.guardarCompra(d, null, { ...SILLA, fecha: "2026-11-01", cuotas: "1", sinInteres: true }), ENERO = "2027-01-02"; // se cobra el 30 de noviembre, con la plata de diciembre
+  b.guardarTarjeta(d, TARJETA);
+  b.crearMes(d, 2027, 1);
+  const enero = () => b.panel(d, 2027, 1, ENERO).resumen;
+  assert.deepEqual([enero().atrasado, enero().libre], [900000, 1550000 + 1550000 - 900000]);
+  b.marcarCuota(d, n, 1, true);
+  assert.deepEqual([enero().atrasado, enero().libre], [0, 1550000 + 1550000 - 900000]); // pagarla no cambia lo que queda
 });

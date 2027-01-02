@@ -3,7 +3,7 @@
 import * as dom from "./dominio.js";
 import { Aviso, fecha, leerFecha, leerPesos, nombreMes, redondear } from "./formato.js";
 
-export const VERSION = 8; // 2: conf.pagos en lugar de diaSalario y usoSalario; fechas en cada mes; pago en cada categoría. 3: fecha y categoría en los extras. 4: fecha null si no se sabe el día. 5: con el día de pago antes que el de corte, se paga al mes siguiente del corte. 6: medios en cada categoría. 7: deudas. 8: dia en cada categoría
+export const VERSION = 9; // 2: conf.pagos en lugar de diaSalario y usoSalario; fechas en cada mes; pago en cada categoría. 3: fecha y categoría en los extras. 4: fecha null si no se sabe el día. 5: con el día de pago antes que el de corte, se paga al mes siguiente del corte. 6: medios en cada categoría. 7: deudas. 8: dia en cada categoría. 9: tasa en cada compra y falta en los pagos a medias; sobro en los meses
 export const TIPOS = { ingreso: "Ingreso", gasto_fijo: "Gasto fijo" };
 export const TEMAS = { "mascotas-todos": "La manada", "mascotas-gatos": "Gatos", "mascotas-perro": "Pincher", dulce: "Dulce", "dulce-noche": "Dulce noche", neon: "Costa Neón" };
 const CONF = { tasa: 0.02, cuotaManejo: 0, cupo: 0, diaCorte: 15, diaPago: 30, conTarjeta: false };
@@ -78,29 +78,49 @@ function movimientosDe(d, fila) {
   return r;
 }
 
+/** La plata libre que pasa del mes anterior, cuando ya terminó. No se guarda: si se corrige ese mes, cambia sola. Solo cuentan los meses desde que
+ *  se empezó a usar la app, y un mes en el que faltó plata no resta. `sobro` en el mes es lo que la persona dice que le quedó de verdad.
+ *  null si el mes anterior no existe o no ha terminado. */
+export function sobrante(d, anio, mes, hoy) {
+  const de = dom.sumarMeses(anio, mes, -1), k = dom.clave(...de);
+  if (!d.meses[k] || k < d.creado.slice(0, 7) || k >= hoy.slice(0, 7)) return null;
+  const p = panel(d, ...de, hoy), corregido = d.meses[dom.clave(anio, mes)]?.sobro ?? null;
+  // lo que no se pagó de la tarjeta sigue en el bolsillo: se descuenta como atrasado en el mes de hoy
+  const sinPagar = p.cuotas.reduce((s, c) => s + (c.pagada ? 0 : c.falta || c.valor), 0), calculado = Math.max(0, redondear(p.resumen.libre + sinPagar));
+  return { de, calculado, corregido: corregido !== null, valor: corregido ?? calculado };
+}
+/** Lo que de verdad quedó del mes anterior; si es lo calculado, vuelve a cambiar solo. */
+export function corregirSobrante(d, anio, mes, valor, hoy) {
+  const x = exigir(sobrante(d, anio, mes, hoy)), fila = elMes(d, anio, mes), v = leerPesos(valor);
+  if (v === x.calculado) delete fila.sobro; else fila.sobro = v;
+}
+
 export function panel(d, anio, mes, hoy) {
   const fila = d.meses[dom.clave(anio, mes)], p = d.conf, cobro = dom.mesDeCobro(anio, mes, p);
   const compras = previstas(d, hoy, anio, mes), aTarjeta = fila ? fijosConTarjeta(d, anio, mes, fila.mov) : 0;
-  const t = fila ? movimientosDe(d, fila) : { ingresos: 0, gastos: 0, ingresosExtra: 0, gastosExtra: 0 };
+  const t = fila ? movimientosDe(d, fila) : { ingresos: 0, gastos: 0, ingresosExtra: 0, gastosExtra: 0 }, sobra = fila ? sobrante(d, anio, mes, hoy) : null;
   const lista = (tipo) => !fila ? [] : d.categorias.filter((c) => c.tipo === tipo && (c.id in fila.mov || (c.activa && c.pago === null))) // el salario, solo si llegó ese mes
     .map((c) => ({ id: c.id, nombre: c.nombre, valor: fila.mov[c.id] ?? 0, dia: medioEn(c, dom.clave(anio, mes)), diaMes: c.dia }));
   const cuotas = compras.flatMap((c) => {
     const n = dom.numeroCuotaEn(c, ...cobro, p);
     if (!n) return [];
-    const pago = c.pagos.find((x) => x.n === n);
-    return [{ id: c.id, fijo: !!c.fijo, nombre: c.nombre, n, de: c.cuotas, fecha: dom.fechaCuota(c, n, p), valor: pago?.valor ?? dom.cuotaMensual(c, p), pagada: !!pago }];
+    const pago = c.pagos.find((x) => x.n === n), falta = pago?.falta ?? 0;
+    return [{ id: c.id, fijo: !!c.fijo, nombre: c.nombre, n, de: c.cuotas, fecha: dom.fechaCuota(c, n, p), valor: pago ? pago.valor + falta : dom.cuotaMensual(c, p), falta, pagada: !!pago && !falta }];
   });
+  // en el mes de hoy, lo que se quedó debiendo de pagos anteriores
+  const atrasadas = dom.clave(anio, mes) !== hoy.slice(0, 7) ? [] : dom.atrasadas(compras, p, ...cobro)
+    .map(({ c, n, valor }) => ({ id: c.id, fijo: !!c.fijo, nombre: c.nombre, n, de: c.cuotas, fecha: dom.fechaCuota(c, n, p), valor, pagada: false, atrasada: true }));
   const aportes = d.ahorros.flatMap((a) => {
     const x = dom.planDelMes(a, anio, mes, hoy);
     return x ? [{ id: a.id, objetivo: a.objetivo, conMeta: a.valor > 0, ...x }] : [];
   });
   const deudas = d.deudas.flatMap((a) => {
     const x = dom.deudaEnMes(a, anio, mes, hoy);
-    return x && (x.pagado || x.planeado >= 0.5) ? [{ id: a.id, nombre: a.nombre, ...x }] : [];
+    return x && (x.pagado || x.planeado >= 0.5) ? [{ id: a.id, nombre: a.nombre, ...x, lista: x.vencida ? x.planeado - x.pagado < 0.5 : !!x.pagado }] : [];
   });
   return {
-    deudas, anio, mes, existe: !!fila, fechas: fila?.fechas ?? [], cuotas, aportes,
-    resumen: dom.resumenMes(anio, mes, t.ingresos + t.ingresosExtra, t.gastos + t.gastosExtra - aTarjeta, d.ahorros, compras, p, hoy, d.deudas),
+    sobrante: sobra, atrasadas, deudas, anio, mes, existe: !!fila, fechas: fila?.fechas ?? [], cuotas, aportes,
+    resumen: dom.resumenMes(anio, mes, t.ingresos + t.ingresosExtra + (sobra?.valor ?? 0), t.gastos + t.gastosExtra - aTarjeta, d.ahorros, compras, p, hoy, d.deudas),
     tarjeta: dom.resumenTarjeta(...cobro, compras, p), ciclo: dom.cicloDePago(...cobro, p), cupo: dom.cupoEnMes(cargadas(d, hoy), p, anio, mes, hoy),
     proyectado: dom.iso(anio, mes, 1) > hoy, ingresos: lista("ingreso"), gastos: lista("gasto_fijo"),
     ingresosExtra: (fila?.extras ?? []).filter((x) => x.tipo === "ingreso"), gastosExtra: (fila?.extras ?? []).filter((x) => x.tipo === "gasto"),
@@ -128,6 +148,10 @@ export function proyeccion(d, hoy) {
   const tipos = Object.fromEntries(activas.map((c) => [c.id, c.tipo]));
   const inicio = dom.partes(hoy).slice(0, 2), compras = previstas(d, hoy, ...dom.sumarMeses(...inicio, 11)), yaCargadas = cargadas(d, hoy);
   const meses = dom.proyectar(...inicio, 12, conocidos, defecto, d.ahorros, compras, d.conf, hoy, cambios, tipos, (a, m, gastos) => fijosConTarjeta(d, a, m, gastos), d.deudas);
+  // solo pasa lo de un mes que ya terminó: lo de los que vienen depende de lo que se gaste
+  const sobra = sobrante(d, ...inicio, hoy)?.valor ?? 0;
+  meses[0].ingresos += sobra;
+  meses[0].libre += sobra;
   return { meses, hitos: hitos(d, meses, hoy), fin: dom.finDeTarjeta(yaCargadas, d.conf), deuda: dom.deudaTotal(yaCargadas, d.conf),
     // un peso o menos es solo el redondeo de los pagos
     ajustado: meses.reduce((a, b) => (b.libre < a.libre - 1 ? b : a)) };
@@ -141,7 +165,7 @@ export function probarCompra(d, hoy, { valor, cuotas, sinInteres }) {
     const meses = antes.meses.map((x, i) => (i ? x : { ...x, gastos: x.gastos + valor, libre: x.libre - valor }));
     return { antes, despues: { ...antes, meses }, afectados: [0] };
   }
-  const compra = { id: 0, nombre: "", valor, cuotas, fecha: hoy, sinInteres, pagos: [], notas: "" }, despues = proyeccion({ ...d, compras: [...d.compras, compra] }, hoy);
+  const compra = { id: 0, nombre: "", valor, cuotas, fecha: hoy, sinInteres, tasa: d.conf.tasa, pagos: [], notas: "" }, despues = proyeccion({ ...d, compras: [...d.compras, compra] }, hoy);
   return { antes, despues, afectados: despues.meses.map((_, i) => i).filter((i) => Math.abs(despues.meses[i].libre - antes.meses[i].libre) > 1),
     cuota: dom.cuotaMensual(compra, d.conf), intereses: dom.costoIntereses(compra, d.conf), primera: dom.fechaCuota(compra, 1, d.conf), ultima: dom.fechaCuota(compra, cuotas, d.conf),
     cupo: dom.cupo(cargadas(d, hoy), d.conf, hoy).disponible };
@@ -150,7 +174,7 @@ export function probarCompra(d, hoy, { valor, cuotas, sinInteres }) {
 // --- Calendario de un mes ----------------------------------------------------
 /** Todo lo que entra y sale en un mes (si no se dice cuál, el de hoy), por la fecha en que pasa (no por el mes en que se gasta: el salario que llega
  *  el 30 para el mes siguiente sale el 30, con `para`). Cada uno: `clase`, `nombre`, `valor`, `fecha` y `hecho`.
- *  `info` son las compras con la tarjeta: no suman, porque la plata sale cuando se paga la tarjeta. `sinDia`, lo que no tiene fecha. */
+ *  `anotado` y `compra` son el id de lo que se puede corregir. `info` son las compras con la tarjeta: no suman, porque la plata sale cuando se paga la tarjeta. `sinDia`, lo que no tiene fecha. */
 export function calendario(d, hoy, [anio, mes] = dom.partes(hoy)) {
   const k = dom.clave(anio, mes), p = d.conf, dias = [], sinDia = [];
   const enMes = (f) => f?.startsWith(k);
@@ -172,20 +196,27 @@ export function calendario(d, hoy, [anio, mes] = dom.partes(hoy)) {
   const fila = d.meses[k], valores = fila ? fila.mov : valoresEn(d, anio, mes);
   for (const c of d.categorias.filter((x) => !conPago(x) && (fila || x.activa) && !medioEn(x, k)))
     poner({ clase: c.tipo === "ingreso" ? "ingreso" : "gasto", nombre: c.nombre, valor: valores[c.id] ?? 0, fecha: c.dia ? dom.conDia(anio, mes, c.dia) : null, fijo: true });
-  for (const x of fila?.extras ?? []) poner({ clase: x.tipo, nombre: nombreAnotado(x), valor: x.valor, fecha: x.fecha });
+  for (const x of fila?.extras ?? []) poner({ clase: x.tipo, nombre: nombreAnotado(x), valor: x.valor, fecha: x.fecha, anotado: x.id });
   // la tarjeta: lo que se compra este mes (solo informa) y lo que se paga
   const compras = previstas(d, hoy, anio, mes), suyas = compras.map((c) => [c, dom.numeroCuotaEn(c, anio, mes, p)]).filter(([, n]) => n);
-  for (const c of compras) poner({ clase: "tarjeta", nombre: c.nombre, valor: c.valor, fecha: c.fecha, info: true });
+  for (const c of compras) poner({ clase: "tarjeta", nombre: c.nombre, valor: c.valor, fecha: c.fecha, info: true, compra: c.fijo ? null : c.id });
   let para = 0;
   while (para < 12 && dom.clave(...dom.mesDeCobro(...dom.sumarMeses(anio, mes, para), p)) !== k) para++;
-  poner({ clase: "tarjeta", nombre: "Pago de la tarjeta", valor: dom.resumenTarjeta(anio, mes, compras, p).aPagar, fecha: dom.cicloDePago(anio, mes, p).pago,
-    para: para % 12 ? dom.sumarMeses(anio, mes, para) : null,
-    cuotas: suyas.map(([c, n]) => ({ nombre: c.nombre, n, de: c.cuotas })), hecho: suyas.every(([c, n]) => c.pagos.some((x) => x.n === n)) });
+  // si solo se pagó una parte, lo pagado y lo que falta van separados
+  const pago = (nombre, valor, cuales, hecho) => poner({ clase: "tarjeta", nombre, valor, fecha: dom.cicloDePago(anio, mes, p).pago,
+    para: para % 12 ? dom.sumarMeses(anio, mes, para) : null, cuotas: cuales.map(([c, n]) => ({ nombre: c.nombre, n, de: c.cuotas })), hecho });
+  const total = dom.resumenTarjeta(anio, mes, compras, p).aPagar, conPagos = suyas.filter(([c, n]) => c.pagos.some((x) => x.n === n)), debe = suyas.filter(([c, n]) => dom.loQueFalta(c, n, p) > 0);
+  if (conPagos.length && debe.length) {
+    const falta = debe.reduce((s, [c, n]) => s + dom.loQueFalta(c, n, p), 0);
+    pago("Pago de la tarjeta", total - falta, conPagos, true);
+    pago("Lo que falta de la tarjeta", falta, debe, false);
+  } else pago("Pago de la tarjeta", total, suyas, !debe.length);
   // ahorros y deudas: lo que se registró, en su fecha; si no hay nada, lo que toca el mismo día del primero
   const plan = (clase, nombre, inicio, hechos, toca) => {
     const suyos = hechos.filter((x) => enMes(x.fecha));
     for (const x of suyos) poner({ clase, nombre, valor: x.valor, fecha: x.fecha, hecho: true });
-    if (!suyos.length && toca) poner({ clase, nombre, valor: toca.planeado, fecha: dom.conDia(anio, mes, dom.partes(inicio)[2]), hecho: false });
+    const falta = !toca ? 0 : toca.vencida ? toca.planeado - toca.pagado : suyos.length ? 0 : toca.planeado;
+    if (falta) poner({ clase, nombre, valor: falta, fecha: dom.conDia(anio, mes, dom.partes(inicio)[2]), hecho: false });
   };
   for (const a of d.ahorros) plan("ahorro", a.objetivo, a.inicio, a.aportes, dom.planDelMes(a, anio, mes, hoy));
   for (const x of d.deudas) plan("deuda", x.nombre, x.inicio, x.pagos, dom.deudaEnMes(x, anio, mes, hoy));
@@ -204,13 +235,13 @@ export function loQueSigue(d, hoy, cuantos = 3) {
 }
 
 /** Lo que falta pagar antes de que llegue el próximo salario (o, si no hay, el próximo ingreso). Lo que se paga ese mismo día no cuenta.
- *  `atrasado` es lo de este mes que ya pasó sin marcarse: va aparte. Si no se sabe cuándo llega plata, `pago` es null. */
+ *  `atrasado` es lo que ya pasó sin marcarse, de este mes y de los pagos anteriores de la tarjeta: va aparte. Si no se sabe cuándo llega plata, `pago` es null. */
 export function hastaElPago(d, hoy) {
   const actual = dom.partes(hoy).slice(0, 2), dias = [0, 1, 2].flatMap((i) => calendario(d, hoy, dom.sumarMeses(...actual, i)).dias);
   const llegan = dias.filter((x) => x.clase === "ingreso" && x.fecha > hoy), pago = llegan.find((x) => x.salario) ?? llegan[0] ?? null;
   const suma = (lista) => lista.reduce((s, x) => s + x.valor, 0), salen = dias.filter((x) => x.clase !== "ingreso" && !x.info);
   return { pago, falta: pago ? suma(salen.filter((x) => x.fecha >= hoy && x.fecha < pago.fecha && (!x.hecho || (x.fijo && x.fecha === hoy)))) : 0,
-    atrasado: suma(salen.filter((x) => x.fecha < hoy && !x.hecho)) };
+    atrasado: suma(salen.filter((x) => x.fecha < hoy && !x.hecho)) + dom.atrasadoTarjeta(cargadas(d, hoy), d.conf, ...actual) };
 }
 
 // --- Mes ---------------------------------------------------------------------
@@ -302,23 +333,35 @@ export function leerCompra(f) {
     nombre: texto(f.nombre, "Escribe el nombre de la compra"), valor: pesosDe(f.valor, "Escribe el valor de la compra"),
     cuotas: entero(f.cuotas, 1, dom.MAX_CUOTAS, `Las cuotas deben ir de 1 a ${dom.MAX_CUOTAS}`),
     fecha: fechaDe(f.fecha, "Escribe una fecha de compra válida"), sinInteres: !!f.sinInteres, notas: String(f.notas ?? "").trim().slice(0, 500),
+    ...(f.tasa === undefined ? {} : { tasa: leerTasa(f.tasa) }), // solo se pregunta al editar
   };
 }
 export function guardarCompra(d, cual, f) {
   const datos = leerCompra(f);
-  if (!cual) { const c = { id: id(d), ...datos, pagos: [] }; d.compras.push(c); return c.id; }
+  if (!cual) { const c = { id: id(d), tasa: d.conf.tasa, ...datos, pagos: [] }; d.compras.push(c); return c.id; }
   const c = compra(d, cual), ultima = Math.max(0, ...c.pagos.map((x) => x.n));
   if (datos.cuotas < ultima) throw new Aviso(`Ya está pagada la cuota ${ultima}: no puedes dejar menos de ${ultima} cuotas`);
   return Object.assign(c, datos).id;
 }
 export const borrarCompra = (d, cual) => quitar(d.compras, compra(d, cual));
+/** Marcar una cuota pagada a medias la completa. */
 export function marcarCuota(d, cual, n, pagada) {
   const c = compra(d, cual), pago = c.pagos.find((x) => x.n === n);
   exigir(n >= 1 && n <= c.cuotas);
   if (pagada && !pago) c.pagos.push(dom.pagoDeCuota(c, n, d.conf));
+  else if (pagada && pago.falta) { pago.valor += pago.falta; delete pago.falta; }
   else if (!pagada && pago) quitar(c.pagos, pago);
 }
-export function valorPagado(d, cual, n, valor) { exigir(compra(d, cual).pagos.find((x) => x.n === n)).valor = leerPesos(valor); }
+/** Si se pagó menos de la cuota, lo que falta se sigue debiendo (`falta`). 0 quita el pago. */
+export function valorPagado(d, cual, n, valor) {
+  const c = compra(d, cual), pago = exigir(c.pagos.find((x) => x.n === n)), v = leerPesos(valor);
+  if (!v) return void quitar(c.pagos, pago);
+  const falta = redondear(dom.cuotaMensual(c, d.conf)) - v;
+  pago.valor = v;
+  if (falta > 0) pago.falta = falta; else delete pago.falta;
+}
+/** El banco cobró menos: esa cuota queda pagada con el valor que tiene. */
+export function perdonarFalta(d, cual, n) { delete exigir(compra(d, cual).pagos.find((x) => x.n === n)).falta; }
 export const vencidas = (d, hoy) => d.compras.reduce((s, c) => s + dom.pagosVencidos(c, d.conf, hoy).length, 0);
 export function pagarVencidas(d, hoy, despuesDe = "") {
   for (const c of d.compras) c.pagos.push(...dom.pagosVencidos(c, d.conf, hoy, despuesDe));
@@ -374,7 +417,7 @@ export function ponerPagoDeuda(d, cual, anio, mes, valor, hoy) {
 export function marcarPagoDeuda(d, cual, anio, mes, marcado, hoy) {
   const x = exigir(dom.deudaEnMes(deuda(d, cual), anio, mes, hoy));
   if (!marcado) ponerPagoDeuda(d, cual, anio, mes, 0, hoy);
-  else if (!x.pagado) ponerPagoDeuda(d, cual, anio, mes, redondear(x.planeado), hoy);
+  else if (!x.pagado || x.vencida) ponerPagoDeuda(d, cual, anio, mes, redondear(x.planeado), hoy);
 }
 export function pagarDeuda(d, cual, { valor, fecha }) {
   deuda(d, cual).pagos.push({ id: id(d), valor: pesosDe(valor, "Escribe el valor del pago"), fecha: fechaDe(fecha, "Escribe una fecha válida") });
@@ -597,10 +640,11 @@ export function leerCopia(contenido) {
   const fo = (v) => (v ? f(v) : null);
   const b = (v) => (typeof v === "boolean" ? v : mal());
   const de = (v, opciones) => (opciones.includes(v) ? v : mal());
-  if (![1, 2, 3, 4, 5, 6, 7, VERSION].includes(x?.version) || !x.conf || !x.meses || typeof x.meses !== "object") mal();
+  if (![1, 2, 3, 4, 5, 6, 7, 8, VERSION].includes(x?.version) || !x.conf || !x.meses || typeof x.meses !== "object") mal();
   if (x.version === 1) x = deVersion1(x, mal);
   const c = x.conf;
   if (!(typeof c.tasa === "number" && c.tasa >= 0 && c.tasa < 1)) mal();
+  const tasa = (v) => (typeof v === "number" && v >= 0 && v < 1 ? v : mal());
   const d = {
     version: VERSION, tema: x.tema in TEMAS ? x.tema : "mascotas-todos", creado: f(x.creado), pagosHasta: fo(x.pagosHasta), ultimaCopia: fo(x.ultimaCopia), sig: 1,
     conf: { tasa: c.tasa, cuotaManejo: n(c.cuotaManejo), cupo: n(c.cupo), diaCorte: n(c.diaCorte, 1, 31), diaPago: n(c.diaPago, 1, 31),
@@ -611,6 +655,7 @@ export function leerCopia(contenido) {
     cambios: lista(x.cambios, (y) => ({ id: n(y.id, 1), cat: n(y.cat, 1), anio: n(y.anio, 2000, 2101), mes: n(y.mes, 1, 12), valor: n(y.valor) })),
     meses: Object.fromEntries(Object.entries(x.meses).map(([k, y]) => [/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && y ? k : mal(), {
       fechas: Array.isArray(y.fechas) ? y.fechas.map((z) => fo(z) ?? "") : mal(), mov: Object.fromEntries(Object.entries(y.mov ?? mal()).map(([cat, v]) => [n(Number(cat), 1), n(v)])),
+      ...(y.sobro === undefined ? {} : { sobro: n(y.sobro) }),
       extras: lista(y.extras, (z) => {
         const tipo = de(z.tipo, ["ingreso", "gasto"]), cat = de(z.cat ?? "otro", Object.keys(CATEGORIAS_DIA[tipo]));
         // antes de la versión 3 no tenían fecha; en la 3 se les puso el día 1 de su mes (con «otro»): no se sabe el día
@@ -618,11 +663,12 @@ export function leerCopia(contenido) {
         return { id: n(z.id, 1), tipo, nombre: t(z.nombre), valor: n(z.valor), fecha: sinDia ? null : f(z.fecha), cat };
       }) }])),
     compras: lista(x.compras, (y) => ({ id: n(y.id, 1), nombre: t(y.nombre), valor: n(y.valor), cuotas: n(y.cuotas, 1, dom.MAX_CUOTAS), fecha: f(y.fecha), sinInteres: b(y.sinInteres), notas: t(y.notas, 5000),
-      pagos: lista(y.pagos, (z) => ({ n: n(z.n, 1, y.cuotas), fecha: f(z.fecha), valor: n(z.valor) })) })),
+      tasa: x.version < 9 ? c.tasa : tasa(y.tasa), // antes todas usaban la de Ajustes
+      pagos: lista(y.pagos, (z) => ({ n: n(z.n, 1, y.cuotas), fecha: f(z.fecha), valor: n(z.valor), ...(z.falta ? { falta: n(z.falta, 1) } : {}) })) })),
     ahorros: lista(x.ahorros, (y) => ({ id: n(y.id, 1), objetivo: t(y.objetivo), valor: n(y.valor), inicio: fo(y.inicio), meses: y.meses ? n(y.meses, 1, 600) : null,
       aportes: lista(y.aportes, (z) => ({ id: n(z.id, 1), fecha: f(z.fecha), valor: n(z.valor) })) })),
     deudas: x.version < 7 ? [] : lista(x.deudas, (y) => ({ id: n(y.id, 1), nombre: t(y.nombre), valor: n(y.valor), meses: n(y.meses, 1, 600), inicio: f(y.inicio),
-      tasa: typeof y.tasa === "number" && y.tasa >= 0 && y.tasa < 1 ? y.tasa : mal(), pagos: lista(y.pagos, (z) => ({ id: n(z.id, 1), fecha: f(z.fecha), valor: n(z.valor) })) })),
+      tasa: tasa(y.tasa), pagos: lista(y.pagos, (z) => ({ id: n(z.id, 1), fecha: f(z.fecha), valor: n(z.valor) })) })),
   };
   if (![1, 2].includes(d.conf.pagos.length)) mal();
   if (x.version < 5) corregirPagos(d);
